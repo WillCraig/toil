@@ -18,6 +18,8 @@ import type { Runtime, UsageReport } from './runtime.ts';
 
 interface CopilotSession {
   on(event: string, handler: (e: { id?: string; data?: Record<string, unknown> }) => void): () => void;
+  /** Every session event, whatever its name (`session.on(handler)` at 1.0.16). */
+  on(handler: (e: { type?: string; id?: string; data?: Record<string, unknown> }) => void): () => void;
   sendAndWait(options: { prompt: string }, timeout?: number): Promise<{ data?: { content?: string } } | undefined>;
   abort(): Promise<void>;
   disconnect(): Promise<void>;
@@ -94,6 +96,13 @@ export function copilotRuntime(): Runtime {
           onPermissionRequest: () => ({ kind: 'reject', feedback: 'Toil UI allows only its own read tools.' }),
         });
         let current = '';
+        // Every session event is a sign of life (#708), as Claude and Codex report every SDK event (#688). Checked live
+        // (14 Dec 2026, CLI 1.0.100, SDK 1.0.16): while Copilot reasons it sends assistant.reasoning_delta (paired with
+        // assistant.streaming_delta), preceded by assistant.turn_start, session.usage_info and model.call_start — none of
+        // them counted here before, so a reasoning spell over the quiet limit would have been stopped as silent. Some
+        // names that run sent (model.turn_started, model.call_start) are not in the pinned SDK's types at all, so the
+        // names are not enumerated: the generic subscription counts whatever arrives, including names not yet invented.
+        session.on(() => r.onAlive?.());
         session.on('assistant.message_start', () => {
           r.onAlive?.();
           current = '';

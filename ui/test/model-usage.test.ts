@@ -420,9 +420,21 @@ describe("the host, recording a chat's usage", () => {
       }
       async createSession() {
         const handlers = new Map<string, Array<(e: { id?: string; data: Record<string, unknown> }) => void>>();
-        const emit = (name: string, e: { id?: string; data: Record<string, unknown> }) => (handlers.get(name) ?? []).forEach((h) => h(e));
+        const wildcards: Array<(e: { type: string; id?: string; data: Record<string, unknown> }) => void> = [];
+        const emit = (name: string, e: { id?: string; data: Record<string, unknown> }) => {
+          (handlers.get(name) ?? []).forEach((h) => h(e));
+          wildcards.forEach((h) => h({ type: name, ...e }));
+        };
         return {
-          on: (name: string, h: (e: { id?: string; data: Record<string, unknown> }) => void) => (handlers.set(name, [...(handlers.get(name) ?? []), h]), () => {}),
+          // Both of the SDK's subscriptions (session.js at 1.0.16): a name, or every event.
+          on: (nameOrHandler: string | ((e: { type: string; id?: string; data: Record<string, unknown> }) => void), h?: (e: { id?: string; data: Record<string, unknown> }) => void) => {
+            if (typeof nameOrHandler === 'function') {
+              wildcards.push(nameOrHandler);
+              return () => {};
+            }
+            handlers.set(nameOrHandler, [...(handlers.get(nameOrHandler) ?? []), h!]);
+            return () => {};
+          },
           async sendAndWait() {
             emit('assistant.usage', { id: 'ev-1', data: { model: 'claude-sonnet-4.6', inputTokens: 3000, outputTokens: 50, cacheReadTokens: 1000, cost: 1 } });
             emit('assistant.usage', { id: 'ev-2', data: { model: 'claude-sonnet-4.6', inputTokens: 3500, outputTokens: 120, cacheReadTokens: 2900, cost: 0 } });
