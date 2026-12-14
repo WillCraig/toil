@@ -723,7 +723,9 @@ describe('the plain words on an assignment page (#657, round 3)', () => {
     expect(liveLine({ ...base, transcript: two }, name, parentOf)).toBe('Claude is reading Jira SCRUM-15 and its parent… 2 steps so far.');
     expect(liveLine({ ...base, transcript: [...two, t('text', 'The agent answered', 'done')] }, name, parentOf)).toBe('Claude is writing up what it found… 2 steps so far.');
     expect(liveLine({ ...base, adapter: 'codex', transcript: [t('tool', 'Called: proposal_fields', '{}')] }, name)).toBe('Codex is checking which fields it can change…');
-    expect(liveLine({ ...base, transcript: [t('tool', 'Called: jira_issue_get', '{"key":"SCRUM-15"}')] }, name)).toBe('Claude is using jira_issue_get…');
+    // A live tool's name never reaches the line (#709): what it reads does.
+    expect(liveLine({ ...base, transcript: [t('tool', 'Called: jira_issue_get', '{"key":"SCRUM-15"}')] }, name)).toBe('Claude is reading the ticket…');
+    expect(liveLine({ ...base, transcript: [t('tool', 'Called: projects diagram check', '{}')] }, name)).toBe('Claude is checking the diagram…');
   });
 
   it('turns a writes-off refusal into plain words naming the tracker and the connection, and leaves any other refusal as toil said it', () => {

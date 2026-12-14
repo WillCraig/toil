@@ -69,9 +69,12 @@ function whyOf(row: NeedsRow, follow: number, name: (id: string | null) => strin
 /** Why a row is on the list, said once in the header's (i) rather than on every row. */
 const NEEDS_WHY = 'Each item here has no category yet: no label, rule or parent settles it, or a label and your rules disagree. Pick one, or press a marked suggestion to accept it. A follow count says how many other items take the same answer.';
 
-/** The short tag beside a title, only where it says something: a disagreement, or how many rows follow this one's answer. */
-function tagOf(row: NeedsRow, follow: number): string {
-  return [row.kind === 'disagree' ? `${row.carried!.source === 'field' ? 'field' : 'label'} and rules disagree` : null, follow > 0 ? `${follow} follow` : null].filter(Boolean).join(' · ');
+/**
+ * The short tag beside a title, only where it says something (#709): a disagreement said in full, naming both
+ * answers ("Its label says Feature, but your rules say Keep the lights on"), or how many rows follow this one's answer.
+ */
+function tagOf(row: NeedsRow, follow: number, name: (id: string | null) => string): string {
+  return [row.kind === 'disagree' ? `Its ${row.carried!.source === 'field' ? 'field' : 'label'} says ${name(row.carried!.category)}, but your rules say ${name(row.suggested!.category)}` : null, follow > 0 ? `${follow} follow` : null].filter(Boolean).join(' · ');
 }
 
 /** The row's one quiet (i): the reason it is here, the AI agent's reason when it suggested something, and "Not this" to dismiss that. */
@@ -114,7 +117,7 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
   const proposal = proposals.get(row.item.id);
   const marked = proposal ? { id: proposal.category, by: 'ai' as const } : row.kind === 'disagree' ? { id: row.suggested!.category ?? 'unsure', by: 'rules' as const } : null;
   const answer = (value: string) => (marked?.by === 'ai' && marked.id === value ? onAccept() : onAnswer(value));
-  const tag = tagOf(row, follow);
+  const tag = tagOf(row, follow, (id) => (id ? (ins.definitions[id]?.name ?? id) : 'Unsure'));
   const onKeyDown = (e: KeyboardEvent<HTMLLIElement>) => {
     if (typingIn(e.target)) return;
     const down = matches('classifyNext', e);

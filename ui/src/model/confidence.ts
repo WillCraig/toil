@@ -49,6 +49,8 @@ export interface Sure {
   word: string;
   /** The one sentence of reason: each check that slipped, or that all three held. */
   because: string;
+  /** What would raise the level (#709), as a fragment after "To raise this:"; null at High, where there is nowhere to raise it to. */
+  raise: string | null;
   /** Which checks moved the level, for a test or a reader to see why. */
   reasons: string[];
 }
@@ -78,41 +80,48 @@ export function howSure(c: SureInput): Sure {
   let level: Level = 'high';
   const reasons: string[] = [];
   const said: string[] = [];
+  const wouldRaise: string[] = [];
   const noun = c.noun ?? 'item';
 
   if (c.failed.length) {
     level = 'low';
     reasons.push('a read failed');
     said.push(`${list(c.failed)} could not be read, so the answer leaves ${c.failed.length === 1 ? 'it' : 'them'} out`);
+    wouldRaise.push(`sync again so ${list(c.failed)} can be read`);
   }
   const un = c.unverified;
   if (un && un.count > 0) {
     level = worse(level, un.count > 1 || un.count / Math.max(un.of, un.count) >= 0.5 ? 'low' : 'medium');
     reasons.push('names items its tools never returned');
     said.push(`it names ${plural(un.count, 'item')} its tools never returned`);
+    wouldRaise.push('ask again, so it names only items its tools returned');
   }
   if (c.ageHours > OLD_HOURS) {
     level = worse(level, 'low');
     reasons.push('the data is old');
     said.push(`the data was read ${ago(c.ageHours)}`);
+    wouldRaise.push('sync again for fresher data');
   } else if (c.ageHours >= FRESH_HOURS) {
     level = worse(level, 'medium');
     reasons.push('the data is over a day old');
     said.push(`the data was read ${ago(c.ageHours)}`);
+    wouldRaise.push('sync again for fresher data');
   }
   if (c.items < MIN_ITEMS) {
     level = worse(level, 'low');
     reasons.push('too few items');
     said.push(c.items === 0 ? `there are no ${noun}s to go on` : `there ${c.items === 1 ? 'is' : 'are'} only ${plural(c.items, noun)} to go on`);
+    wouldRaise.push(`have at least ${plural(MIN_ITEMS, noun)} to go on`);
   }
   if (c.lacking && c.lacking.of > 0 && c.lacking.count / c.lacking.of > LACK_SHARE) {
     level = worse(level, 'medium');
     reasons.push(`${c.lacking.count} of ${c.lacking.of} lack ${c.lacking.what}`);
     said.push(`${c.lacking.count} of ${c.lacking.of} items have ${c.lacking.what}`);
+    wouldRaise.push('fill in the missing detail on more items');
   }
 
   const because = said.length
     ? `${said.join('; ').replace(/^./, (x) => x.toUpperCase())}.`
     : `${c.scoped ? 'All the data this answer needs was read' : 'All the saved data was read'}, ${ago(c.ageHours)}, across ${plural(c.items, noun)}.`;
-  return { level, word: LEVEL_WORD[level], because, reasons };
+  return { level, word: LEVEL_WORD[level], because, raise: wouldRaise.length ? wouldRaise.join('; ') : null, reasons };
 }

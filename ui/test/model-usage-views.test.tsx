@@ -67,7 +67,7 @@ describe('the chat', () => {
     // With no dollar figure the answer's line leaves the cost out rather than say it is missing; the tokens are in the fold.
     expect(first.closest('details')!.querySelector('summary')!.textContent).toMatch(/^What it looked at · \d+ s$/);
     expect(first.closest('details')!.open).toBe(false);
-    expect(first.textContent).toContain("Codex, the CLI's default model (not named by the SDK): 21k in · 380 out · 14k cached · cache write not reported · no dollar figure (add your rates under Settings, Usage)");
+    expect(first.textContent).toContain("Codex, model not named: 21k in · 380 out · 14k cached · cache write not reported · no dollar figure (add your rates under Settings, Usage)");
     // After the first question the starters are a Suggestions menu (#343).
     await userEvent.click(screen.getByRole('button', { name: 'Suggestions' }));
     await userEvent.click((await screen.findAllByRole('menuitem'))[1]!);

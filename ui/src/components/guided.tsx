@@ -200,6 +200,7 @@ export function AnswerChecks({ answer, prompt, analyze, ms, safe }: { answer: An
           <strong>{sure.word}</strong>
         </span>{' '}
         {sure.because}
+        {sure.raise && <span data-sure-raise=""> To raise this: {sure.raise}.</span>}
       </p>
       <details className="ask-sure__more" data-answer-more="">
         <summary>{line}</summary>

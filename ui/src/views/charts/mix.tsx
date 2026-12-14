@@ -80,7 +80,10 @@ export function MixView() {
   const decided = mixDecided(ins, lead, unit);
   const share = (n: number) => (decided.total === 0 ? null : `${Math.round((n / decided.total) * 100)}%`);
   // From the code (#692) is a dash, not 0%, where no repository was read for these items (principle 12).
-  const sources: Array<[string, number | null]> = [['Rules', decided.rules], ['From the code', decided.codeRead ? decided.code : null], ['Labels on the items', decided.labels], ['Your AI agent', decided.agent], ['People', decided.people]];
+  // Rows nobody used are left out (#709): a source at 0% says only that it decided nothing here. A source never read stays, as a dash.
+  const sources: Array<[string, number | null]> = ([['Rules', decided.rules], ['From the code', decided.codeRead ? decided.code : null], ['Labels on the items', decided.labels], ['Your AI agent', decided.agent], ['People', decided.people]] as Array<[string, number | null]>).filter(([, n]) => n === null || n > 0);
+  // One group is no split (#709): a split by Team with every item in "No team" draws one bar and compares nothing.
+  const oneGroup = split !== TIME && result.columns.length === 1 && result.total.value !== null && result.total.value > 0 ? result.columns[0]!.label : null;
   const splitLabel = split === TIME ? 'Month' : labelOfDimension(split);
   const title = split === TIME ? `Work mix by month, ${periodWords(ins.today, period)}` : `Work mix by ${labelOfDimension(split).toLowerCase()}, ${periodWords(ins.today, period)}`;
   const set = (key: string, value: string | null) => go((q) => (value === null ? q.delete(key) : q.set(key, value)));
@@ -129,6 +132,16 @@ export function MixView() {
       <FilterBar />
       <div className="chart-page__grid">
         <div className="chart-page__main">
+          {oneGroup !== null ? (
+            <section className="chart-panel" data-mix-one-group="" aria-label={title}>
+              {menus}
+              <p className="note" data-mix-one-group-note="">
+                Split by {labelOfDimension(split).toLowerCase()}, everything counted is in one group ({oneGroup}), so there is nothing to compare. Pick Month or another split to compare groups.
+              </p>
+              <p className="note">{source}</p>
+            </section>
+          ) : (
+            <>
           <ChartPanel
             main
             questions={["Why did 'Keep the lights on' work rise?", 'What changed most this period?']}
@@ -155,6 +168,8 @@ export function MixView() {
               </ul>
             </section>
           )}
+            </>
+          )}
         </div>
         <aside className="chart-page__side" aria-label={words('charts.decided')} data-decided="">
           <h3>
@@ -171,12 +186,14 @@ export function MixView() {
                   <span>{name}</span> <b>{n === null ? <Unread titled label="Not read yet: no repository of this Toil project was read" /> : share(n)}</b>
                 </li>
               ))}
-              <li>
-                <NavButton href={classifyHref(toilProject.name)} kind="quiet" size="sm" data-unsure-link="">
-                  {NOT_SORTED}
-                </NavButton>{' '}
-                <b>{share(decided.unsure)}</b>
-              </li>
+              {decided.unsure > 0 && (
+                <li>
+                  <NavButton href={classifyHref(toilProject.name)} kind="quiet" size="sm" data-unsure-link="">
+                    {NOT_SORTED}
+                  </NavButton>{' '}
+                  <b>{share(decided.unsure)}</b>
+                </li>
+              )}
             </ul>
           )}
         </aside>

@@ -86,7 +86,7 @@ export function Overview() {
     <section className="briefing" aria-label="Briefing" data-rec-source={view.by === 'analyze' ? 'analysis' : 'code'}>
       {/* Who worked it out is a badge on the headline, by code or by an AI agent, the whole sentence in its tooltip, so the source
           never leaves the screen (principle 4). The latest briefing is one button, who wrote it and when a hover away (#714). */}
-      <AnswerHero answer={answer} badge={view.by === 'analyze' ? { text: 'By an AI agent', title: briefingSource(view, plain.on), by: 'analyze' } : { text: 'Worked out by code', title: briefingSource(view, plain.on) }} />
+      <AnswerHero answer={answer} badge={view.by === 'analyze' ? { text: 'By an AI agent', title: briefingSource(view, plain.on), by: 'analyze' } : { text: plain.on ? 'No AI agent used' : 'No agent used', title: briefingSource(view, plain.on) }} />
       {/* A sprint not read yet sits beside the action that reads it (principle 12). */}
       {unsynced && sync && (
         <div className="sum-drill" data-sync-first="">
@@ -134,7 +134,7 @@ export function Overview() {
           <p className="sum-drill__note" data-no-limit="">
             <span className="reason__dot" aria-hidden="true" />
             <span>
-              <b>Load not checked.</b> {noLimit.note}
+              <b>Load not checked.</b> {noLimit.note} Press “Set a work-in-progress limit” to set one and check load; “Open the board” only opens the board.
             </span>
             <NavButton href={toilProjectEditHref(toilProject.name, 'wip')} kind="secondary" size="sm">
               Set a work-in-progress limit

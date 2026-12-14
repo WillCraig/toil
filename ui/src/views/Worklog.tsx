@@ -4,7 +4,7 @@
  * the work items that moved, the pull requests opened, reviewed, merged or
  * declined, the builds and deployments that failed or recovered, the agent's
  * runs and the notes a person added, each line linked to its source. What the
- * cache can't vouch for is said at the top. Rebuild folds the day again and
+ * cache can't vouch for is folded below the day's lines. Rebuild folds the day again and
  * says whether it came out the same; Export writes the Markdown through toil;
  * publishing it is a proposal for a person to run. The minutes, with the
  * attendance sheet stapled to the front.
@@ -340,16 +340,6 @@ function DayPage({ api, data, today, onChange }: { api: WorklogApi; data: Worklo
   return (
     <div className="worklog-page">
       {api.disabled && <p className="note" data-worklog-disabled="">{api.disabled}</p>}
-      {page.gaps.length > 0 && (
-        <section className="worklog-gaps" aria-labelledby={`gaps-${page.day}`}>
-          <h3 id={`gaps-${page.day}`}>Coverage</h3>
-          <ul>
-            {page.gaps.map((g, i) => (
-              <li key={i}>{g}</li>
-            ))}
-          </ul>
-        </section>
-      )}
       {sections.map(([title, events]) => events.length > 0 && <Section key={title} title={title} events={events} />)}
       {page.agents.length > 0 && (
         <section className="worklog-section">
@@ -363,6 +353,20 @@ function DayPage({ api, data, today, onChange }: { api: WorklogApi; data: Worklo
       )}
       <Notes api={api} data={data} onChange={onChange} wanted={noteForm} />
       <Empties none={none} unread={unread} />
+      {/* Coverage is not the first thing on the page (#709): the day's lines lead, and what the cache cannot vouch for sits below them, folded. */}
+      {page.gaps.length > 0 && (
+        <details className="worklog-gaps">
+          <summary>
+            <SummaryChevron />
+            Coverage: {plural(page.gaps.length, 'gap')}
+          </summary>
+          <ul>
+            {page.gaps.map((g, i) => (
+              <li key={i}>{g}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       <section className="worklog-section">
         <h3>Sources</h3>
         {page.sources.length ? (

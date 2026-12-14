@@ -24,9 +24,9 @@
  * unread state: when the split or the across was never read the frame says
  * "<Dimension> wasn't read" with `unreadAction` and draws no chart at all.
  *
- * The source is one short line ("From Jira, read 13 Oct 2026", always on screen). What else the chart has to confess, the
- * date range the items go back to and everything it left out, is a count beside it that opens the full sentences on a
- * press: layered, never deleted. The committee can read it, once it asks.
+ * The source is one short line ("From Jira, read 13 Oct 2026", always on screen). Items it left out say why on that
+ * same line (#709); the rest of what it has to confess, the date range the items go back to, is a count beside it that
+ * opens the full sentences on a press: layered, never deleted. The committee can read it, once it asks.
  */
 
 import { useId, useLayoutEffect, useState, type KeyboardEvent, type RefObject, type MouseEvent, type ReactNode } from 'react';
@@ -82,13 +82,17 @@ export function splitSource(source: string): { line: string; rest: string } {
   return m ? { line: m[1]!, rest: m[2]! } : { line: source.trim(), rest: '' };
 }
 
-/** What the count beside the source says: the items the table left out when it can tell, else how many notes there are. */
-export function notesLabel(result: PivotResult, notes: string[]): string {
+/** How many items the table left out: parents set aside, plus the items it could not measure. Cycle time and aging read only the items that apply, so only the parents count there. */
+export function itemsLeftOut(result: PivotResult): number {
   const c = result.coverage;
   // `items - measured` already holds the items whose split or across was never read (only eligible items are measured), so those are not added again.
-  // Cycle time and aging read only the items that apply (the finished, the open): the rest are not applicable, not left out, so only the parents count.
   const appliesToAll = result.measure.id !== 'cycleTime' && result.measure.id !== 'aging';
-  const left = c.parentsLeftOut + (appliesToAll ? Math.max(0, c.items - c.measured) : 0);
+  return c.parentsLeftOut + (appliesToAll ? Math.max(0, c.items - c.measured) : 0);
+}
+
+/** What the count beside the source says: the items the table left out when it can tell, else how many notes there are. */
+export function notesLabel(result: PivotResult, notes: string[]): string {
+  const left = itemsLeftOut(result);
   const drawn = result.rows.length > 0;
   if (drawn && left > 0) return `${num(left)} ${left === 1 ? 'item' : 'items'} left out`;
   return `${notes.length} ${notes.length === 1 ? 'note' : 'notes'}`;
@@ -97,15 +101,18 @@ export function notesLabel(result: PivotResult, notes: string[]): string {
 function SourceLine({ id, source, notes, result }: { id: string; source: string; notes: string[]; result: PivotResult }) {
   const [open, setOpen] = useState(false);
   const { line, rest } = splitSource(source);
-  const all = [...(rest ? [rest] : []), ...notes];
+  // Items left out say why on the same line (#709): the count alone, behind a link under a small chart, never said what was missing or why.
+  const inline = result.rows.length > 0 && itemsLeftOut(result) > 0 && notes.length > 0 ? notes : [];
+  const all = inline.length ? (rest ? [rest] : []) : [...(rest ? [rest] : []), ...notes];
   return (
     <div className="ck-source note">
       <p className="ck-source__line">
         {line}
+        {inline.length > 0 && <span data-coverage-why="">{` ${notesLabel(result, notes)}: ${inline.join(' ')}`}</span>}
         {all.length > 0 && (
           <button type="button" className="ck-source__more" aria-expanded={open} aria-controls={`${id}-notes`} onClick={() => setOpen((o) => !o)} data-source-notes="">
             {open ? <ChevronDownIcon size={14} /> : <ChevronRightIcon size={14} />}
-            {notes.length > 0 ? notesLabel(result, notes) : 'About this data'}
+            {!inline.length && notes.length > 0 ? notesLabel(result, notes) : 'About this data'}
           </button>
         )}
       </p>

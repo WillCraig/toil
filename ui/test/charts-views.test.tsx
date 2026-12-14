@@ -43,12 +43,18 @@ describe('Work mix', () => {
   it('draws the trend, says how it was decided beside it, and splits by any dimension', async () => {
     await open(`${TEAM}/summary/mix`);
     const decided = await until<HTMLElement>('[data-decided]');
-    expect(decided.textContent).toMatch(/Rules \d+%From the code –Labels on the items \d+%Your AI agent 0%People 0%Not sorted yet \d+%/);
+    // Sources at 0% are left out (#709); a source never read stays, as a dash.
+    expect(decided.textContent).toMatch(/Rules \d+%From the code –Labels on the items \d+%Not sorted yet \d+%/);
+    expect(decided.textContent).not.toContain('Your AI agent');
     expect(decided.querySelector('a[data-unsure-link]')!.getAttribute('href')).toBe('#/project/sample-team/board/classify');
     expect(screen.getAllByText(/Work mix by month/).length).toBeGreaterThan(0);
     expect(document.querySelector('[data-mix-lead]')!.textContent).toMatch(/Feature \d+% · Keep the lights on \d+% · Not sorted yet \d+%, last 90 days/);
     await go(`${TEAM}/summary/mix?split=team`);
     await waitFor(() => expect(screen.getAllByText(/Work mix by team/).length).toBeGreaterThan(0));
+    await go(`${TEAM}/summary/mix?split=tracker`);
+    // One group is no split (#709): the sample's items all live in one tracker, so the split says so instead of drawing one bar.
+    const oneGroup = await until<HTMLElement>('[data-mix-one-group]');
+    expect(oneGroup.querySelector('[data-mix-one-group-note]')!.textContent).toMatch(/one group \(jira\)/);
   });
 
   it('keeps the filters when an item opens, and lists the right count from a notable change', async () => {

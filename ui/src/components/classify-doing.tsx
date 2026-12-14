@@ -107,7 +107,7 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
         {agreement
           ? agreement.share === null
             ? 'Agreement: – (not checked yet)'
-            : `Agreement: ${shareWords(agreement.share)} of ${agreement.checked} checked`
+            : `Agreement: ${shareWords(agreement.share)} of ${agreement.checked} checked (answers people kept, of those already decided)`
           : 'Agreement: – (not read yet)'}
         <ChevronDownIcon size={14} className="doing__chevron" />
       </summary>

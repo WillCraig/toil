@@ -81,7 +81,7 @@ import { boardLanes, mixOfItems, type Lane } from '../model/lanes.ts';
 import { useWorkInsights } from '../insights-data.ts';
 import { labelOfDimension } from '../model/work-insights.ts';
 import './lanes.css';
-import { flagsAttention, insights, type Prepared } from '../model/insights.ts';
+import { flagsActionNow, flagsAttention, insights, type Prepared } from '../model/insights.ts';
 import type { Proposal } from '../proposal.ts';
 import { ariaKeys, matches } from '../shortcuts.ts';
 import { useSkins, useWords } from '../skins.tsx';
@@ -131,10 +131,11 @@ const PRESS_SLOP = 10;
  * it, or nothing, and why. The same rule as proposeMove: its own column, or
  * Unknown, which no tracker has a status for, moves and proposes nothing.
  */
-export function dropVerdict(item: WorkItem, to: StatusCategory | null, sameLane = true, applies = false, refusal: string | null = null): { ok: boolean; text: string } {
+export function dropVerdict(item: WorkItem, to: StatusCategory | null, sameLane = true, applies = false, refusal: string | null = null): { ok: boolean; text: string; here?: boolean } {
   if (!to) return { ok: false, text: 'Not over a column' };
   if (!sameLane) return { ok: false, text: 'Another lane: a lane is a grouping, nothing to change' };
-  if (to === item.statusCategory) return { ok: false, text: `Already in ${label(to)}: nothing to propose` };
+  // Its own column is no refusal (#709): dropping there changes nothing, and is said plainly, in no error's colours.
+  if (to === item.statusCategory) return { ok: false, here: true, text: `Already in ${label(to)}` };
   if (to === 'UNKNOWN') return { ok: false, text: 'Unknown is no status to move to' };
   // A column the loaded data already says can't take this card: said before the drop, not only after it.
   if (refusal) return { ok: false, text: refusal };
@@ -219,8 +220,12 @@ type Notice =
  * copy under the pointer (`ids` unset) is decoration for the eye only: its key
  * is no link and it names nothing, since the announcements speak for it.
  */
-/** ` card--attention` on a card that needs attention (#394), for its edge. */
-const attentionClass = (item: WorkItem, p: Prepared) => (flagsAttention(insights(item, p)) ? ' card--attention' : '');
+/**
+ * ` card--attention` on a card that needs action now (#394, narrowed #709), for its edge: the tint only where
+ * something must happen (blocked, failing, aging), so it still means something on a busy board. Cards that
+ * only need a look keep their flag, untinted.
+ */
+const attentionClass = (item: WorkItem, p: Prepared) => (flagsActionNow(insights(item, p)) ? ' card--attention' : '');
 
 function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
   const { insights: prepared } = useDerived();
@@ -287,7 +292,7 @@ function DragCard({ item, applies }: { item: WorkItem; applies: boolean }) {
       <div className="card-grip">
         <CardFace item={item} />
       </div>
-      <p className={`drop-verdict${verdict.ok ? '' : ' drop-verdict--no'}`} data-drop-verdict>
+      <p className={`drop-verdict${verdict.ok || verdict.here ? '' : ' drop-verdict--no'}`} data-drop-verdict>
         {verdict.text}
       </p>
     </div>
@@ -475,15 +480,16 @@ function Column({ category, lane, items, all, onMove, menuFor, setMenuFor, ghost
   const dragged = draggedItem && effective(draggedItem);
   // A column the loaded data says can't take the card in hand (In progress, for a GitHub issue with no project board): said on the column while it is dragged.
   const refusal = dragged && (!active || parseId(active.id).lane === lane) ? dropRefusal(dragged, category, toilProject.githubBoards) : null;
-  // Under the pointer: a target, or refused (its own column, or another lane), whose reason the copy under the pointer gives.
-  const drop = isOver && dragged ? (dropVerdict(dragged, category, !active || parseId(active.id).lane === lane, false, refusal).ok ? ' column--over' : ' column--refused') : '';
+  // Under the pointer: a target, its own column (calm, #709), or refused, whose reason the copy under the pointer gives.
+  const drop = isOver && dragged ? dropVerdict(dragged, category, !active || parseId(active.id).lane === lane, false, refusal) : null;
+  const dropClass = drop ? (drop.ok ? ' column--over' : drop.here ? ' column--here' : ' column--refused') : '';
   // A long column is a wall: the first cards show, the rest are one press away, and the count in the heading stays the whole.
   const [more, setMore] = useState(false);
   const limit = COLUMN_LIMIT[category] ?? 25;
   const hiding = !more && items.length > limit ? items.length - limit : 0;
   const visible = hiding ? items.slice(0, limit) : items;
   return (
-    <section ref={setNodeRef} className={`column column--${category.toLowerCase()}${drop}`} aria-labelledby={id}>
+    <section ref={setNodeRef} className={`column column--${category.toLowerCase()}${dropClass}`} aria-labelledby={id}>
       <h3 id={id}>
         {label(category)} <span className="count">{items.length}</span>
       </h3>

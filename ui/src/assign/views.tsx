@@ -15,7 +15,7 @@ import { NavButton } from '../components/nav-button.tsx';
 import { ItemLink } from '../components/items.tsx';
 import { Card, CardGrid, Cluster, Stack } from '../components/layout.tsx';
 import { useData } from '../data.ts';
-import { boardHref, shortKey, sourceLabel, toilProjectHref } from '../format.ts';
+import { AGENT_SETTINGS_HREF, boardHref, shortKey, sourceLabel, toilProjectHref } from '../format.ts';
 import { Empty, EmptyLink } from '../components/empty.tsx';
 import { Help, InfoTip } from '../components/help.tsx';
 import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
@@ -169,11 +169,19 @@ export function AssignForm({ item, list, start, close, onDone }: { item: Pick<Wo
         {list.adapters.map((a) => (
           <Radio key={a.name} value={a.name} className="agent-choice" isDisabled={a.problem !== null}>
             <strong>{a.label}</strong>
-            {/* Not installed is the machine's setup, not this item's failure: a quiet note, the detail on hover and in Settings. */}
-            <span className={a.problem ? 'agent-missing' : 'note'} title={a.problem ?? undefined}>{a.problem ? 'Not set up on this computer yet (Settings, AI agent).' : (a.implement ? plain.pw('Refine and investigate.', 'Tidy up and look into.') : plain.pw('Refine, investigate and implement.', 'Tidy up, look into and try a fix.'))}</span>
+            {/* Not installed is the machine's setup, not this item's failure (#709): greyed out, "Not set up", the detail on hover. */}
+            <span className={a.problem ? 'agent-missing' : 'note'} title={a.problem ?? undefined}>{a.problem ? 'Not set up' : (a.implement ? plain.pw('Refine and investigate.', 'Tidy up and look into.') : plain.pw('Refine, investigate and implement.', 'Tidy up, look into and try a fix.'))}</span>
           </Radio>
         ))}
       </RadioGroup>
+      {list.adapters.some((a) => a.problem) && (
+        <p className="note">
+          An AI agent that is not set up can be set up in Settings.{' '}
+          <NavButton href={AGENT_SETTINGS_HREF} size="sm">
+            Set one up in Settings, AI agent
+          </NavButton>
+        </p>
+      )}
       {start ? (
         <p>
           {plain.pw('Mode', 'What it does')}: <strong>{modeInfo(start.mode, plain.on).label}</strong>, as the tracker asked ({start.trigger}). {modeInfo(start.mode, plain.on).does}

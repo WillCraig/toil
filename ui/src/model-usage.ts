@@ -131,8 +131,8 @@ export function totalsBy<K extends string>(records: readonly UsageRecord[], key:
 export const dayOf = (r: Pick<UsageRecord, 'at'>) => r.at.slice(0, 10);
 /** A model and the adapter it ran on, as one key. */
 export const modelKey = (r: Pick<UsageRecord, 'adapter' | 'model'>) => `${r.adapter}:${r.model ?? ''}`;
-/** The model in words, saying so when the SDK didn't name it. */
-export const modelLabel = (r: Pick<UsageRecord, 'model'>) => r.model ?? "the CLI's default model (not named by the SDK)";
+/** The model in words, saying so when none was named. */
+export const modelLabel = (r: Pick<UsageRecord, 'model'>) => r.model ?? 'model not named';
 
 // ---------------------------------------------------------------- what a footer says
 

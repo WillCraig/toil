@@ -28,8 +28,11 @@ import type { WorkItem } from '../toil.ts';
 import { NavButton } from './nav-button.tsx';
 import { Truncate } from './layout.tsx';
 
-/** Why a connection's changes can't be applied yet, in words, with where to put it right. */
-export const WRITES_OFF = (connection: string) => `Changes to ${connection} are switched off, so nothing can be written there yet. Turn them on for ${connection} under Settings, Connections, then come back and apply.`;
+/**
+ * Why a connection's changes can't be applied yet, in words, with where to put it right. The heading names the
+ * product (#709); the connection's own name stays in the Settings instruction, since that is the row to find there.
+ */
+export const WRITES_OFF = (connection: string, label: string = connection) => `Changes to ${label} are switched off, so nothing can be written there yet. Turn them on for the ${connection} connection under Settings, Connections, then come back and apply.`;
 
 const nameOf = (ins: ReturnType<typeof useWorkInsights>, id: string) => ins.definitions[id]?.name ?? id;
 
@@ -55,7 +58,7 @@ function Changes({ g, ins }: { g: PlanGroupView; ins: ReturnType<typeof useWorkI
   return (
     <>
       <table className="apply__table" data-changes="">
-        <caption className="sr-only">Changes to {g.connection}</caption>
+        <caption className="sr-only">Changes to {sourceLabel(g.area)}</caption>
         <thead>
           <tr>
             <th scope="col">Item</th>
@@ -100,10 +103,10 @@ function ItemKey({ k }: { k: string }) {
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What an Apply did, as a table shaped like the one approved: a line per item, its key and what came of it. */
-function Outcome({ o }: { o: ApplyOutcome }) {
+function Outcome({ o, label }: { o: ApplyOutcome; label: string }) {
   const refusal = o.refused ? (
     <p className="failure" role="alert" data-outcome="refused">
-      {o.connection}: {o.refused}
+      {label}: {o.refused}
     </p>
   ) : null;
   // A plan sent in parts can be refused for one part after another was written (#683): what was written still shows beside it.
@@ -117,7 +120,7 @@ function Outcome({ o }: { o: ApplyOutcome }) {
         </p>
         {o.changed.length + o.unchanged.length + o.failed.length > 0 && (
           <table className="apply__table apply__results" data-results="">
-            <caption className="sr-only">What was written to {o.connection}</caption>
+            <caption className="sr-only">What was written to {label}</caption>
             <thead>
               <tr>
                 <th scope="col">Item</th>
@@ -211,9 +214,11 @@ export function ApplyCard({ connection, work, onClose }: { connection: string; w
   const groups = plan && 'groups' in plan ? plan.groups : [];
   const writesOff = groups.some((g) => g.writes === false);
   const count = groups.reduce((n, g) => n + g.changes.length, 0);
+  // The product's name, not the connection's id (#709): the items this card is about say which tracker they live in.
+  const label = work.items[0] ? sourceLabel(work.items[0].source.area) : connection;
   return (
-    <section className="apply" aria-label={`Changes to ${connection}`} data-apply={connection}>
-      <h3>Changes to {connection}</h3>
+    <section className="apply" aria-label={`Changes to ${label}`} data-apply={connection}>
+      <h3>Changes to {label}</h3>
       {!plan && <p className="note">Working out the changes…</p>}
       {plan && 'error' in plan && (
         <p className="failure" role="alert">
@@ -243,7 +248,7 @@ export function ApplyCard({ connection, work, onClose }: { connection: string; w
       {plan && 'notes' in plan && plan.notes.map((n) => <p key={n} className="note">{n}</p>)}
       {writesOff && !disabled && (
         <p className="failure" role="note" data-writes-off="">
-          {WRITES_OFF(connection)}{' '}
+          {WRITES_OFF(connection, label)}{' '}
           <NavButton href="#/settings/connections" size="sm">
             Open Settings
           </NavButton>
@@ -259,7 +264,7 @@ export function ApplyCard({ connection, work, onClose }: { connection: string; w
           {result.error}
         </p>
       )}
-      {result && 'outcomes' in result && result.outcomes.map((o) => <Outcome key={o.connection} o={o} />)}
+      {result && 'outcomes' in result && result.outcomes.map((o) => <Outcome key={o.connection} o={o} label={groups.find((g) => g.connection === o.connection)?.area ? sourceLabel(groups.find((g) => g.connection === o.connection)!.area) : label} />)}
       {result && 'recorded' in result && !result.recorded.ok && (
         <p className="failure" role="alert">
           The tracker was changed, but your record was not updated: {result.recorded.message}

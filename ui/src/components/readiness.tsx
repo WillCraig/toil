@@ -17,7 +17,7 @@ import { dateTime } from '../format.ts';
 import { usePlain } from '../plain-words.ts';
 import { liveWorkflow, readiness, VERDICT_LABEL, VERDICT_PLAIN, withRules, workflowRead, type LiveWorkflow, type Readiness, type Row, type Verdict } from '../model/readiness.ts';
 import { FixRuleButton, type RuleToFix } from '../assign/views.tsx';
-import { JUDGEMENT_WORD, noteTag } from '../rules.ts';
+import { JUDGEMENT_WORD, noteTag, standardTitle } from '../rules.ts';
 import { CheckRulesButton } from './check-rules.tsx';
 import { CALL_OPTIONS, type WorkItem } from '../toil.ts';
 import { Help, InfoTip } from './help.tsx';
@@ -122,7 +122,7 @@ function RuleRowLine({ r, action }: { r: Row; action?: ReactNode }) {
             {note}
           </p>
         )}
-        {r.rule && <p className="field">From {r.rule.standard}</p>}
+        {r.rule && <p className="field">From {standardTitle(r.rule.standard)}</p>}
       </details>
       {action && <span className="readiness-row__action">{action}</span>}
     </li>

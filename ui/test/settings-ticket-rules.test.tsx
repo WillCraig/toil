@@ -43,6 +43,10 @@ describe('Settings, Ticket rules (#657)', () => {
     await open('#/settings/rules', { config: config().config });
     const picker = await screen.findByRole('region', { name: /Rules a Toil project uses/ });
     expect(await within(picker).findByRole('group', { name: 'Hold its items to' })).toBeTruthy();
+    // Rule sets read in plain titles, never their slugs (#709).
+    expect(within(picker).getByRole('checkbox', { name: 'Given/When/Then acceptance criteria' })).toBeTruthy();
+    expect(within(picker).getByRole('checkbox', { name: 'Written as a user story' })).toBeTruthy();
+    expect(within(picker).getByRole('checkbox', { name: 'A bug that can be reproduced' })).toBeTruthy();
     const library = document.querySelector<HTMLDetailsElement>('[data-rules-library] details')!;
     expect(library.open).toBe(false);
     // A set's card says whose it is in a word; its revision is the word's tooltip.

@@ -142,7 +142,9 @@
 .column--in_progress > h3 { background: var(--tint-info); border-color: var(--edge-info); }
 .column--done > h3 { background: var(--tint-ok); border-color: var(--edge-ok); }
 .column--over { outline: 3px dashed var(--focus); outline-offset: -3px; }
-/* A column that would refuse the dragged card, its own or Unknown: no move to propose there. The reason is on the card under the pointer. */
+/* The dragged card's own column (#709): already there, so nothing to refuse in red. */
+.column--here { outline: 3px dashed var(--muted); outline-offset: -3px; }
+/* A column that would refuse the dragged card, another lane or Unknown: no move to propose there. The reason is on the card under the pointer. */
 .column--refused { outline: 3px dashed var(--danger); outline-offset: -3px; }
 .column h3 { display: flex; align-items: center; justify-content: space-between; margin: 0; }
 .count { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--muted); }
@@ -376,6 +378,8 @@
 .agent-choice[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: 2px; }
 .agent-choice .note, .agent-missing { font-size: 0.875rem; overflow-wrap: anywhere; }
 .agent-missing { color: var(--muted); }
+/* An agent that isn't set up is greyed out whole (#709), name and all: nothing here is a failure to fix in this dialog. */
+.agent-choice[data-disabled] { color: var(--muted); cursor: not-allowed; opacity: 0.7; }
 .answer-checks { padding: 0.5rem 0.75rem; border: 1px solid var(--edge-danger); border-radius: var(--radius); background: var(--tint-danger); display: grid; gap: 0.25rem; }
 .agent-notice { overflow-wrap: anywhere; }
 
@@ -407,7 +411,8 @@
 .worklog-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .worklog-page h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 .worklog-gaps { padding: 0.6rem 0.75rem; border: 1px solid var(--edge-accent); border-radius: var(--radius); background: var(--tint-accent); }
-.worklog-gaps ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+.worklog-gaps summary { cursor: pointer; font-weight: 600; }
+.worklog-gaps ul { margin: 0.35rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
 .worklog-section { min-width: 0; }
 .worklog-line { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); gap: 0 0.5rem; overflow-wrap: anywhere; }
 .worklog-line time { font-family: var(--font-mono); font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }

@@ -26,7 +26,7 @@ import { ExternalLink } from '../components/external-link.tsx';
 import { ProposalCard } from '../components/proposal.tsx';
 import { useData } from '../data.ts';
 import { AGENT_SETTINGS_HREF, itemHref, sourceLabel, standupHref, worklogHref } from '../format.ts';
-import { allLines, BUCKETS, BUCKET_TITLE, chipsOf, commentsReadFor, defaultRange, factsCited, groupTitle, PRESET_LABEL, PRESETS, presetOf, presetRange, rangeProblem, shorten, standupWriteUp, whenText, type Bucket, type Chip, type Preset, type StandupGroup, type StandupLine, type StandupReport } from '../model/standup.ts';
+import { allLines, BUCKETS, BUCKET_TITLE, chipsOf, commentsReadFor, defaultRange, factsCited, groupTitle, PRESET_LABEL, PRESETS, presetOf, presetRange, rangeProblem, shorten, standupWriteUp, whenText, withoutFactRefs, type Bucket, type Chip, type Preset, type StandupGroup, type StandupLine, type StandupReport } from '../model/standup.ts';
 import { health } from '../model/sprint.ts';
 import { dayOf, shortDay, timeOf } from '../model/worklog.ts';
 import { useTheme, useThemeChoiceContext } from '../skins.tsx';
@@ -623,22 +623,35 @@ function WriteUp({ report, answer, moved, onAnswer, exporting, copyText }: { rep
               {w}
             </p>
           ))}
+          {/* The fact numbers the agent ended its sentences with are taken out of the prose (#709) and sit behind one control. */}
           {answer.parts.map((p, i) => (
-            <AnswerText key={i} text={p.text} chips />
+            <AnswerText key={i} text={withoutFactRefs(p.text)} chips />
           ))}
-          <p className="note">
-            {used.length ? `Rests on ${plural(used.length, 'fact line')} of the report, marked above: ` : 'Names none of the report\'s fact lines, so check it against the report before you use it.'}
-            {used.map((f, i) => (
-              <span key={f}>
-                {i ? ', ' : ''}
-                <Button className="btn btn--small" aria-label={`${f}: ${lines.get(f)?.label ?? ''} ${lines.get(f)?.text ?? ''}`} onPress={() => document.getElementById(`fact-${f}`)?.scrollIntoView({ block: 'center' })}>
-                  {f}
-                </Button>
-              </span>
-            ))}
-            {used.length ? '.' : ''}
-            {answer.unverified && answer.unverified.length > 0 ? ` It names ${plural(answer.unverified.length, 'id')} its tools never returned.` : ''}
-          </p>
+          {used.length ? (
+            <details className="standup-facts" data-facts-checked="">
+              <summary>
+                <SummaryChevron />
+                {plural(used.length, 'fact')} checked
+              </summary>
+              <p className="note">
+                {used.map((f, i) => (
+                  <span key={f}>
+                    {i ? ', ' : ''}
+                    <Button className="btn btn--small" aria-label={`${f}: ${lines.get(f)?.label ?? ''} ${lines.get(f)?.text ?? ''}`} onPress={() => document.getElementById(`fact-${f}`)?.scrollIntoView({ block: 'center' })}>
+                      {f}
+                    </Button>
+                  </span>
+                ))}
+                .
+                {answer.unverified && answer.unverified.length > 0 ? ` It names ${plural(answer.unverified.length, 'id')} its tools never returned.` : ''}
+              </p>
+            </details>
+          ) : (
+            <p className="note">
+              {'Names none of the report\'s fact lines, so check it against the report before you use it.'}
+              {answer.unverified && answer.unverified.length > 0 ? ` It names ${plural(answer.unverified.length, 'id')} its tools never returned.` : ''}
+            </p>
+          )}
         </section>
       )}
     </div>

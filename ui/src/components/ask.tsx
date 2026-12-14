@@ -11,8 +11,8 @@
  * briefing that Analyze runs, beside "Before you ask"; after it, the same
  * questions are a Suggestions menu, and every answer ends in "How sure is
  * this?". Answers stream in as the agent writes them, under a
- * status line that says plainly what it is doing (reading the cache with
- * owi_query, reading live with github issue list, writing) in the theme's
+ * status line that says plainly what it is doing (searching the saved items,
+ * reading live from your tools, writing) in the theme's
  * words, and how long it took; Stop cancels cleanly and keeps what arrived.
  * Each answer names the agent and model that wrote it, and every question
  * carries the chat so far, so a follow-up continues and a switched agent
@@ -48,6 +48,7 @@ import { useUiCommand } from '../commands.ts';
 import type { ViewContext } from '../view-context.ts';
 import { usePlain } from '../plain-words.ts';
 import { STANDARD_THINKING, thinkingPhrase } from '../thinking.ts';
+import { toolWords } from '../tool-words.ts';
 import { ThinkingIcon, useNow, useThinkingPhrases } from './thinking.tsx';
 import { AnswerChecks, GuidedStart, PHONE } from './guided.tsx';
 import { DiagramCard, FoldedCode } from './diagram-card.tsx';
@@ -113,7 +114,8 @@ export function statusLine(t: Turn, words: ReturnType<typeof useWords>, now: num
   if (t.done) return { text: words(t.stopped ? 'status.stopped' : 'status.done', { seconds: seconds(t.ms ?? 0) }), tool: null, elapsed: null };
   const a = t.answer?.activity;
   const elapsed = `${Math.max(0, Math.floor((now - t.started) / 1000))} s`;
-  if (a?.phase === 'tool') return { text: words(a.source === 'live' ? 'status.live' : a.source === 'registry' ? 'status.registry' : 'status.cache'), tool: a.tool ?? null, elapsed };
+  // The tool's name itself never reaches the line (#709): what it reads, in plain words, follows the colon.
+  if (a?.phase === 'tool') return { text: words(a.source === 'live' ? 'status.live' : a.source === 'registry' ? 'status.registry' : 'status.cache'), tool: a.tool ? toolWords(a.tool).after : null, elapsed };
   if (a?.phase === 'writing' || (t.answer && t.answer.parts.length > 0)) return { text: words('status.writing'), tool: null, elapsed };
   // Nothing has come back yet: all that is known is the wait, so the phrase is flavour and the time beside it is the fact (#561).
   return { text: thinkingPhrase(phrases, now - t.started), tool: null, elapsed };
@@ -438,7 +440,7 @@ export function AskBar() {
                   {status.tool && (
                     <>
                       {': '}
-                      <code>{status.tool}</code>
+                      {status.tool}
                     </>
                   )}
                   {status.elapsed && <span aria-hidden="true" className="ask-status__time"> · {status.elapsed}</span>}
@@ -691,7 +693,7 @@ function Focused({ chat, text, setText }: { chat: Chat; text: string; setText: (
               {status.tool && (
                 <>
                   {': '}
-                  <code>{status.tool}</code>
+                  {status.tool}
                 </>
               )}
               {status.elapsed && <span aria-hidden="true" className="ask-status__time"> · {status.elapsed}</span>}
@@ -796,7 +798,7 @@ function AgentSwitch({ label, list, current, onPick, compact = false }: { label:
                         >
                           <strong>{o.label}</strong>
                           <span className="note">
-                            {o.name === 'scripted' ? 'Canned answers, no model' : o.model ? `Model ${o.model}` : "Its CLI's default model"}
+                            {o.name === 'scripted' ? 'Canned answers, no model' : o.model ? `Model ${o.model}` : 'Model not named'}
                             {o.name === list.chosen && o.name !== 'scripted' ? ', the default from Settings' : ''}
                           </span>
                           <span className={o.ready ? 'agent-pick__ready' : 'agent-missing'}>{chosen ? 'Answering' : o.ready ? 'Ready' : 'Unavailable'}</span>

@@ -3,7 +3,7 @@ import { FIXTURE_NOW } from '../src/fixtures/execute.ts';
 import { fixtureWorklog } from '../src/fixtures/worklog.ts';
 import type { PersonEntry } from '../src/model/people.ts';
 import {
-  allLines, buildStandup, chipsOf, commentsReadFor, daysBetween, defaultRange, factsCited, lastWorkingDay, MAX_STANDUP_DAYS, presetOf, presetRange, rangeProblem, shorten, standupMarkdown, standupText, standupWriteUp, topRows, waitText,
+  allLines, buildStandup, chipsOf, commentsReadFor, daysBetween, defaultRange, factsCited, lastWorkingDay, MAX_STANDUP_DAYS, presetOf, presetRange, rangeProblem, shorten, standupMarkdown, standupText, standupWriteUp, topRows, waitText, withoutFactRefs,
   type StandupInput,
 } from '../src/model/standup.ts';
 import { buildDay, eventsFrom, type AgentRun, type SyncRun, type WorklogEvent } from '../src/model/worklog.ts';
@@ -175,6 +175,8 @@ describe('the fold', () => {
     expect(lines.map((l) => l.fact)).toEqual(lines.map((_, i) => `F${i + 1}`));
     expect(r.facts).toBe(lines.length);
     expect(factsCited('Ada merged it (F3, F5). Nothing else (F999). F3 again.', r)).toEqual(['F3', 'F5']);
+    // On screen the numbers come out of the prose (#709); a parenthetical that says anything else stays.
+    expect(withoutFactRefs('Ada merged it (F3, F5). Bo did reviews (F2, F3, … F15). Keep (this note).')).toBe('Ada merged it. Bo did reviews. Keep (this note).');
   });
 
   it('gives the same report for the same days however its input is ordered, byte for byte', () => {

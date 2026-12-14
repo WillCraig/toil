@@ -2,7 +2,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { InsightChips } from '../src/components/bits.tsx';
-import type { Insight } from '../src/model/insights.ts';
+import { flagsActionNow, flagsAttention, type Insight } from '../src/model/insights.ts';
 
 /**
  * A card draws one chip per insight code, with a count (#541). Two flags that
@@ -39,5 +39,14 @@ describe('insight chips', () => {
     const many: Insight = { code: 'aging', weight: 3, text: 'x', evidence: 'x' };
     const { container } = render(<InsightChips insights={[stale, many, blocking('c:A'), blocking('c:B'), blocking('c:C')]} max={2} compact />);
     expect(container.querySelector('.insight--more')!.getAttribute('title')).toBe('Blocking 3');
+  });
+
+  it('flags a look at weight 2 but tints only action now, at weight 3 (#709)', () => {
+    const look: Insight[] = [{ code: 'stale', weight: 2, text: 'No update for 6 days', evidence: 'updated' }];
+    const act: Insight[] = [{ code: 'blocked', weight: 3, text: 'Blocked', evidence: 'links (blocks)' }];
+    expect(flagsAttention(look)).toBe(true);
+    expect(flagsActionNow(look)).toBe(false);
+    expect(flagsActionNow(act)).toBe(true);
+    expect(flagsActionNow([])).toBe(false);
   });
 });

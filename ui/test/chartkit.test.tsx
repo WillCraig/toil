@@ -200,7 +200,7 @@ describe('a chart in its frame', () => {
     expect(container.querySelector('summary')!.textContent).toBe('Show the figures');
   });
 
-  it('counts the items it left out beside the source, and puts the second sentence of the source behind it', () => {
+  it('counts the items it left out beside the source, says why on the same line, and puts the second sentence of the source behind it', () => {
     // A real pivot: 7 items, one whose component was never read. That one item is left out, once.
     const items = [item('A', { components: ['API'] }), item('B', { components: ['API'] }), item('C', { components: ['Web'] }), item('D', { components: [] }), item('E', { components: ['API'] }), item('F', { components: ['Web'] }), item('G')];
     const result = pivot({ items, spec: { measure: 'items', split: 'component' }, asOf: AS_OF });
@@ -208,10 +208,11 @@ describe('a chart in its frame', () => {
     expect(notesLabel(result, result.coverage.notes)).toBe('1 item left out');
     const { container } = frame({ result, source: 'From Jira, read 13 Oct 2026. Items go back to 9 Jul 2026.' });
     const source = container.querySelector('.ck-source')!;
-    expect(source.querySelector('.ck-source__line')!.textContent).toBe('From Jira, read 13 Oct 2026.1 item left out');
-    expect(source.textContent).not.toContain('Items go back');
+    // The why is on the line itself (#709), not behind the button: the count and its reason, together.
+    expect(source.querySelector('[data-coverage-why]')!.textContent).toContain('1 item left out: Components weren\'t read for 1 of the 7 items; they are left out of the table.');
+    expect(source.querySelector('.ck-source__line')!.textContent).not.toContain('Items go back');
     fireEvent.click(source.querySelector('[data-source-notes]')!);
-    expect(source.querySelector('.ck-source__notes')!.textContent).toContain('Items go back to 9 Jul 2026. Components weren\'t read for 1 of the 7 items');
+    expect(source.querySelector('.ck-source__notes')!.textContent).toBe('Items go back to 9 Jul 2026.');
   });
 
   it('counts parents set aside, and does not count an unfinished item as left out of a cycle-time chart', () => {

@@ -180,6 +180,14 @@ export function needsAttention(p: Prepared): Attention[] {
  */
 export const flagsAttention = (list: Insight[]) => list.some((i) => i.weight >= 2);
 
+/**
+ * Whether an item's insights need action now (#709): weight 3 only (blocked, a failing build, aging past the
+ * project's own pace). The Board tints a card only for these: tinting every weight-2 card as well left most
+ * cards tinted on a busy project, and a tint on everything means nothing. The flag and the "needs attention"
+ * filter still count weight 2, a look rather than an act.
+ */
+export const flagsActionNow = (list: Insight[]) => list.some((i) => i.weight >= 3);
+
 /** Which of these items (the board's: the sprint's, or every item without one) need attention: the Board tab's count and its filter. */
 export function needingAttention(items: WorkItem[], p: Prepared): WorkItem[] {
   return items.filter((item) => flagsAttention(insights(item, p)));

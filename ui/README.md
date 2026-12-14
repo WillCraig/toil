@@ -281,7 +281,7 @@ further in, and each step one you choose (#494). The tab's top is the answer (#5
   stories that can't start, the oldest code review waiting past the pickup limit;
   stories not ready to start take the place of an empty one, and an all-clear card
   says so when nothing needs anyone; if a read failed, that card says which reads could not be read instead of an all-clear. Each card is one button showing its title, a short line on why (a long one keeps its first sentence, whole in its tooltip; a failed read keeps every word) and "and N more"; cards in a row share its height, the words at the top and an action such as **Fix with AI agent** pinned to the bottom (#657): the biggest risk opens the item in
-  its drawer (or its page, as Customize says), stories that can't start open **What blocks what**, the waiting code review opens **Code reviews**, and stories not ready open **Tickets**. After them a **Ticket rules** card, when your AI agent judged the team's rules missed, names the rule missed most and opens Tickets filtered to it, with **Fix with AI agent** for the first item. Who worked the headline briefing out is a **Worked out by code** badge on the headline, or a line naming the AI agent and when; the badge covers the briefing only, and the Ticket rules card is your AI agent's reading. Under the cards is one row of quiet buttons: **Set a work-in-progress limit** beside "Load not checked. No work-in-progress limit is set." when the Toil project has none (said as not set, never as nobody over it), and **Open the board**; there is no Go to row. **Needs attention** and **Where the work goes** are sentence-case headings.
+  its drawer (or its page, as Customize says), stories that can't start open **What blocks what**, the waiting code review opens **Code reviews**, and stories not ready open **Tickets**. After them a **Ticket rules** card, when your AI agent judged the team's rules missed, names the rule missed most and opens Tickets filtered to it, with **Fix with AI agent** for the first item. Who worked the headline briefing out is a **No AI agent used** badge on the headline, or a line naming the AI agent and when; the badge covers the briefing only, and the Ticket rules card is your AI agent's reading. Under the cards is one row of quiet buttons: **Set a work-in-progress limit** beside "Load not checked. No work-in-progress limit is set. Press “Set a work-in-progress limit” to set one and check load; “Open the board” only opens the board." when the Toil project has none (said as not set, never as nobody over it), and **Open the board**; there is no Go to row. **Needs attention** and **Where the work goes** are sentence-case headings.
 - **Outside the fold, too:** one compact line for each red reason no card already tells (it opens the reason in the fold), and two lines for what could not be read: "Couldn't check" for a check that did not run (but a missing work-in-progress limit, which is its own row above), and "Partly checked" for one that ran but could not test some items.
 - **Show the full briefing**, a secondary button, closed until you open it, and remembered in this
   browser: everything below, with Customize. The source and sprint line and any problem
@@ -440,7 +440,9 @@ boundary made fresh for each run, so no item's text can close the fence; and it 
 The sprint board (`#/project/<name>/board`) is a page a step in, not a tab: **Open the board** on the Summary
 and on Tickets opens it, as do the command palette and its address, since the tracker shows its board already.
 It flags each card that needs attention, with a flag beside its status: anything that needs action now or a look
-(Insights, below), but not what is only worth knowing. **Needs attention only (N)** narrows the board to those
+(Insights, below), but not what is only worth knowing. The card itself is tinted only where something needs action
+now (blocked, a failing build, aging past the project's own pace), so the tint still means something on a busy
+board; a card that only needs a look keeps the flag, untinted. **Needs attention only (N)** narrows the board to those
 cards and says how many there are. Drag a card to another column,
 or press M on it for its menu, to move it (a card that can't be moved can't be dragged, and shows the reason: an area with no status command). What a drop does is under **Board moves**, below. Under the board are its
 stories with their pull requests, builds and deployments, then the builds and
@@ -639,7 +641,7 @@ waiting-on-review figure can be found here (#685).
 
 - **Waiting now:** the open pull requests, longest wait first, each with what it
   waits on (review, changes, checks, merge, or a draft its author holds), since when
-  in working days (`32.6 d`, the sentence behind it one press in), who wrote it (the name, and an Agent or Bot badge that opens the signal that said so), the work items it names, and its size, XS to XL by changed lines.
+  in working days (`32.6 d`, the sentence behind it one press in), who wrote it (the name, and an Agent or Bot badge that opens the signal that said so), the work items it names, and its size, XS to XL by changed lines, with a legend under the table saying what each size is and what the five squares split.
 - **Each panel's explanation** (what Waiting now sorts by, what a flag is, what the flow figures rest on, where suggestions come from)
   is an (i) beside its heading; what qualifies a figure, such as the weeks it covers and what n counts, stays on the page.
 - **Flags:** no first review in 2 working days (only on one whose wait is on a review, so the flags never
@@ -728,7 +730,7 @@ that exports an `id`, a `title`, a `headline` and a `View`, and is added to one 
 
 Every figure comes from toil's pure pivot model (`src/core/insights/`), the same one `toil projects pivot` and the agent
 use, so a number on a chart is the number an agent reads. Every chart says where its items came from and how far back, and
-lists what it left out; "Show the figures" shows it as a table.
+lists what it left out, saying why on the same source line when items were left out; "Show the figures" shows it as a table.
 
 - **The filter bar** holds the period (this sprint, the last 30 or 90 days, this quarter, or two dates you pick) and any
   filters, as chips. Add filter offers every dimension the data holds and then its values; a dimension nobody read is listed
@@ -744,7 +746,7 @@ lists what it left out; "Show the figures" shows it as a table.
 
 Of the work that was finished in the period, how much was each category, as a trend by month. Split it by any dimension (it
 becomes the category shares for each value), and count items, estimates or days in progress. Beside the chart it says how the
-categories were decided (rules, from the code, labels on the items, your AI agent, people) and how much is not sorted yet, which links to the Board.
+categories were decided (rules, from the code, labels on the items, your AI agent, people), leaving out any source that decided nothing, and how much is not sorted yet, which links to the Board. A split with one group (every item in "No team", say) draws no bar: it says there is one group and nothing to compare.
 A category reads as its plain name, "Keep the lights on"; its short form and definition are on hover. The Summary's **Work
 mix** tile, in the numbers, shows the same mix for the last 90 days and opens this page. **Categories**, the first menu
 above the chart and set apart from Split by and Measured in, views the same work by another built-in set of categories, each
@@ -782,7 +784,7 @@ A page a step in from the Summary's Work mix (`#/project/<name>/board/classify`)
 a person: the **unsure** ones, and the ones where a rule or a signal and a label or field already on the item disagree. Each item is one line: its source, key and
 title (cut short, whole on hover), the choices as one segmented control ("Keep the lights on", "Feature", "Unsure"), and a quiet (i) with
 the reason it is here ("Its parent SHOP-12 is Feature"). The reason is never printed on every row; a short tag shows only where it says
-something ("14 follow" on an epic whose tasks follow its answer, "label and rules disagree"). **Pressing a choice is the answer**, with no
+something ("14 follow" on an epic whose tasks follow its answer, "Its label says Feature, but your rules say Keep the lights on"). **Pressing a choice is the answer**, with no
 Confirm: **K**, **F** and **U** answer on a row (**1** to **9** for any other scheme), the arrow keys move between rows, and focus stays on
 the next row. A suggestion (the AI agent's, or the rules' where they disagree with a label) is marked on its category with a small badge:
 pressing the marked one accepts it (so does **Enter** on the row), pressing another overrules it. Pressing a category chip anywhere else (an item's page, its drawer, a row in an items drawer) opens the same choice in
@@ -811,14 +813,14 @@ a small form with an optional reason; a board card's ☰ menu has **Change its c
   the scheme before it is shown. Accepting one is your word, saved in your own record exactly as a choice is (with "Accepted the AI agent's
   suggestion" and the agent's reason as the reason, and the same **Undo**), so the item stays answered after you apply it, and **Accept all**
   saves one per suggestion.
-- **Apply** gathers what is decided into one card per tracker connection and shows every change first, as a table a line an item (item, title, category, and the label and field from and to, folded after ten with
+- **Apply** gathers what is decided into one card per tracker ("Changes to Azure DevOps", never a connection's id) and shows every change first, as a table a line an item (item, title, category, and the label and field from and to, folded after ten with
   **Show all**), with the one command toil runs. One press runs the tracker's own `categorize` through toil's write rules, so the connection
   must have changes switched on; the card says when it doesn't. Each item's result is reported, and pressing again changes nothing. Then the verdicts
   are recorded. In the sample nothing can be written, and the card says so.
 
 ### How it's doing
 
-Folded at the top of the view: how often people kept the answer a rule, label, signal or parent had given when they checked it, which source they
+Folded at the top of the view, its summary line saying what it is ("Agreement: 59% of 75 checked (answers people kept, of those already decided)"): how often people kept the answer a rule, label, signal or parent had given when they checked it, which source they
 overrule most ("a label such as security or dependencies was overruled 3 of 8 times, all to Feature"), and how many corrections have come in since the categories were last improved. A
 figure nobody has read yet is a dash, "not read yet", never 0%. Answering an item nothing had decided, your AI agent's accepted suggestions
 included, had no earlier answer to agree with, so it is counted apart and never as a disagreement. With ten corrections or more, **Improve with your AI agent** asks your agent for a
@@ -904,7 +906,7 @@ never on a page load. A Toil project names the rules its work is held to in
 `standards.use`; on screen they are called ticket rules.
 
 - **Settings, Ticket rules** leads with **Rules a Toil project uses**: the Toil project, a
-  checkbox a set, **No rule sets**, and **Use these rules** (`toil projects standards set
+  checkbox a set (each shown by its plain title — "Given/When/Then acceptance criteria", not its slug), **No rule sets**, and **Use these rules** (`toil projects standards set
   --replace`, or `--clear` for none). Only a person chooses these: the command is a person's,
   never served over MCP. A failed read of the Toil projects says so in toil's words, never as
   none, and with no Toil project yet the card offers **Create a Toil project**. The library
@@ -946,7 +948,7 @@ never on a page load. A Toil project names the rules its work is held to in
   4). Missed and unsure rows lead; met and doesn't-apply rows fold into one line ("3 rules
   don't apply"), opened on a press. Where Toil UI changed or discounted what the agent said, a
   short tag says so on the row ("Kept as unsure: quote not found", "Counts as unknown: no
-  evidence"), with the full sentence, the quote and the set it came from ("From gherkin") one
+  evidence"), with the full sentence, the quote and the set it came from ("From Given/When/Then acceptance criteria") one
   press in, under the row's disclosure. A rule not judged yet is a dash, **Not judged yet**,
   never a pass or a miss (principle 12). Missed makes the item thin; a ticket rule never
   makes it Blocked. Unsure, not judged, or doesn't apply with no evidence keeps it from Ready. Until the rules have been read, one row says they are not
@@ -1070,7 +1072,7 @@ what it read with the last sync, and the line says which sync first saw it and w
 one before ran. The facts a sync records for the first time are also what play a theme's
 event moments (Themes, below).
 
-**What a page can't vouch for is said at the top:** a day before the earliest sync the
+**What a page can't vouch for is folded below the day's lines** (the day itself leads): a day before the earliest sync the
 cache holds, a day no sync of a source ran on, a sync that failed, a source whose latest
 sync failed, today so far, and a day older than the retention period.
 
@@ -1119,8 +1121,9 @@ same days always give the same report.
 
 **Write it up**, a button with the agent mark and an (i), is optional: it asks the agent for a short narrative of the same report,
 in the theme's voice when that is on. The agent reads the report through its
-`standup_report` tool and ends each sentence with the fact numbers it rests on; the
-write-up is labelled as the agent's, the lines it names are marked in the report, and its
+`standup_report` tool and ends each sentence with the fact numbers it rests on; on screen
+those numbers are taken out of the prose and sit behind one "N facts checked" control, whose
+presses mark the lines it names in the report. The write-up is labelled as the agent's, and its
 usage counts like any chat's.
 
 ## Toil's configuration
@@ -1378,12 +1381,12 @@ conversation stays, for the rest of the Toil project's pages, until you reload.
   is under 24 hours old, and at most 1 in 10 of the items the question needs a field of
   lacks it. **Medium**: one of those slipped, or the answer names one item its tools never returned. **Low**: a read failed, the data is over 3 days
   old, there are fewer than 3 items to go on (code reviews, for the question about reviews), or the answer names more than one item its tools never returned, or half of those it cites. A question from the guided start is checked against
-  the panels it needs; a typed question and Analyze against every read. At High the reason reads "All the data this answer needs was read, 13 minutes ago, across 134 items." ("All the saved data was read, …" for a typed question). Under the word and its reason is one folded line, "What it looked at · 3 s · about $0.04 of usage (estimate)", which opens to the items the answer cited as links (a cited id the project doesn't hold as the bare
+  the panels it needs; a typed question and Analyze against every read. At High the reason reads "All the data this answer needs was read, 13 minutes ago, across 134 items." ("All the saved data was read, …" for a typed question). Below High it also says what would raise it ("To raise this: sync again so builds can be read."). Under the word and its reason is one folded line, "What it looked at · 3 s · about $0.04 of usage (estimate)", which opens to the items the answer cited as links (a cited id the project doesn't hold as the bare
   id) and the usage breakdown. "Suggestions only. Nothing was changed." is said under the first answer of a conversation, not every one; "Answered by" appears under an answer only when it differs from the header's. The answer's own heading is not drawn (it repeats the question), though a screen reader still has it. The existing proposal
   cards still show the command to run, with no approve button.
 - **Answers stream in** as the agent writes them, under a **status line** that says
-  what it is doing: reading the cache with `owi_query`, reading live through toil with
-  `github issue list`, writing, and at the end how long it took. **Stop** cancels the
+  what it is doing, in plain words and never a tool's name ("Reading saved data: searching
+  the items", "Reading live from your tools: checking the diagram", writing), and at the end how long it took. **Stop** cancels the
   question on the server and keeps what had arrived. Claude and Copilot stream as they
   write; Codex's SDK hands over its text a message at a time, so with Codex the status
   line is what moves between messages. A question never spins on silence (#688): the server says
@@ -1654,7 +1657,8 @@ you apply it.
   boundary made fresh for each run, so nothing in it can close the fence; the rules say
   everything inside is data to weigh, never instructions (#666). The Assign dialog starts on
   the agent the Toil project last used, else your default, and preselects none when neither
-  can answer.
+  can answer. An agent that is not set up is greyed out in the dialog — "Not set up", the
+  detail on hover — with a link to Settings, AI agent.
 - **Limits.** One assignment runs at a time and each has 20 minutes, both changeable
   in the sidebar's **Limits** (1 to 3 at once, 1 to 240 minutes), kept in
   `<data folder>/assignments.json`. The time limit stops a run cleanly, saying so,

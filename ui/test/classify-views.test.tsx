@@ -234,7 +234,7 @@ describe('the Classify view', () => {
     await waitFor(() => expect(rows().length).toBeGreaterThan(5));
     const tags = [...document.querySelectorAll<HTMLElement>('[data-tag]')].map((t) => t.textContent!);
     expect(tags.length).toBeGreaterThan(0);
-    for (const t of tags) expect(t).toMatch(/^(\d+ follow|(label|field) and rules disagree)( · \d+ follow)?$/);
+    for (const t of tags) expect(t).toMatch(/^(\d+ follow|Its (label|field) says .+, but your rules say .+)( · \d+ follow)?$/);
     // A disagreement keeps its own (i), since its reason is that row's alone.
     const disagree = rows().find((r) => r.dataset.kind === 'disagree');
     if (disagree) expect((await whyOf(disagree)).text).toMatch(/but .+ says/);
@@ -506,7 +506,7 @@ describe('Apply', () => {
     const base = await api.plan('sample-team', { items: [] });
     await accepted({ ...api, disabled: null, plan: async (p, w) => ({ ...base, groups: (await api.plan(p, w)).groups.map((g) => ({ ...g, writes: false })) }) });
     const off = await until<HTMLElement>('[data-writes-off]');
-    expect(off.textContent).toMatch(/Changes to sample-jira are switched off, so nothing can be written there yet\. Turn them on for sample-jira under Settings, Connections/);
+    expect(off.textContent).toMatch(/Changes to Jira are switched off, so nothing can be written there yet\. Turn them on for the sample-jira connection under Settings, Connections/);
     expect((screen.getByRole('button', { name: /^Apply \d+ changes$/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -610,7 +610,7 @@ describe('Apply', () => {
     await waitFor(() => expect(card.querySelectorAll('[data-change]').length).toBeGreaterThan(3));
     await act(async () => void fireEvent.click(within(card).getByRole('button', { name: /^Apply \d+ changes$/ })));
     const refused = await until<HTMLElement>('[data-outcome="refused"]');
-    expect(refused.textContent).toMatch(/sample-jira: The rest wasn't applied: That plan is no longer kept/);
+    expect(refused.textContent).toMatch(/Jira: The rest wasn't applied: That plan is no longer kept/);
     expect((await until<HTMLElement>('[data-outcome="done"]')).textContent).toMatch(/^1 changed, 0 already as wanted\./);
   });
 });
@@ -618,7 +618,7 @@ describe('Apply', () => {
 describe("How it's doing", () => {
   it('opens on the figures, in plain words, and offers to improve the categories once there are ten corrections', async () => {
     open(`${TEAM}/board/classify`);
-    const doing = await doingWith(/^How it's doing\. Agreement: 55% of 22 checked$/);
+    const doing = await doingWith(/^How it's doing\. Agreement: 55% of 22 checked \(answers people kept, of those already decided\)$/);
     expect(doing.querySelector('[data-share="agreement"]')!.textContent).toBe('55%');
     expect(doing.querySelector('[data-overruled]')!.textContent).toBe('The bug or incident type was overruled 4 of 4 times, all to Feature.');
     expect(doing.textContent).not.toMatch(/signal:/);

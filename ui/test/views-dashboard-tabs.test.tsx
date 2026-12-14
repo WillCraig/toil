@@ -151,7 +151,8 @@ describe('the views on a dashboard (#252, #253)', () => {
   it('says on the dragged copy whether a column would take the card, and why not', () => {
     const card = { statusCategory: 'TODO' } as WorkItem;
     expect(dropVerdict(card, 'IN_PROGRESS')).toEqual({ ok: true, text: 'Drop to propose: In progress' });
-    expect(dropVerdict(card, 'TODO')).toEqual({ ok: false, text: 'Already in To do: nothing to propose' });
+    // Its own column is neutral, not a refusal (#709).
+    expect(dropVerdict(card, 'TODO')).toEqual({ ok: false, here: true, text: 'Already in To do' });
     expect(dropVerdict(card, 'UNKNOWN')).toEqual({ ok: false, text: 'Unknown is no status to move to' });
     expect(dropVerdict(card, null)).toEqual({ ok: false, text: 'Not over a column' });
   });

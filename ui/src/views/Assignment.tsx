@@ -349,7 +349,7 @@ export function AssignmentView({ id }: { id: string }) {
             <dd>{a.startedOn.toilUi}</dd>
             <dt>Adapter</dt>
             <dd>
-              {ADAPTER_NAME[a.startedOn.adapter]}, {a.startedOn.model ?? "the CLI's default model"}
+              {ADAPTER_NAME[a.startedOn.adapter]}, {a.startedOn.model ?? 'model not named'}
             </dd>
             <dt>Skills</dt>
             <dd>{a.startedOn.skills.length ? a.startedOn.skills.join(', ') : 'none: Toil UI gives an assigned agent its tools and prompt only'}</dd>

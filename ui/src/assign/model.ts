@@ -27,6 +27,7 @@ import type { Proposal } from '../proposal.ts';
 import type { WorkItem } from '../toil.ts';
 import type { Fingerprint, Staleness } from '../fingerprint.ts';
 import { textOf } from '../../../src/core/standards/text.ts';
+import { toolWords } from '../tool-words.ts';
 
 export type AssignMode = 'refine' | 'investigate' | 'implement';
 export const MODES: readonly AssignMode[] = ['refine', 'investigate', 'implement'];
@@ -582,7 +583,8 @@ export function renewRefusal(a: Pick<Assignment, 'state' | 'stale' | 'renewedBy'
  * started, and a tool it doesn't know is named as it is.
  * `name` turns an OWI id into what a person reads ("Jira SCRUM-15"), and
  * `parentOf` says an item's parent where the cache knows it. Each tool call
- * is counted as a step, the word a person watching uses.
+ * is counted as a step, the word a person watching uses. A tool's own name
+ * never reaches the line (#709): what it reads is said plainly instead.
  */
 export function liveLine(a: Pick<AssignmentRecord, 'adapter' | 'item' | 'transcript'>, name: (id: string) => string, parentOf: (id: string) => string | null = () => null): string {
   const who = a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent';
@@ -614,11 +616,7 @@ export function liveLine(a: Pick<AssignmentRecord, 'adapter' | 'item' | 'transcr
     id && (tool === 'owi_get' || tool === 'readiness_get') ? `reading ${what(id)}`
     : id && tool === 'owi_history' ? `reading the history of ${name(id)}`
     : tool === 'owi_similar' ? (id ? `looking for items like ${name(id)}` : 'looking for similar items')
-    : tool === 'owi_query' ? 'searching the items'
-    : tool === 'proposal_fields' ? 'checking which fields it can change'
-    : tool.startsWith('pr_') ? 'reading code reviews'
-    : tool.startsWith('people') || tool === 'person_get' ? 'reading who works on what'
-    : `using ${tool}`;
+    : toolWords(tool).doing;
   return `${who} is ${doing}…${so}`;
 }
 

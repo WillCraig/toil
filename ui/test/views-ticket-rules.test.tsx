@@ -41,7 +41,7 @@ describe('the rule rows on an item (#657)', () => {
     expect(ruleRows()[0]).toMatch(/^Acceptance criteria as Given\/When\/Then Missed: \S.* \(The sample's scripted agent's reading, /);
     expect(ruleRows().slice(1).every((r) => r.includes("Doesn't apply"))).toBe(true);
     // The rule set it came from is one press in, in plain words, folded under the row's own disclosure.
-    expect(document.querySelector('[data-rule-rows] details:not([open]) .field')!.textContent).toBe('From gherkin');
+    expect(document.querySelector('[data-rule-rows] details:not([open]) .field')!.textContent).toBe('From Given/When/Then acceptance criteria');
     // What needs a person leads; the rules that don't apply fold to one line, opened on a press.
     expect(document.querySelector('[data-rules-folded] > summary')!.textContent).toBe("3 rules don't apply");
     expect(document.querySelector('[data-rule-rows] > .readiness-standard [data-rule-state="na"]')).toBeNull();
@@ -51,7 +51,7 @@ describe('the rule rows on an item (#657)', () => {
   it('shows a rule not judged yet as a dash beside Check with AI agent, and judges it only on the press', async () => {
     await open(item('card-payments', 'corp-jira:PAY-107'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await waitFor(() => expect(document.querySelector('[data-rule-rows]')).not.toBeNull());
-    expect(ruleRows()[0]).toMatch(/^–Acceptance criteria as Given\/When\/Then Not judged yetFrom gherkin/);
+    expect(ruleRows()[0]).toMatch(/^–Acceptance criteria as Given\/When\/Then Not judged yetFrom Given\/When\/Then acceptance criteria/);
     expect(document.querySelector('[data-rule-state="unjudged"]')).not.toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'Check with AI agent' }));
     await waitFor(() => expect(ruleRows()[0]).toMatch(/Missed: .*scripted agent's reading/));

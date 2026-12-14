@@ -24,7 +24,7 @@ import type { ConfigApi } from '../../config.ts';
 import { BUILTIN_STANDARDS } from '../../../../src/core/standards/builtin.ts';
 import { STANDARD_LIMITS } from '../../../../src/core/standards/read.ts';
 import { STANDARD_NAME } from '../../../../src/core/standards/types.ts';
-import type { StandardRule, StandardSummary } from '../../rules.ts';
+import { standardTitle, type StandardRule, type StandardSummary } from '../../rules.ts';
 import { Help, InfoTip } from '../../components/help.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { Card } from '../../components/layout.tsx';
@@ -180,7 +180,7 @@ function UseRules({ config, standards }: { config: ConfigApi; standards: Standar
     setBusy(true);
     try {
       const input = picked.length ? { toilProject: chosen, use: picked, replace: true } : { toilProject: chosen, clear: true };
-      setOutcome(outcomeOf(await config.run('projects standards set', input), picked.length ? `${chosen}'s items are held to ${picked.join(', ')}.` : `${chosen} uses no rule sets now.`));
+      setOutcome(outcomeOf(await config.run('projects standards set', input), picked.length ? `${chosen}'s items are held to ${picked.map(standardTitle).join(', ')}.` : `${chosen} uses no rule sets now.`));
     } catch (e) {
       setOutcome(failedOutcome(e));
     } finally {
@@ -205,7 +205,7 @@ function UseRules({ config, standards }: { config: ConfigApi; standards: Standar
           <fieldset className="rules-use__sets">
             <legend>Hold its items to</legend>
             {names.map((n) => (
-              <CheckField key={n} label={n} checked={picked.includes(n)} onChange={(on) => toggle(n, on)} />
+              <CheckField key={n} label={standardTitle(n)} checked={picked.includes(n)} onChange={(on) => toggle(n, on)} />
             ))}
             <CheckField label="No rule sets" checked={none} onChange={(on) => on && setUse({ state: 'read', value: [] })} hint={none ? 'Its items are held to the five checks alone.' : undefined} />
           </fieldset>
@@ -262,7 +262,7 @@ function StandardCard({ config, standard, onSaved }: { config: ConfigApi; standa
     setBusy(true);
     try {
       const e = await config.run('standards remove', { name: standard.name });
-      setOutcome(outcomeOf(e, `Removed your ${standard.name}.`));
+      setOutcome(outcomeOf(e, `Removed your ${standardTitle(standard.name)}.`));
       if (e.ok) onSaved();
     } catch (e) {
       setOutcome(failedOutcome(e));
@@ -273,7 +273,7 @@ function StandardCard({ config, standard, onSaved }: { config: ConfigApi; standa
   return (
     <section className="rules-set" aria-labelledby={`rules-set-${standard.name}`} data-rules-set={standard.name}>
       <div className="rules-set__head">
-        <h3 id={`rules-set-${standard.name}`}>{standard.name}</h3>
+        <h3 id={`rules-set-${standard.name}`}>{standardTitle(standard.name)}</h3>
         {/* Whose it is, in a word; its revision is the word's tooltip (#657). */}
         <span className="rule-badge" title={`Revision ${standard.revision}`} data-rules-source={standard.source}>
           {SOURCE_WORD[standard.source] ?? standard.source}
@@ -339,7 +339,7 @@ function Editor({ config, draft: start, copyOf = null, onCancel, onSaved }: { co
     setBusy(true);
     try {
       const e = await config.run('standards save', { name: d.name, text: bodyOf(d) });
-      setOutcome(outcomeOf(e, e.ok ? `Saved ${d.name} as revision ${(e.data as { revision?: number }).revision ?? '?'}, your own.` : ''));
+      setOutcome(outcomeOf(e, e.ok ? `Saved ${standardTitle(d.name)} as revision ${(e.data as { revision?: number }).revision ?? '?'}, your own.` : ''));
       if (e.ok) onSaved();
     } catch (e) {
       setOutcome(failedOutcome(e));
@@ -352,7 +352,7 @@ function Editor({ config, draft: start, copyOf = null, onCancel, onSaved }: { co
   return (
     <section className="change-form rules-edit" aria-labelledby={id} data-rules-editor={d.fresh ? '' : d.name}>
       <h3 id={id} className="control-row__group">
-        {d.fresh ? 'New set of rules' : `Editing ${d.name}`}
+        {d.fresh ? 'New set of rules' : `Editing ${standardTitle(d.name)}`}
         {copyNote && (
           <InfoTip label="Editing a copy" tip={copyNote} triggerProps={{ 'data-rules-copy-help': '' }}>
             <p>{copyNote}</p>

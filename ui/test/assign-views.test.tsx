@@ -90,9 +90,11 @@ describe('an AI agent that is not set up', () => {
     const copilot = within(group).getByRole('radio', { name: /GitHub Copilot/ }) as HTMLInputElement;
     expect(copilot.disabled).toBe(true);
     const note = group.querySelector<HTMLElement>('.agent-missing')!;
-    expect(note.textContent).toBe('Not set up on this computer yet (Settings, AI agent).');
+    // Greyed out and short (#709): "Not set up", the detail on hover, and a way to Settings.
+    expect(note.textContent).toBe('Not set up');
     expect(note.title).toBe(problem);
     expect(dialog.textContent).not.toContain('copilot-sdk');
+    expect(within(dialog).getByRole('link', { name: 'Set one up in Settings, AI agent' }).getAttribute('href')).toBe('#/settings/agent');
   }, 20_000);
 });
 

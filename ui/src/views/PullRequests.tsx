@@ -360,6 +360,11 @@ export function PullRequests() {
 
       <Panel id="queue" title="Waiting now" calls={calls} info={<Help topic="prs-queue" />}>
         {queue.length ? <DataTable className="pr-queue" label="Open pull requests" wide rows={queue} rowKey={(r) => r.change.id} columns={queueColumns(connections, plain.on)} /> : <Empty message="No open pull requests for this Toil project." action={<SyncOr sync={sync}><EmptyLink edit href={toilProjectEditHref(toilProject.name, 'repos')}>Add a repository</EmptyLink></SyncOr>} />}
+        {queue.length > 0 && (
+          <p className="note" data-size-legend="">
+            Size: {SIZES.map((s) => (s === 'XL' ? `XL ${SIZE_LINES.L + 1}+ lines` : `${s} up to ${SIZE_LINES[s]}`)).join(', ')} changed. The number after the squares is lines changed (added plus deleted) and files; the five squares split added from deleted.
+          </p>
+        )}
         {closedFlags.length > 0 && (
           <details className="board-more" data-closed-flags="">
             <summary className="btn btn--secondary btn--sm">

@@ -120,6 +120,17 @@ export interface RulesBackend extends RulesApi {
 /** A standard's or a rule's name: what the route and an assignment accept. */
 export const RULE_REF = /^[a-z][a-z0-9-]{0,62}$/;
 
+/**
+ * A rule set's plain title (#709): what a person reads in Settings, never its slug. The built-ins say what they
+ * hold a ticket to; any other set's slug reads as its words ("team-stories" is "Team stories").
+ */
+const STANDARD_TITLES: Record<string, string> = {
+  gherkin: 'Given/When/Then acceptance criteria',
+  'user-story': 'Written as a user story',
+  'bug-repro': 'A bug that can be reproduced',
+};
+export const standardTitle = (name: string): string => STANDARD_TITLES[name] ?? name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
 /** The most items one press judges; the rest are said to be left, for another press. */
 export const MAX_JUDGE_ITEMS = 60;
 /** How many items one agent call reads: few enough that every rule on every item gets a careful look. */
