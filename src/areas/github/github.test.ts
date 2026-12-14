@@ -22,6 +22,9 @@ import { getStatusCommand, listChecksCommand } from './status.js';
  * proves what they agree on is what the command contract specifies.
  * Suspected bugs (#72) are pinned here, not fixed, in keeping with the
  * longstanding practice of documenting a hazard instead of removing it.
+ * Item 1 is the exception: `pr status` counts compare GraphQL's uppercase
+ * enums as its schema spells them (docs/divergences/github.json), a fix
+ * still awaiting the live run that #72 asks for.
  */
 
 const HEADERS = {
@@ -381,22 +384,80 @@ describe('GraphQL', () => {
     expect(empty.envelope.error).toMatchObject({ code: 'HTTP', message: expect.stringContaining('with no data') });
   });
 
-  it('pr status: suspected bug #72 item 1, GraphQL\'s uppercase states all count as other', async () => {
+  it('pr status: #72 item 1 fixed, GraphQL\'s uppercase states count in their buckets', async () => {
     const { envelope, calls } = await run(prStatusCommand, { ...BASE, number: '7' });
     expect(JSON.parse(calls[0]!.body!).variables).toEqual({ owner: 'imagile', repo: 'toil-probe', number: 7 });
     expect(envelope.data).toMatchObject({
       number: 7,
       state: 'OPEN',
       autoMergeRequest: null,
-      checks: { total: 2, passed: 0, failed: 0, pending: 0, other: 2, details: [{ name: 'build', status: 'COMPLETED', conclusion: 'SUCCESS' }, { name: 'ci/legacy', status: 'PENDING', conclusion: null }] },
+      checks: { total: 2, passed: 1, failed: 0, pending: 1, other: 0, details: [{ name: 'build', status: 'COMPLETED', conclusion: 'SUCCESS' }, { name: 'ci/legacy', status: 'PENDING', conclusion: null }] },
     });
   });
 
-  it('pr status counts lowercase states and flattens enabledBy; suspected bug #72 item 2, only 100 contexts are asked for', async () => {
-    const node = { ...prStatusNode([{ __typename: 'CheckRun', name: 'a', status: 'completed', conclusion: 'success' }, { __typename: 'CheckRun', name: 'b', status: 'completed', conclusion: 'timed_out' }, { __typename: 'StatusContext', context: 'c', state: 'pending' }, { __typename: 'CheckRun', name: 'd', status: 'completed', conclusion: 'skipped' }]), autoMergeRequest: { mergeMethod: 'SQUASH', enabledAt: 'x', enabledBy: { login: 'octo-dev' } } };
+  it('pr status counts uppercase states and flattens enabledBy; suspected bug #72 item 2, only 100 contexts are asked for', async () => {
+    const node = { ...prStatusNode([{ __typename: 'CheckRun', name: 'a', status: 'COMPLETED', conclusion: 'SUCCESS' }, { __typename: 'CheckRun', name: 'b', status: 'COMPLETED', conclusion: 'TIMED_OUT' }, { __typename: 'StatusContext', context: 'c', state: 'PENDING' }, { __typename: 'CheckRun', name: 'd', status: 'COMPLETED', conclusion: 'SKIPPED' }]), autoMergeRequest: { mergeMethod: 'SQUASH', enabledAt: 'x', enabledBy: { login: 'octo-dev' } } };
     const { envelope, calls } = await run(prStatusCommand, { ...BASE, number: '7' }, [{ method: 'POST', url: /graphql$/, respond: { json: { data: { repository: { pullRequest: node } } } } }]);
     expect(JSON.parse(calls[0]!.body!).query).toContain('contexts(first: 100)');
     expect(envelope.data).toMatchObject({ autoMergeRequest: { mergeMethod: 'SQUASH', enabledAt: 'x', enabledBy: 'octo-dev' }, checks: { total: 4, passed: 1, failed: 1, pending: 1, other: 1 } });
+  });
+
+  it('pr status buckets every GraphQL check enum (#72 item 1), and passes the details through unchanged', async () => {
+    const check = (name: string, status: string, conclusion: string | null) => ({ __typename: 'CheckRun', name, status, conclusion });
+    const status = (context: string, state: string) => ({ __typename: 'StatusContext', context, state });
+    const node = prStatusNode([
+      // passed: a SUCCESS conclusion, and a SUCCESS status context.
+      check('pass-check', 'COMPLETED', 'SUCCESS'),
+      status('pass-status', 'SUCCESS'),
+      // failed: FAILURE, TIMED_OUT and ACTION_REQUIRED conclusions, and a
+      // FAILURE or ERROR status context.
+      check('fail-check', 'COMPLETED', 'FAILURE'),
+      check('timeout-check', 'COMPLETED', 'TIMED_OUT'),
+      check('action-check', 'COMPLETED', 'ACTION_REQUIRED'),
+      status('fail-status', 'FAILURE'),
+      status('error-status', 'ERROR'),
+      // pending: QUEUED, IN_PROGRESS and PENDING check runs, and a PENDING
+      // status context.
+      check('queued-check', 'QUEUED', null),
+      check('running-check', 'IN_PROGRESS', null),
+      check('pending-check', 'PENDING', null),
+      status('pending-status', 'PENDING'),
+      // other: every remaining enum the bucket sets do not name, including a
+      // lowercase spelling no GraphQL server sends.
+      check('skipped-check', 'COMPLETED', 'SKIPPED'),
+      check('neutral-check', 'COMPLETED', 'NEUTRAL'),
+      check('cancelled-check', 'COMPLETED', 'CANCELLED'),
+      check('startup-check', 'COMPLETED', 'STARTUP_FAILURE'),
+      check('stale-check', 'COMPLETED', 'STALE'),
+      check('requested-check', 'REQUESTED', null),
+      check('waiting-check', 'WAITING', null),
+      status('expected-status', 'EXPECTED'),
+      check('lowercase-check', 'completed', 'success'),
+    ]);
+    const { envelope } = await run(prStatusCommand, { ...BASE, number: '7' }, [{ method: 'POST', url: /graphql$/, respond: { json: { data: { repository: { pullRequest: node } } } } }]);
+    expect(envelope.data).toMatchObject({ checks: { total: 20, passed: 2, failed: 5, pending: 4, other: 9 } });
+    expect((envelope.data as { checks: { details: unknown[] } }).checks.details).toEqual([
+      { name: 'pass-check', status: 'COMPLETED', conclusion: 'SUCCESS' },
+      { name: 'pass-status', status: 'SUCCESS', conclusion: null },
+      { name: 'fail-check', status: 'COMPLETED', conclusion: 'FAILURE' },
+      { name: 'timeout-check', status: 'COMPLETED', conclusion: 'TIMED_OUT' },
+      { name: 'action-check', status: 'COMPLETED', conclusion: 'ACTION_REQUIRED' },
+      { name: 'fail-status', status: 'FAILURE', conclusion: null },
+      { name: 'error-status', status: 'ERROR', conclusion: null },
+      { name: 'queued-check', status: 'QUEUED', conclusion: null },
+      { name: 'running-check', status: 'IN_PROGRESS', conclusion: null },
+      { name: 'pending-check', status: 'PENDING', conclusion: null },
+      { name: 'pending-status', status: 'PENDING', conclusion: null },
+      { name: 'skipped-check', status: 'COMPLETED', conclusion: 'SKIPPED' },
+      { name: 'neutral-check', status: 'COMPLETED', conclusion: 'NEUTRAL' },
+      { name: 'cancelled-check', status: 'COMPLETED', conclusion: 'CANCELLED' },
+      { name: 'startup-check', status: 'COMPLETED', conclusion: 'STARTUP_FAILURE' },
+      { name: 'stale-check', status: 'COMPLETED', conclusion: 'STALE' },
+      { name: 'requested-check', status: 'REQUESTED', conclusion: null },
+      { name: 'waiting-check', status: 'WAITING', conclusion: null },
+      { name: 'expected-status', status: 'EXPECTED', conclusion: null },
+      { name: 'lowercase-check', status: 'completed', conclusion: 'success' },
+    ]);
   });
 
   it('pr status: suspected bug #72 item 17, an auto-merge request with a null enabledBy fails instead of answering', async () => {
