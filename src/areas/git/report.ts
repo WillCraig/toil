@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { ToilError } from '../../core/errors.js';
 import { gitArea } from './area.js';
-import { execOutput, requireRepo, runGit, swallowGitFailure } from './runner.js';
+import { execOutput, requireRepo, runGit } from './runner.js';
 
 /**
  * `git report`: commits, lines and files changed on a branch, by week and by
@@ -61,9 +61,17 @@ const COMMIT_PREFIX = '__TOIL_COMMIT__';
 /** The contract specifies up to 200 MB here, against execSync's 1 MB elsewhere. */
 const REPORT_MAX_BUFFER = 200 * 1024 * 1024;
 
-/** The Monday of a date's week, by its UTC day (#74 item 10, pinned). */
+/**
+ * The Monday of a date's week, by the date as written. `%aI` carries the
+ * author's own offset, and the commit's displayed `date` is that local
+ * date, so the week holding it is the local week's: Monday 01:00 at +02:00
+ * is Monday here, however UTC files it under Sunday. The old UTC reading
+ * could put a commit in a week that doesn't contain its displayed date
+ * (#74 item 10, confirmed against a real commit).
+ */
 function weekMonday(dateStr: string): string {
-  const d = new Date(dateStr);
+  const written = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  const d = written ? new Date(Date.UTC(Number(written[1]), Number(written[2]) - 1, Number(written[3]))) : new Date(dateStr);
   const day = d.getUTCDay();
   const diff = day === 0 ? -6 : 1 - day;
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + diff)).toISOString().slice(0, 10);
@@ -191,11 +199,25 @@ export function parseReport(raw: string, branch: string, opts: { since?: string 
 
 /**
  * A plain `YYYY-MM-DD` gets a time and `+00:00`, so git uses its strict ISO
- * parser rather than approxidate. That makes `--until` the start of its day,
- * so the day itself is left out (#74 item 8, pinned).
+ * parser rather than approxidate. The bound git walks by is widened a day
+ * past the calendar bound each way: git's `--since`/`--until` compare
+ * committer instants, while the filter in `parseReport` compares author
+ * calendar dates, and an author offset can move an instant most of a day
+ * either way across UTC midnight. `--since` therefore starts a day early
+ * and `--until`, whose day is included whole, ends at the midnight after
+ * next; the author-date filter then keeps exactly the days asked for
+ * (#74 item 8, confirmed against a real clone: `--until` at the start of
+ * its day left the day out). A plain date that isn't a day (`2026-13-45`)
+ * keeps the old form, so git answers for it.
  */
-export function normalizeGitDate(date: string): string {
-  return /^\d{4}-\d{2}-\d{2}$/.test(date) ? `${date}T00:00:00+00:00` : date;
+export function normalizeGitDate(date: string, bound: 'since' | 'until' = 'since'): string {
+  const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!match) return date;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const asWritten = new Date(Date.UTC(year, month - 1, day));
+  if (asWritten.getUTCFullYear() !== year || asWritten.getUTCMonth() !== month - 1 || asWritten.getUTCDate() !== day) return `${date}T00:00:00+00:00`;
+  const widened = new Date(Date.UTC(year, month - 1, day + (bound === 'until' ? 2 : -1)));
+  return `${widened.toISOString().slice(0, 10)}T00:00:00+00:00`;
 }
 
 /** `base..branch`, `base..HEAD`, `branch`, or none for HEAD. */
@@ -221,7 +243,7 @@ export const reportCommand = gitArea.command({
   kind: 'area-local',
   description: 'Report lines of code and commit counts for a branch, optionally filtered by date',
   toolDescription:
-    'Commit counts and lines changed for a branch of the git repository in the workspace, from git log --numstat: { branch, since, until, commits[], weeks[] (ISO weeks, Monday to Sunday, UTC), byAuthor[], summary }. branch defaults to the current one; with base the range is base..branch (or base..HEAD). since and until take YYYY-MM-DD or anything git accepts. With csv and out, the weekly rows are also written as CSV to that new file in the workspace, and data adds its path as file. Runs the git on PATH; a failing git gives an empty report.',
+    'Commit counts and lines changed for a branch of the git repository in the workspace, from git log --numstat: { branch, since, until, commits[], weeks[] (ISO weeks, Monday to Sunday, by each commit\'s author date), byAuthor[], summary }. branch defaults to the current one; with base the range is base..branch (or base..HEAD). since and until take YYYY-MM-DD (that whole calendar day, by author date) or anything git accepts. With csv and out, the weekly rows are also written as CSV to that new file in the workspace, and data adds its path as file. Runs the git on PATH; a failing git is an error naming git\'s own message.',
   input: z.object({
     branch: z.string().optional().describe('Branch to report on (defaults to current branch)'),
     base: z.string().optional().describe('Base ref to compare against, e.g. "main" (base..branch, or base..HEAD if --branch is omitted)'),
@@ -251,14 +273,10 @@ export const reportCommand = gitArea.command({
     }
     const repo = await requireRepo(ctx);
     const options = [`--format=${COMMIT_PREFIX}%H\t%an\t%aI\t%s`, '--numstat'];
-    if (input.since) options.push(`--since=${normalizeGitDate(input.since)}`);
-    if (input.until) options.push(`--until=${normalizeGitDate(input.until)}`);
+    if (input.since) options.push(`--since=${normalizeGitDate(input.since, 'since')}`);
+    if (input.until) options.push(`--until=${normalizeGitDate(input.until, 'until')}`);
     const range = reportRange(input);
-    // A misspelt branch or a bad date is an empty report, as it was (#74 item 9).
-    const raw = await swallowGitFailure(
-      async () => execOutput('git log', await runGit(ctx, { subcommand: 'log', options, ...(range.length ? { revisions: range } : {}) }), REPORT_MAX_BUFFER),
-      () => '',
-    );
+    const raw = execOutput('git log', await runGit(ctx, { subcommand: 'log', options, ...(range.length ? { revisions: range } : {}) }), REPORT_MAX_BUFFER);
     // The current branch from .git, as `git rev-parse --abbrev-ref HEAD` printed it; HEAD where that failed.
     const branch = input.branch || (repo.branch === 'unknown' ? 'HEAD' : repo.branch);
     const report = parseReport(raw, branch, input);

@@ -5,10 +5,9 @@ import type { GitContext } from '../../core/git-repo.js';
 
 /**
  * What every git command shares: finding the repository, running git, and
- * the behaviour the contract specifies around both. That behaviour is Node's
- * execSync: output is trimmed whole, more than 1 MB on stdout is a failure
- * (ENOBUFS), and a non-zero exit throws. It's reproduced here because it's
- * observable.
+ * what git's own failure means for each command. More than the given limit
+ * on stdout is a failure (ENOBUFS, 1 MB unless a command says more), and a
+ * non-zero exit throws with git's message.
  *
  * Paperwork note: this file does not run git. It fills in the form that asks
  * src/core/git.ts to run git, which is the only office authorised to do so.
@@ -45,7 +44,13 @@ export async function runGit(ctx: Ctx, call: GitCall): Promise<GitResult> {
 /** A git that ran and failed, or printed more than execSync takes: what execSync would throw. */
 export class GitFailed extends ToilError {}
 
-/** What execSync does with a finished git: throw on failure or overflow, else the trimmed stdout. */
+/**
+ * What a finished git becomes: throw on failure or overflow, else its stdout
+ * with the end trimmed. The start is kept whole: a porcelain status line
+ * begins with a space when the index is clean, and trimming it away moved
+ * the first unstaged file into `staged` and cut a character off its path
+ * (#74 item 1, confirmed against a real clone and fixed here).
+ */
 export function execOutput(command: string, result: GitResult, maxBuffer = EXEC_MAX_BUFFER): string {
   if (Buffer.byteLength(result.stdout, 'utf8') > maxBuffer) {
     throw new GitFailed('INVALID_INPUT', `${command} printed more than ${maxBuffer / 1024 / 1024} MB, more than toil reads for it.`, {
@@ -58,20 +63,5 @@ export function execOutput(command: string, result: GitResult, maxBuffer = EXEC_
       fix: "Check the repository and the values passed; the message above is git's own.",
     });
   }
-  return result.stdout.trim();
-}
-
-/**
- * The specified `try { ... } catch { return empty }`: a git that ran and
- * failed is an empty result. Anything else still surfaces, because it isn't
- * git's answer: no git to run (GIT_NOT_FOUND, decided on #68), a cancel or a
- * timeout, an argument core refused before running, or output past core's cap.
- */
-export async function swallowGitFailure<T>(run: () => Promise<T>, empty: () => T): Promise<T> {
-  try {
-    return await run();
-  } catch (err) {
-    if (err instanceof GitFailed) return empty();
-    throw err;
-  }
+  return result.stdout.trimEnd();
 }

@@ -141,7 +141,8 @@ export class CodeService {
     const head = this.head(folder);
     const kept = this.histories.get(folder);
     if (kept && head !== null && kept.head === head && kept.since === since) return { repo: name, path: slashes(folder), commits: kept.commits, problem: null };
-    const e = await this.o.execute('git log', { count: '0', files: true, ...(since ? { since } : {}) }, { readOnly: true, caller: CALLER, workspace: folder });
+    // A count past any history this reads (toil's own reading is bounded by its output cap): `git log --count 0` is no commits since #74 was fixed, so it no longer means a whole history.
+    const e = await this.o.execute('git log', { count: '100000', files: true, ...(since ? { since } : {}) }, { readOnly: true, caller: CALLER, workspace: folder });
     if (!e.ok) {
       const problem =
         e.error.code === 'GIT_NOT_FOUND'

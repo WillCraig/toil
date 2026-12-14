@@ -4,8 +4,11 @@ import { execOutput, requireRepo, runGit } from './runner.js';
 
 /**
  * `git status`: the working tree as three lists, from `git status
- * --porcelain` (v1). A file can be both staged and unstaged, much like a
- * request that is both approved and pending review.
+ * --porcelain -z`. The `-z` form is the one git documents for machines:
+ * entries end at NUL instead of a newline, paths are never quoted, and a
+ * rename's destination is the entry, its source the field after it. A file
+ * can be both staged and unstaged, much like a request that is both approved
+ * and pending review.
  */
 
 export interface GitStatusResult {
@@ -15,21 +18,30 @@ export interface GitStatusResult {
 }
 
 /**
- * Columns X and Y, then the path from column 3, read from output that was
- * trimmed whole first. That trim takes the first line's leading space, so an
- * unstaged-only first file loses a character of its path (#74 item 1,
- * pinned). Renames stay `old -> new` and quoted paths stay quoted (item 2).
+ * Columns X and Y, then the path from column 3, one NUL-separated field at a
+ * time. A rename or copy (R or C in either column) reports its new path and
+ * consumes the next field, the old path, which no list names: the diff a
+ * caller checks the staged list against shows the new path. Paths are
+ * exactly as git printed them, spaces, non-ASCII and all (#74 items 1 and 2,
+ * confirmed against a real clone: the old newline form, trimmed whole,
+ * misclassified the first unstaged file, kept renames as `old -> new` and
+ * kept git's quoting).
  */
 export function parseStatus(output: string): GitStatusResult {
   const staged: string[] = [];
   const unstaged: string[] = [];
   const untracked: string[] = [];
   if (!output) return { staged, unstaged, untracked };
-  for (const line of output.split('\n')) {
-    if (!line) continue;
-    const x = line[0]!;
-    const y = line[1]!;
-    const file = line.slice(3);
+  const fields = output.split('\0');
+  for (let i = 0; i < fields.length; i++) {
+    const entry = fields[i]!;
+    if (!entry) continue;
+    const x = entry[0]!;
+    const y = entry[1]!;
+    const file = entry.slice(3);
+    if (!file) continue;
+    // A rename's second field is its source path, with no status of its own.
+    if (x === 'R' || x === 'C' || y === 'R' || y === 'C') i++;
     if (x === '?' && y === '?') {
       untracked.push(file);
     } else {
@@ -45,14 +57,13 @@ export const statusCommand = gitArea.command({
   kind: 'area-local',
   description: 'Show staged, unstaged, and untracked files as JSON',
   toolDescription:
-    'The working tree of the git repository in the workspace, from git status --porcelain: { staged, unstaged, untracked }, each a list of paths relative to the repository root. A file with staged and unstaged changes is in both. Runs the git on PATH.',
+    'The working tree of the git repository in the workspace, from git status --porcelain -z: { staged, unstaged, untracked }, each a list of paths relative to the repository root, exactly as git names them. A file with staged and unstaged changes is in both. A rename is listed by its new path. Runs the git on PATH.',
   input: z.object({}),
   writes: false,
   examples: [{}],
   run: async (_input, ctx) => {
     await requireRepo(ctx);
-    // A failing git is an error here, unlike diff and log, as the contract specifies.
-    return parseStatus(execOutput('git status --porcelain', await runGit(ctx, { subcommand: 'status', options: ['--porcelain'] })));
+    return parseStatus(execOutput('git status --porcelain -z', await runGit(ctx, { subcommand: 'status', options: ['--porcelain', '-z'] })));
   },
 });
 

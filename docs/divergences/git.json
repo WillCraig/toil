@@ -14,7 +14,7 @@
     {
       "allows": [],
       "old": "git diff, git log and git report returning an empty result when git can't run at all",
-      "toil": "With no runnable git on PATH they fail with GIT_NOT_FOUND, exit code 1, and a fix saying to install git or put it on PATH. Any other git failure keeps the behavior the contract records (an empty result where it gave one)",
+      "toil": "With no runnable git on PATH they fail with GIT_NOT_FOUND, exit code 1, and a fix saying to install git or put it on PATH. Any other git failure also fails loudly, naming git's own message (see the entries below for each command)",
       "why": "A missing git has to be an unmistakable error, never an empty diff or history that reads as \"nothing changed\" (maintainer, 2026-10-17, #68).",
       "principle": "4"
     },
@@ -61,6 +61,62 @@
       "old": "git report reading up to 200 MB of git log output, and any git command's output read whole",
       "toil": "git output past 64 MB is refused with INVALID_INPUT (\"git printed more than 64 MB\") on every command, rather than read or turned into an empty result",
       "why": "Core caps what it buffers from git for every command; a report that size is refused loudly rather than half-read (principle 4).",
+      "principle": "4"
+    },
+    {
+      "allows": [],
+      "old": "git status trimming the whole porcelain output, so the first unstaged-only file reads as staged with its first character cut off, renames read as `old -> new`, and quoted paths keep their quotes (#74 items 1 and 2)",
+      "toil": "git status reads `git status --porcelain -z` and trims only the end of its output: the first file keeps its column and its name, paths are exactly as git names them, and a rename is listed by its new path",
+      "why": "Confirmed against a real clone (git 2.49): the trimmed leading space misclassified the first file and cut its path, and the newline form's quoting and `old -> new` renames are not paths a caller can use. -z is git's documented machine form, so nothing is unquoted or split by hand.",
+      "principle": "4"
+    },
+    {
+      "allows": [],
+      "old": "git diff reading at most 1 MB and returning `{ files: [], truncated: false }` when git fails or the diff passes 1 MB (#74 items 3 and 4)",
+      "toil": "A failing git is an INVALID_INPUT error naming git's own message. A diff is read to core's 64 MB cap and then parsed to the 5,000-line limit with truncated true, exactly as a smaller over-limit diff already was",
+      "why": "Confirmed against a real clone: a large working-tree change read as \"no changes\", and any git failure was indistinguishable from a clean tree. An error that says what git said is never mistaken for no changes.",
+      "principle": "4"
+    },
+    {
+      "allows": [],
+      "old": "git diff taking each file's path from `diff --git a/(.+) b/.+$`, so a quoted path, diff.noprefix, diff.mnemonicPrefix or a ` b/` inside a name gave the whole header line or a wrong split, and a rename reported its old path (#74 item 5)",
+      "toil": "git runs with --src-prefix=a/ and --dst-prefix=b/ whatever the repository configures, and the path is settled by git's own `rename to`, `+++` and binary lines (the header's destination where a change has neither), with quoted paths unquoted: the real path, the new path for a rename",
+      "why": "Confirmed against a real clone under diff.noprefix and diff.mnemonicPrefix and with a quoted rename: the recorded path could be the whole header line, which no caller can open. Forcing the prefixes is the same hardening util secrets scan already passes.",
+      "principle": "4"
+    },
+    {
+      "allows": [],
+      "old": "git log returning [] when git fails, and passing no limit for --count 0, --count abc or --count \"\", so a typo returned the whole history (#74 item 6)",
+      "toil": "A failing git is an INVALID_INPUT error naming git's own message. --count is always passed: 0 is -n0, no commits, and a value parseInt cannot read, or a negative, is refused with INVALID_INPUT before git runs",
+      "why": "Confirmed against a real clone: `git log -n0` is empty and `-nabc` is refused by git itself, so the old readings inverted what the caller asked for. Toil UI's one internal caller, which read a whole history with --count 0, now asks for a count past any history it reads.",
+      "principle": "4"
+    },
+    {
+      "allows": [],
+      "old": "git branch listing a worktree's branch as `+ name`, a detached HEAD as the branch `(HEAD detached at …)`, and a remote's HEAD alias as the remote branch `origin/HEAD -> origin/main` (#74 item 7)",
+      "toil": "The two marker columns are taken off every line: a worktree branch is listed by its name, a detached HEAD reports current as HEAD (as git rev-parse --abbrev-ref HEAD and toil's own reader do) and joins no list, and a remote HEAD alias is left out, its target being listed beside it",
+      "why": "Confirmed against a real clone with a linked worktree, a detached HEAD and a remote HEAD (git 2.49): names that are not branches ended up in branch lists, where a caller could check out `+ feature/x` and fail.",
+      "principle": "4"
+    },
+    {
+      "allows": [],
+      "old": "git report --until YYYY-MM-DD passing the start of that day to git, so commits made on the until day were left out, against its own \"on or before\" wording (#74 item 8)",
+      "toil": "A plain --until is that whole calendar day by author date: git's walk is widened to the midnight after next and the author-date filter keeps exactly the days asked for. --since is widened a day early for the same reason, so an author's offset cannot lose a boundary day",
+      "why": "Confirmed against a real clone: a commit made today was missing from a report ending today. Git walks committer instants and the filter walks author calendar dates, so the instant walk must be the wider of the two.",
+      "principle": "4"
+    },
+    {
+      "allows": [],
+      "old": "git report returning an empty report when git fails, for a misspelt --branch or --base or a date git cannot read (#74 item 9)",
+      "toil": "A failing git is an INVALID_INPUT error naming git's own message. An empty range on a branch git can read is still an empty report",
+      "why": "Confirmed against a real clone: `git log does-not-exist` fails with git's message, which the empty report hid. \"No commits\" and \"bad input\" must not read the same.",
+      "principle": "4"
+    },
+    {
+      "allows": [],
+      "old": "git report bucketing weeks by a commit's UTC day, so a commit could sit in a week that does not contain its displayed author date (#74 item 10)",
+      "toil": "Weeks are bucketed by the author date as written, the same date each commit's `date` field and the since/until filter already use: Monday to Sunday of that calendar week",
+      "why": "Confirmed against a real commit at Monday 01:00 +02:00 and one at Sunday 23:30 -04:00: the UTC reading filed each under the neighbouring week while its own date said otherwise.",
       "principle": "4"
     },
     {

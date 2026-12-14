@@ -18,7 +18,8 @@ import { defineFixture } from '../harness/fixtures.js';
 const US = '\x1F';
 const MARK = '__TOIL_COMMIT__';
 
-export const STATUS = ' M src/retry.ts\nM  README.md\nMM src/client.ts\n?? notes.txt\n';
+/** `git status --porcelain -z`: NUL-ended fields, the first keeping its leading space. */
+export const STATUS = ' M src/retry.ts\0M  README.md\0MM src/client.ts\0?? notes.txt\0';
 
 export const DIFF = [
   'diff --git a/src/retry.ts b/src/retry.ts',
@@ -77,17 +78,18 @@ export const NUMSTAT = [
 const ok = (stdout: string): GitResult => ({ exitCode: 0, stdout, stderr: '' });
 
 /** stdout by argv, as git would print it for each call the examples make. */
+const DIFF_PREFIXES = ['--src-prefix=a/', '--dst-prefix=b/'];
 const canned = new Map<string, string>([
-  [['status', '--porcelain'], STATUS],
-  [['diff'], DIFF],
-  [['diff', '--staged', '--', 'src/retry.ts'], DIFF.split('diff --git a/logo.png')[0]!],
+  [['status', '--porcelain', '-z'], STATUS],
+  [['diff', ...DIFF_PREFIXES], DIFF],
+  [['diff', '--staged', ...DIFF_PREFIXES, '--', 'src/retry.ts'], DIFF.split('diff --git a/logo.png')[0]!],
   [['log', `--format=%H${US}%an${US}%aI${US}%s`, '-n10'], LOG],
   [['log', `--format=%H${US}%an${US}%aI${US}%s`, '-n5', '--since=2 weeks ago'], LOG],
-  [['log', `--format=${RS}%H${US}%an${US}%aI${US}%s`, '--name-status', '-m', '--no-renames', '--since=2026-09-01'], LOG_FILES],
+  [['log', `--format=${RS}%H${US}%an${US}%aI${US}%s`, '--name-status', '-m', '--no-renames', '-n10', '--since=2026-09-01'], LOG_FILES],
   [['branch', '-a'], BRANCHES],
   [['log', `--format=${MARK}%H\t%an\t%aI\t%s`, '--numstat'], NUMSTAT],
   [
-    ['log', `--format=${MARK}%H\t%an\t%aI\t%s`, '--numstat', '--since=2026-09-01T00:00:00+00:00', '--until=2026-09-30T00:00:00+00:00', '--end-of-options', 'main..feature/retries'],
+    ['log', `--format=${MARK}%H\t%an\t%aI\t%s`, '--numstat', '--since=2026-08-31T00:00:00+00:00', '--until=2026-10-02T00:00:00+00:00', '--end-of-options', 'main..feature/retries'],
     NUMSTAT,
   ],
 ].map(([argv, out]) => [JSON.stringify(argv), out as string]));

@@ -1,6 +1,7 @@
 import { z } from 'zod';
+import { ToilError } from '../../core/errors.js';
 import { gitArea } from './area.js';
-import { execOutput, requireRepo, runGit, swallowGitFailure } from './runner.js';
+import { execOutput, requireRepo, runGit } from './runner.js';
 
 /**
  * `git log`: recent commits as hash, author, date and subject. Fields are
@@ -76,8 +77,8 @@ export const logCommand = gitArea.command({
   kind: 'area-local',
   description: 'Show recent commits as JSON',
   toolDescription:
-    'Recent commits of the git repository in the workspace, newest first: [{ hash, author, date (ISO 8601, author date), message (the subject line) }]. count defaults to 10 ("0" is no limit); since takes anything git accepts ("2 weeks ago", 2024-01-31). files adds each commit\'s changed paths, files: [{ status (A added, M modified, D deleted, T type changed; a rename reads as a delete and an add), path }], a merge listing what it brought in against its first parent. Runs the git on PATH; a failing git gives an empty list.',
-  // Text, read with parseInt as the contract specifies: "abc" and "0" both mean no limit (#74 item 6).
+    'Recent commits of the git repository in the workspace, newest first: [{ hash, author, date (ISO 8601, author date), message (the subject line) }]. count defaults to 10; 0 is no commits, and a count that is not a non-negative number is refused; since takes anything git accepts ("2 weeks ago", 2024-01-31). files adds each commit\'s changed paths, files: [{ status (A added, M modified, D deleted, T type changed; a rename reads as a delete and an add), path }], a merge listing what it brought in against its first parent. Runs the git on PATH; a failing git is an error naming git\'s own message.',
+  // Text, read with parseInt as the contract specifies ("5x" is 5). What parseInt cannot read, and a negative, are refused rather than read as no limit (#74 item 6).
   input: z.object({
     count: z.union([z.number(), z.string()]).optional().describe('Number of commits to show (default: "10")'),
     since: z.string().optional().describe('Show commits since date (e.g. "2 weeks ago")'),
@@ -89,21 +90,21 @@ export const logCommand = gitArea.command({
     { flags: '--since <date>', field: 'since', description: 'Show commits since date (e.g. "2 weeks ago")' },
     { flags: '--files', field: 'files', description: 'List the paths each commit changed' },
   ],
-  examples: [{}, { count: '5', since: '2 weeks ago' }, { count: '0', since: '2026-09-01', files: true }],
+  examples: [{}, { count: '5', since: '2 weeks ago' }, { since: '2026-09-01', files: true }],
   run: async (input, ctx) => {
     await requireRepo(ctx);
     const count = parseInt(String(input.count ?? '10'), 10);
+    if (Number.isNaN(count) || count < 0) {
+      throw new ToilError('INVALID_INPUT', `--count ${JSON.stringify(input.count)} isn't a number of commits.`, {
+        fix: 'Pass a non-negative whole number such as 10, 0 for no commits, or omit --count for the default of 10.',
+      });
+    }
     const options = input.files ? [`--format=${RS}%H${SEP}%an${SEP}%aI${SEP}%s`, '--name-status', '-m', '--no-renames'] : [`--format=%H${SEP}%an${SEP}%aI${SEP}%s`];
-    // NaN would give `-n NaN`, but NaN is falsy, so it never gets that far.
-    if (count) options.push(`-n${count}`);
+    // Always passed, 0 included: `git log -n0` is no commits, as it says.
+    options.push(`-n${count}`);
     if (input.since) options.push(`--since=${input.since}`);
-    return swallowGitFailure(
-      async () => {
-        const result = await runGit(ctx, { subcommand: 'log', options });
-        return input.files ? parseLogFiles(execOutput('git log --files', result, LOG_FILES_MAX_BUFFER)) : parseLog(execOutput('git log', result));
-      },
-      () => [],
-    );
+    const result = await runGit(ctx, { subcommand: 'log', options });
+    return input.files ? parseLogFiles(execOutput('git log --files', result, LOG_FILES_MAX_BUFFER)) : parseLog(execOutput('git log', result));
   },
 });
 
