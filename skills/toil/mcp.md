@@ -16,7 +16,12 @@ port.
   up, plus every command that needs none (`version`, `connections list`,
   `jira issue schema`).
 - **Writes**: a write tool is listed only when one of its area's connections has
-  `writes: true`, and every call still needs `allowWrite: true`. Deletes, and the
+  `writes: true`, and every call still needs `allowWrite: true`. A connection a person
+  created (`toil connections add` at a terminal, or Toil UI) starts with writes on, so
+  that area's write tools are listed to the MCP client from the start;
+  `toil connections writes <name> off` makes the connection read-only, and the tools
+  go once no connection to the area has writes on. One an agent set up, imported, or
+  made by env vars alone starts with writes off. Deletes, and the
   commands that prompt or change connections (`connections add`, `setup alias`), are
   never tools.
 - **Big results**: every tool takes `outputFormat` (`"toon"` writes `data` as compact

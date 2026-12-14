@@ -27,7 +27,11 @@
  * deleting a hard link leaves the user's file where it was.
  *
  * The shell, apps, plugins, sub-agents, browser and web search are switched
- * off, and the sandbox is read-only with approvals never asked.
+ * off, and the sandbox is read-only with approvals never asked. A task that
+ * implements or verifies (#697) gets the shell back inside a permission
+ * profile of Toil UI's own: read anywhere but the denied paths, write only in
+ * the task's worktree and its temp folder, network on. The profile's keys
+ * were checked against codex-cli 0.169.0 (`codex sandbox -P`), on macOS.
  * Options checked against the SDK's index.d.ts at 0.160.0; the feature names
  * against `codex features list` from codex-cli 0.156.0. A spare key to the
  * same office, cut so nobody has to queue for the original.
@@ -37,13 +41,13 @@ import { linkSync, mkdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { AgentError } from './cli.ts';
-import type { Activity, Runtime, UsageReport } from './runtime.ts';
+import type { Activity, Runtime, UsageReport, Workspace } from './runtime.ts';
 
 interface CodexThread {
   runStreamed(input: string, options?: { signal?: AbortSignal }): Promise<{ events: AsyncIterable<Record<string, unknown>> }>;
 }
 interface CodexSdk {
-  Codex: new (options: Record<string, unknown>) => { startThread(options: Record<string, unknown>): CodexThread };
+  Codex: new (options: Record<string, unknown>) => { startThread(options: Record<string, unknown>): CodexThread; resumeThread?(id: string, options: Record<string, unknown>): CodexThread };
 }
 
 /** The variable the run's MCP bearer token is in. */
@@ -56,26 +60,41 @@ export const CODEX_FEATURES_OFF = ['shell_tool', 'unified_exec', 'apps', 'plugin
 const toml = (s: string) => JSON.stringify(s);
 
 /**
- * What implement mode (#293) turns back on: the shell, so the agent can clone,
- * branch, edit and run the tests, inside the workspace-write sandbox.
+ * What a task in a worktree (#293, #697) turns back on: the shell, so the
+ * agent can edit, install, build and run the tests, inside the sandbox.
  */
 export const CODEX_WORKSPACE_FEATURES = ['shell_tool'];
 
+/** The permission profile a task's sandbox is: Toil UI's own name, so no profile of the person's is read by accident. */
+export const CODEX_PROFILE = 'toil_ui_task';
+
+/**
+ * A workspace as a Codex permission profile: read everywhere (`:root`), write in the worktree and its temp folder,
+ * nothing at all under a denied path (a more specific path wins, so the worktree stays usable inside Toil UI's data
+ * folder), and the network on.
+ */
+export function codexProfile(w: Pick<Workspace, 'root' | 'temp' | 'deny' | 'allow'>): string[] {
+  const entries = [`":root"="read"`, ...w.deny.map((p) => `${toml(p)}="none"`), ...w.allow.filter((p) => p !== w.root && p !== w.temp).map((p) => `${toml(p)}="read"`), `${toml(w.root)}="write"`, `${toml(w.temp)}="write"`];
+  return [`default_permissions=${toml(CODEX_PROFILE)}`, `permissions.${CODEX_PROFILE}.filesystem={ ${entries.join(', ')} }`, `permissions.${CODEX_PROFILE}.network.enabled=true`, ...CODEX_SHELL_ENV];
+}
+
+/**
+ * What the commands a task runs are not handed from Codex's own environment: Codex's and OpenAI's own variables (its
+ * sign-in, and the token for Toil UI's tools, which only Codex itself uses), toil's, and anything named like a secret.
+ * Stated outright, never left to Codex's defaults, which have changed between versions. The network is open in a
+ * task's sandbox, so a key in a command's environment is a key it could send anywhere.
+ */
+export const CODEX_SHELL_ENV_EXCLUDE = ['CODEX_*', 'OPENAI_*', 'TOIL_*', '*KEY*', '*SECRET*', '*TOKEN*', '*CREDENTIAL*', '*PASSWORD*'];
+const CODEX_SHELL_ENV = [`shell_environment_policy.inherit="all"`, `shell_environment_policy.ignore_default_excludes=false`, `shell_environment_policy.exclude=[${CODEX_SHELL_ENV_EXCLUDE.map(toml).join(', ')}]`];
+
 /**
  * The `--config` overrides for one run: Toil UI's server, and the features
- * off. With a workspace (implement mode) the shell stays on, the sandbox's
- * writable roots are the workspace alone (not the temp folders Codex adds by
- * default), the sandbox has no network, and on Windows it is Codex's
- * restricted-token sandbox, without which the CLI runs read-only.
+ * off. With a workspace the shell stays on and the sandbox is the task's
+ * permission profile.
  */
-export function codexOverrides(url: string, workspace = false): string[] {
+export function codexOverrides(url: string, workspace: Pick<Workspace, 'root' | 'temp' | 'deny' | 'allow'> | null = null): string[] {
   const off = workspace ? CODEX_FEATURES_OFF.filter((f) => !CODEX_WORKSPACE_FEATURES.includes(f)) : CODEX_FEATURES_OFF;
-  return [
-    `mcp_servers={ toil_ui = { url = ${toml(url)}, bearer_token_env_var = ${toml(TOKEN_ENV)} } }`,
-    ...off.map((f) => `features.${f}=false`),
-    // On Windows the CLI quietly runs workspace-write as read-only unless its own sandbox is named; `unelevated` is the restricted-token one, which needs no admin rights. Other OSes ignore the key.
-    ...(workspace ? ['windows.sandbox="unelevated"', 'sandbox_workspace_write.network_access=false', 'sandbox_workspace_write.exclude_tmpdir_env_var=true', 'sandbox_workspace_write.exclude_slash_tmp=true', 'sandbox_workspace_write.writable_roots=[]'] : []),
-  ];
+  return [`mcp_servers={ toil_ui = { url = ${toml(url)}, bearer_token_env_var = ${toml(TOKEN_ENV)} } }`, ...off.map((f) => `features.${f}=false`), ...(workspace ? codexProfile(workspace) : [])];
 }
 
 /** An item Codex finished besides its message, as a line of an assignment's transcript (#293). */
@@ -196,7 +215,8 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
     package: '@openai/codex-sdk',
     command: 'codex',
     cliLabel: 'the Codex CLI',
-    workspace: true,
+    // The permission profile was checked on macOS alone (codex sandbox, codex-cli 0.169.0): elsewhere it is not known to hold, so it is not used.
+    sandbox: (platform) => (platform === 'darwin' ? null : "Toil UI has only checked Codex's sandbox on macOS so far, so Codex doesn't implement or verify on this computer yet."),
     async run(module, r) {
       const sdk = module as CodexSdk;
       const home = toilCodexHome(r.dataDir);
@@ -204,25 +224,31 @@ export function codexRuntime(o: CodexOptions = {}): Runtime {
       const served = r.serveTools(r.tools);
       try {
         const env = Object.fromEntries(Object.entries({ ...r.env, CODEX_HOME: home, [TOKEN_ENV]: served.token }).filter((e): e is [string, string] => typeof e[1] === 'string'));
-        const codex = new sdk.Codex({ codexPathOverride: r.cli, env, configOverrides: codexOverrides(served.url, r.workspace !== null) });
-        const thread = codex.startThread({
+        const codex = new sdk.Codex({ codexPathOverride: r.cli, env, configOverrides: codexOverrides(served.url, r.workspace) });
+        const options = {
           ...(r.model ? { model: r.model } : {}),
-          // Implement mode (#293) writes in its workspace and nowhere else; everything else reads only.
-          sandboxMode: r.workspace ? 'workspace-write' : 'read-only',
+          // A task in a worktree (#697) runs under its permission profile, named in the overrides; naming a sandbox mode here
+          // too would replace it. Everything else reads only, with no network.
+          ...(r.workspace ? {} : { sandboxMode: 'read-only', networkAccessEnabled: false }),
           approvalPolicy: 'never',
           workingDirectory: r.workDir,
           skipGitRepoCheck: true,
-          networkAccessEnabled: false,
           webSearchMode: 'disabled',
-        });
+        };
+        // After a person's answer the same thread goes on, where the SDK can pick it up; its history is in Toil UI's own Codex home.
+        const resume = r.resume && codex.resumeThread ? r.resume : null;
+        const thread = resume ? codex.resumeThread!(resume, options) : codex.startThread(options);
         // Codex has no separate system prompt in the SDK, so Toil UI's goes first in the turn.
-        const { events } = await thread.runStreamed(`${r.system}\n\nQuestion:\n${r.prompt}`, { signal: r.signal });
+        const { events } = await thread.runStreamed(resume ? r.prompt : `${r.system}\n\nQuestion:\n${r.prompt}`, { signal: r.signal });
         let last = '';
-        let threadId: string | null = null;
+        let threadId: string | null = resume;
         const turns: UsageReport[] = [];
         for await (const e of events) {
           r.onAlive?.();
-          if (e.type === 'thread.started' && typeof e.thread_id === 'string') threadId = e.thread_id;
+          if (e.type === 'thread.started' && typeof e.thread_id === 'string') {
+            threadId = e.thread_id;
+            r.onSession?.(threadId);
+          }
           else if (e.type === 'turn.completed') {
             // One report per turn, each its own call: the run starts a thread for one question, so this is one.
             turns.push(codexUsage(e.usage, `codex:${threadId ?? r.runId}:${turns.length + 1}`, r.model));

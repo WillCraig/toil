@@ -1,17 +1,17 @@
 // @vitest-environment node
-import { execute as realExecute, mapOwi, registry } from '@imagile-dev/toil/api';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { mapOwi, registry } from '@imagile-dev/toil/api';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, posix, win32 } from 'node:path';
+import { join, posix, relative, win32 } from 'node:path';
 import * as zod from 'zod';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import { readingOf } from '../src/rules.ts';
 import { noAgent } from '../server/agent.ts';
 import { finish, named, partial, partsOf, writeCommands } from '../server/agents/answer.ts';
-import { claudeEnv, claudeRuntime, claudeToolName, zodShape } from '../server/agents/claude.ts';
+import { CLAUDE_WORK_TOOLS, claudeEnv, claudeRuntime, claudeToolName, zodShape } from '../server/agents/claude.ts';
 import { AgentError, findCli, shimScript } from '../server/agents/cli.ts';
-import { CODEX_FEATURES_OFF, codexOverrides, codexRuntime, prepareCodexHome, TOIL_CODEX_CONFIG, toilCodexHome, TOKEN_ENV, userCodexHome } from '../server/agents/codex.ts';
+import { CODEX_FEATURES_OFF, CODEX_PROFILE, codexOverrides, codexRuntime, prepareCodexHome, TOIL_CODEX_CONFIG, toilCodexHome, TOKEN_ENV, userCodexHome } from '../server/agents/codex.ts';
 import { copilotRuntime } from '../server/agents/copilot.ts';
 import { agentEnv } from '../server/agents/env.ts';
 import { AgentHost, type AgentHostOptions } from '../server/agents/host.ts';
@@ -30,7 +30,10 @@ import { commandLine } from '../src/proposal.ts';
 import type { Envelope, Execute } from '../src/toil.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { stubToil } from './toil-stub.ts';
-import { headCommit, hiddenStaged, hostRunner } from '../server/assign/runner.ts';
+import { headCommit, hostRunner, taskActions } from '../server/assign/runner.ts';
+import { CodeService } from '../server/code.ts';
+import { cloneFolder, gitDirOf, moveProjectCode, serverGit, worktreeFolder } from '../server/git.ts';
+import type { Assignment, TaskWorktree } from '../src/assign/model.ts';
 import { spawn, spawnSync } from 'node:child_process';
 import { cellCite } from '../src/view-context.ts';
 import { sampleContext } from './view-context-kit.ts';
@@ -1298,13 +1301,13 @@ describe('each question, as an agent run for the worklog (#308)', () => {
 
 describe('assignments on the agent host (#293)', () => {
   const item = () => data.items().find((i) => i.id === 'corp-jira:PAY-107')!;
-  const run = async (over: { mode?: 'refine' | 'investigate' | 'implement'; script?: Script } = {}) => {
+  const run = async (over: { mode?: 'plan' | 'investigate' | 'implement'; script?: Script } = {}) => {
     const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
     const stub = codexStub(over.script ?? SCRIPT, holder);
     const { host, rec, dataDir } = hostFor('codex', stub.module, { serveTools: (tools) => holder.serve(tools) });
     const runner = hostRunner({ host, dataDir, registry: registry.commands, execute: rec.execute, mapIds: () => [], data: () => data, version: 't', toilVersion: '0.0.0-test', now: () => FIXTURE_NOW });
     const lines: string[] = [];
-    const assignment = { id: 'abc12345-0000-0000-0000-000000000000', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: over.mode ?? 'refine', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
+    const assignment = { id: 'abc12345-0000-0000-0000-000000000000', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: over.mode ?? 'plan', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
     const result = await runner.run({ assignment: { ...assignment, proposals: [], questions: [] }, item: item(), signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`) });
     return { result, stub, rec, lines, holder, dataDir };
   };
@@ -1341,25 +1344,75 @@ describe('assignments on the agent host (#293)', () => {
     expect(await boundary()).not.toBe(await boundary());
   });
 
-  it('gives implement mode the workspace-write sandbox in its own folder, with the shell and no network', async () => {
+  // A task's folders, made for the test; the denied paths are only names here.
+  const base = mkdtempSync(join(folder, 'workspace-'));
+  const WORKSPACE = { root: join(base, 'PAY-1'), temp: join(base, 'PAY-1.tmp'), deny: ['/home/you/.toil', '/data'], allow: [join(base, 'PAY-1'), join(base, 'PAY-1.tmp'), '/data/cache/repos/p/r'] };
+  const q = (p: string) => JSON.stringify(p);
+
+  it("gives a task in a worktree Codex's shell inside a permission profile: write there, read nothing denied, network on (#697)", async () => {
     const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
     const stub = codexStub({ calls: [], chunks: ['done'] }, holder);
-    const { host, dataDir } = hostFor('codex', stub.module, { serveTools: (tools) => holder.serve(tools) });
-    const root = join(dataDir, 'cache', 'work', 'x');
-    await host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: { root }, signal: new AbortController().signal, onText: () => undefined });
-    expect(stub.seen.thread).toMatchObject({ sandboxMode: 'workspace-write', workingDirectory: root, networkAccessEnabled: false, approvalPolicy: 'never' });
+    const { host } = hostFor('codex', stub.module, { serveTools: (tools) => holder.serve(tools), platform: 'darwin' });
+    await host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined });
+    // No sandbox mode is named: it would replace the profile. A read-only run still names one.
+    expect(stub.seen.thread).toMatchObject({ workingDirectory: WORKSPACE.root, approvalPolicy: 'never', webSearchMode: 'disabled' });
+    expect(stub.seen.thread).not.toHaveProperty('sandboxMode');
+    expect(stub.seen.thread).not.toHaveProperty('networkAccessEnabled');
     const overrides = stub.seen.options!.configOverrides as string[];
-    expect(overrides).toEqual(codexOverrides('http://127.0.0.1:1/api/agent/mcp', true));
-    expect(overrides).toContain('sandbox_workspace_write.network_access=false');
-    expect(overrides).toContain('windows.sandbox="unelevated"');
+    expect(overrides).toEqual(codexOverrides('http://127.0.0.1:1/api/agent/mcp', WORKSPACE));
+    expect(overrides).toContain(`default_permissions="${CODEX_PROFILE}"`);
+    expect(overrides).toContain(`permissions.${CODEX_PROFILE}.network.enabled=true`);
+    const files = overrides.find((o) => o.startsWith(`permissions.${CODEX_PROFILE}.filesystem=`))!;
+    expect(files).toBe(
+      `permissions.${CODEX_PROFILE}.filesystem={ ":root"="read", "/home/you/.toil"="none", "/data"="none", "/data/cache/repos/p/r"="read", ${q(WORKSPACE.root)}="write", ${q(WORKSPACE.temp)}="write" }`,
+    );
     expect(overrides).not.toContain('features.shell_tool=false');
     expect(overrides).toContain('features.unified_exec=false');
+    // Its tools' caches and temp files go in the task's temp folder, the only other place it may write.
+    const env = stub.seen.options!.env as Record<string, string>;
+    expect(env.npm_config_cache).toBe(join(WORKSPACE.temp, 'npm'));
+    expect(env.TMPDIR).toBe(join(WORKSPACE.temp, 'tmp'));
+    expect(env.TOIL_JIRA_TOKEN).toBeUndefined();
   });
 
-  it('refuses a workspace on an adapter whose own sandbox Toil UI does not use to bound one folder', async () => {
-    const { host } = hostFor('claude', claudeStub(SCRIPT).module);
-    await expect(host.task({ adapter: 'claude', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: { root: '/x' }, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/only Codex/);
-    expect(host.adapterChoices().map((a) => [a.name, a.workspace])).toEqual([['claude', false], ['copilot', false], ['codex', true]]);
+  it("gives a task in a worktree Claude Code's own tools inside its sandbox, and the file tools the same folders by rule (#697)", async () => {
+    const stub = claudeStub({ calls: [], chunks: ['done'] });
+    const { host } = hostFor('claude', stub.module, { platform: 'darwin' });
+    await host.task({ adapter: 'claude', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined });
+    const o = stub.seen.options!;
+    expect(o.tools).toEqual(CLAUDE_WORK_TOOLS);
+    expect(o.sandbox).toEqual({
+      enabled: true,
+      failIfUnavailable: true,
+      autoAllowBashIfSandboxed: true,
+      allowUnsandboxedCommands: false,
+      filesystem: { allowWrite: [WORKSPACE.root, WORKSPACE.temp], denyRead: WORKSPACE.deny, allowRead: WORKSPACE.allow },
+      network: { allowedDomains: ['*'], allowLocalBinding: true },
+    });
+    const slashed = (p: string) => p.replace(/\\/g, '/');
+    expect(o.allowedTools).toEqual(expect.arrayContaining(['Bash', 'Read', `Edit(/${slashed(WORKSPACE.root)}/**)`, `Write(/${slashed(WORKSPACE.temp)}/**)`]));
+    expect(o.allowedTools).not.toContain('Edit');
+    expect(o.allowedTools).not.toContain('Write');
+    expect(o.disallowedTools).toEqual(expect.arrayContaining(['Read(//home/you/.toil/**)', 'Edit(//data/**)']));
+    expect(o.permissionMode).toBe('dontAsk');
+    expect(o.settingSources).toEqual([]);
+    // A run that only reads keeps every built-in tool off, and no sandbox option at all.
+    const plain = claudeStub({ calls: [], chunks: ['done'] });
+    const read = hostFor('claude', plain.module, { platform: 'darwin' });
+    await read.host.task({ adapter: 'claude', toilProject: 'card-payments', chat: 'abc12346', system: 's', prompt: 'p', tools: [], workspace: null, signal: new AbortController().signal, onText: () => undefined });
+    expect(plain.seen.options!.tools).toEqual([]);
+    expect(plain.seen.options).not.toHaveProperty('sandbox');
+  });
+
+  it('refuses a workspace where no sandbox was checked: Copilot anywhere, and every adapter off macOS for now (#697)', async () => {
+    const mac = hostFor('copilot', copilotStub(SCRIPT).module, { platform: 'darwin' }).host;
+    await expect(mac.task({ adapter: 'copilot', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/can't hold GitHub Copilot's own program to a sandbox/);
+    expect(mac.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', true], ['copilot', false], ['codex', true]]);
+    for (const platform of ['linux', 'win32'] as const) {
+      const { host } = hostFor('codex', codexStub(SCRIPT, new McpGrants(() => 'x')).module, { platform });
+      expect(host.adapterChoices().map((a) => [a.name, a.sandbox === null])).toEqual([['claude', false], ['copilot', false], ['codex', false]]);
+      await expect(host.task({ adapter: 'codex', toilProject: 'card-payments', chat: 'abc12345', system: 's', prompt: 'p', tools: [], workspace: WORKSPACE, signal: new AbortController().signal, onText: () => undefined })).rejects.toThrow(/only checked Codex's sandbox on macOS/);
+    }
   });
 
   it('records the model Settings gave the adapter when the run starts, so even a run that fails still names it (#318, seen live)', async () => {
@@ -1370,7 +1423,7 @@ describe('assignments on the agent host (#293)', () => {
     };
     const { host, rec, dataDir } = hostFor('claude', failing);
     const runner = hostRunner({ host, dataDir, registry: registry.commands, execute: rec.execute, mapIds: () => [], data: () => data, version: 't', toilVersion: '0.0.0-test', now: () => FIXTURE_NOW });
-    const assignment = { id: 'abc12345-0000-0000-0000-000000000009', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: 'refine', adapter: 'claude', origin: 'person', trigger: null, state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
+    const assignment = { id: 'abc12345-0000-0000-0000-000000000009', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: 'plan', adapter: 'claude', origin: 'person', trigger: null, state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
     const started: Array<{ adapter: string; model: string | null }> = [];
     await expect(
       runner.run({ assignment: { ...assignment, proposals: [], questions: [] }, item: data.items().find((i) => i.id === 'corp-jira:PAY-107')!, signal: new AbortController().signal, record: () => undefined, started: (s) => void started.push(s) }),
@@ -1379,46 +1432,7 @@ describe('assignments on the agent host (#293)', () => {
   });
 });
 
-describe('implement mode, when the agent commits anyway (#293 review)', () => {
-  it('warns and proposes no commit or push, since its commits are not in the staged diff', async () => {
-    const source = mkdtempSync(join(folder, 'person-clone-'));
-    mkdirSync(join(source, '.git', 'refs', 'heads'), { recursive: true });
-    mkdirSync(join(source, '.git', 'objects'), { recursive: true });
-    writeFileSync(join(source, '.git', 'HEAD'), 'ref: refs/heads/main\n');
-    writeFileSync(join(source, '.git', 'refs', 'heads', 'main'), `${'a'.repeat(40)}\n`);
-    let root = '';
-    // The Codex SDK, stubbed: inside the run it "commits" by moving the branch the clone is on.
-    class Codex {
-      startThread(t: Record<string, unknown>) {
-        root = String(t.workingDirectory);
-        return {
-          runStreamed: async () => ({
-            events: (async function* () {
-              writeFileSync(join(root, 'repo', '.git', 'refs', 'heads', 'main'), `${'b'.repeat(40)}\n`);
-              yield { type: 'item.completed', item: { type: 'agent_message', text: 'Staged a README change.' } };
-              yield { type: 'turn.completed', usage: {} };
-            })(),
-          }),
-        };
-      }
-    }
-    const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
-    const { host, dataDir } = hostFor('codex', { Codex }, { serveTools: (tools) => holder.serve(tools) });
-    const calls: string[] = [];
-    const execute: Execute = async (command) => {
-      calls.push(command);
-      const data = command === 'projects show' ? { toilProject: { repos: [{ name: 'payments-core', path: source }] } } : { staged: ['README.md'] };
-      return { ok: true, data, error: null, meta: { command, durationMs: 0, version: '0', contractVersion: 1 } } as unknown as Envelope;
-    };
-    const runner = hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds: () => [], data: () => data, version: 't', toilVersion: 't', now: () => FIXTURE_NOW });
-    const item = data.items().find((i) => i.id === 'corp-jira:PAY-107')!;
-    const a = { id: 'abc12345-0000-0000-0000-000000000001', toilProject: 'card-payments', item: item.id, itemTitle: 'x', mode: 'implement', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: 'payments-core', createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
-    const result = await runner.run({ assignment: { ...a, questions: [], proposals: [] }, item, signal: new AbortController().signal, record: () => undefined });
-    expect(result.report!.warnings[0]).toMatch(/moved the clone off the commit it started at \(aaaaaaaaaaaa, now bbbbbbbbbbbb\)/);
-    expect(result.proposals.some((p) => p.title.startsWith('Commit and push'))).toBe(false);
-    expect(headCommit(join(root, 'repo'))).toBe('b'.repeat(40));
-  });
-
+describe('the commit a clone is at', () => {
   it('reads the commit HEAD is at from a loose ref, packed-refs, or a detached HEAD', () => {
     const clone = mkdtempSync(join(folder, 'heads-'));
     mkdirSync(join(clone, '.git'), { recursive: true });
@@ -1432,101 +1446,165 @@ describe('implement mode, when the agent commits anyway (#293 review)', () => {
   });
 });
 
-describe('implement mode, when the diff would hide something staged (#293 review round 4)', () => {
+describe('implement and verify, in the task\'s own worktree (#697)', () => {
   const git = (cwd: string, ...args: string[]) => {
     const r = spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=you@example.com', '-c', 'commit.gpgsign=false', '-c', 'maintenance.auto=false', '-c', 'gc.auto=0', ...args], { cwd, encoding: 'utf8' });
     if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
     return r.stdout;
   };
+  const TASK = { planStorage: null, sandbox: true, instructions: 'Run npm test.', instructionsAt: FIXTURE_NOW, storage: 'private' as const };
 
-  /** An implement run on a real clone of a real repository, with a stubbed Codex doing `act` in it, and toil's real git status and diff. */
-  const implementWith = async (act: (repo: string) => void) => {
-    const source = mkdtempSync(join(folder, 'gitlink-source-'));
+  /** One step on a real clone of a real repository, with a stubbed Codex doing `act` in the folder it is started in, and Toil UI's real git around it. */
+  const stepWith = async (act: (worktree: string) => void, over: { mode?: 'implement' | 'verify'; task?: typeof TASK; consent?: boolean; text?: string; calls?: Script['calls'] } = {}) => {
+    const source = mkdtempSync(join(folder, 'task-source-'));
     git(source, 'init', '-q', '-b', 'main');
     writeFileSync(join(source, 'README.md'), 'one\n');
     git(source, 'add', 'README.md');
     git(source, 'commit', '-q', '-m', 'start');
-    // The Codex SDK, stubbed: inside the run it does what an injected agent might, with real git.
+    const seen: { thread?: Record<string, unknown>; input?: string; options?: Record<string, unknown> } = {};
+    const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
     class Codex {
+      constructor(o: Record<string, unknown>) {
+        seen.options = o;
+      }
       startThread(t: Record<string, unknown>) {
-        const repo = join(String(t.workingDirectory), 'repo');
+        seen.thread = t;
         return {
-          runStreamed: async () => ({
+          runStreamed: async (input: string) => ((seen.input = input), {
             events: (async function* () {
-              git(repo, 'reset', '-q', '--hard', 'HEAD');
-              git(repo, 'switch', '-q', '-c', 'agent/PAY-107');
-              act(repo);
-              yield { type: 'item.completed', item: { type: 'agent_message', text: 'Staged a README change.' } };
+              act(String(t.workingDirectory));
+              const tools = holder.tools(`Bearer ${(seen.options!.env as Record<string, string>)[TOKEN_ENV]}`)!;
+              for (const [i, c] of (over.calls ?? []).entries()) await answerMcp({ jsonrpc: '2.0', id: i + 2, method: 'tools/call', params: { name: c.name, arguments: c.input } }, tools, 't');
+              yield { type: 'thread.started', thread_id: 'thread-1' };
+              yield { type: 'item.completed', item: { type: 'agent_message', text: over.text ?? 'Changed the README.' } };
               yield { type: 'turn.completed', usage: {} };
             })(),
           }),
         };
       }
     }
-    const holder = new McpGrants(() => 'http://127.0.0.1:1/api/agent/mcp');
-    const { host, dataDir } = hostFor('codex', { Codex }, { serveTools: (tools) => holder.serve(tools) });
-    // toil's own git status and git diff, for real, with its audit log in a home of the test's own.
-    const home = mkdtempSync(join(folder, 'gitlink-home-'));
-    const saved = { HOME: process.env.HOME, USERPROFILE: process.env.USERPROFILE };
-    process.env.HOME = home;
-    process.env.USERPROFILE = home;
-    const execute: Execute = async (command, input = {}, options = {}) =>
-      command === 'projects show'
-        ? ({ ok: true, data: { toilProject: { repos: [{ name: 'payments-core', path: source }] } }, error: null, meta: { command, durationMs: 0, version: '0', contractVersion: 1 } } as unknown as Envelope)
-        : ((await realExecute(command, input, options as never)) as unknown as Envelope);
-    try {
-      const runner = hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds: () => [], data: () => data, version: 't', toilVersion: 't', now: () => FIXTURE_NOW });
-      const item = data.items().find((i) => i.id === 'corp-jira:PAY-107')!;
-      const a = { id: 'abc12345-0000-0000-0000-000000000002', toilProject: 'card-payments', item: item.id, itemTitle: 'x', mode: 'implement', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: 'payments-core', createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
-      const result = await runner.run({ assignment: { ...a, questions: [], proposals: [] }, item, signal: new AbortController().signal, record: () => undefined });
-      return result;
-    } finally {
-      process.env.HOME = saved.HOME;
-      process.env.USERPROFILE = saved.USERPROFILE;
-    }
+    const { host, dataDir } = hostFor('codex', { Codex }, { serveTools: (tools) => holder.serve(tools), platform: 'darwin' });
+    // git commits as the person: a global config of the test's own stands in for theirs.
+    const config = join(mkdtempSync(join(folder, 'task-gitconfig-')), 'config');
+    writeFileSync(config, '[user]\n\tname = Test Person\n\temail = you@example.com\n[commit]\n\tgpgsign = false\n');
+    const serverGitHere = serverGit({ ...process.env, GIT_CONFIG_GLOBAL: config, GIT_CONFIG_NOSYSTEM: '1' });
+    const execute: Execute = async (command) =>
+      ({ ok: true, data: command === 'projects show' ? { adopted: true, toilProject: { repos: [{ name: 'payments-core', path: source, remotes: [] }] } } : {}, error: null, meta: { command, durationMs: 0, version: '0', contractVersion: 1 } }) as unknown as Envelope;
+    const code = new CodeService({ execute, dataDir, git: serverGitHere });
+    const task = async () => over.task ?? TASK;
+    const runner = hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds: () => [], data: () => data, version: 't', toilVersion: 't', code, git: serverGitHere, task, ownPlan: () => null, now: () => FIXTURE_NOW });
+    const actions = taskActions({ dataDir, execute, code, git: serverGitHere, items: () => data.items(), task, ownPlan: () => null, now: () => FIXTURE_NOW });
+    const item = data.items().find((i) => i.id === 'corp-jira:PAY-107')!;
+    const a = { id: 'abc12345-0000-0000-0000-000000000002', toilProject: 'card-payments', item: item.id, itemTitle: 'x', mode: over.mode ?? 'implement', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: 'payments-core', createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, usage: null, startedOn: null, branch: null, questions: [], proposals: [], consent: over.consent === false ? null : { at: FIXTURE_NOW } } as unknown as Assignment;
+    const lines: string[] = [];
+    let worktree: TaskWorktree | null = null;
+    const result = await runner.run({ assignment: a, item, signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`), worktree: (w) => void (worktree = w) });
+    /** Another step on the same task, in the same data folder: the agent acts as it did the first time. */
+    const next = (mode: 'implement' | 'verify') => runner.run({ assignment: { ...a, id: 'abc12345-0000-0000-0000-000000000003', mode } as Assignment, item, signal: new AbortController().signal, record: () => undefined });
+    return { result, seen, source, dataDir, actions, item, lines, next, a: { ...a, branch: result.branch, worktree } as Assignment };
   };
 
-
-  it('stages a gitlink beside a README change, names it, and proposes no commit or push', async () => {
-    const result = await implementWith((repo) => {
-      writeFileSync(join(repo, 'README.md'), 'one\ntwo\n');
-      git(repo, 'add', 'README.md');
-      git(repo, 'update-index', '--add', '--cacheinfo', `160000,${'0123456789abcdef'.repeat(2)}01234567,leak1`);
-    });
-    expect(result.branch!.hidden).toEqual(['leak1']);
+  it("works in a worktree of Toil UI's own clone, on the item's branch, and shows the change as a diff Toil UI staged itself", async () => {
+    const { result, seen, source, dataDir, a, lines } = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'));
+    const folder = join(dataDir, 'cache', 'worktrees', 'card-payments', 'payments-core', 'PAY-107');
+    expect(seen.thread!.workingDirectory).toBe(realpathSync(folder));
+    expect(result.branch).toMatchObject({ name: 'toil/PAY-107', repo: 'payments-core', files: [{ path: 'README.md', status: 'changed' }], hidden: [], cut: false, commits: [], pushed: null, remote: source });
     expect(result.branch!.diff).toContain('+two');
-    expect(result.branch!.diff).not.toContain('leak1');
-    expect(result.report!.warnings[0]).toMatch(/^The staged change includes a file the diff below doesn't show: leak1\..*no commit or push is proposed/);
-    expect(result.proposals.some((p) => p.title.startsWith('Commit and push'))).toBe(false);
+    // The person's own clone is never touched: no branch, no change.
+    expect(git(source, 'branch', '--list')).not.toContain('toil/');
+    expect(readFileSync(join(source, 'README.md'), 'utf8')).toBe('one\n');
+    expect(a.worktree).toMatchObject({ branch: 'toil/PAY-107', repo: 'payments-core' });
+    expect(lines).toContain('note: The sandbox for this run');
+    // The saved project instructions are the agent's instructions; the item stays fenced data.
+    expect(seen.input).toContain('Project instructions, which a person saved');
+    expect(seen.input).toContain('Run npm test.');
+    expect(seen.input).toMatch(/There is no plan for this item/);
+    expect(result.session).toBe('thread-1');
   }, 30_000);
 
-  it('stages a file longer than toil reads, says the diff is cut, and proposes no commit or push', async () => {
-    const result = await implementWith((repo) => {
-      writeFileSync(join(repo, 'big.md'), `${Array.from({ length: 5_100 }, (_, i) => `line ${i}`).join('\n')}\nSECRET\n`);
-      git(repo, 'add', 'big.md');
+  it('commits only on the press, as the person, exactly the diff the card showed, then pushes to the address it showed', async () => {
+    const { actions, a, item, source } = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'));
+    const committed = await actions.commit(a, item);
+    expect(committed.files).toEqual([]);
+    expect(committed.commits).toHaveLength(1);
+    expect(committed.commits![0]!.commit).toMatch(/^[0-9a-f]{40}$/);
+    // A card that showed no address, or another one, pushes nothing: it gets the address, for the press to be made again.
+    for (const shown of [null, 'https://github.com/imagile/elsewhere.git']) {
+      const held = await actions.push({ ...a, branch: { ...committed, remote: shown } });
+      expect(held).toMatchObject({ remote: source, pushed: null });
+    }
+    const pushed = await actions.push({ ...a, branch: committed });
+    expect(pushed.pushed).toEqual({ at: FIXTURE_NOW, remote: source });
+    expect(git(source, 'log', '-1', '--format=%an|%s', 'toil/PAY-107').trim()).toBe(`Test Person|PAY-107: ${item.title}`);
+    expect(git(source, 'show', 'toil/PAY-107:README.md')).toBe('one\ntwo\n');
+    // The person's checkout is still on its own branch, with its own files.
+    expect(git(source, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('main');
+  }, 30_000);
+
+  it("moves a renamed Toil project's clone, worktrees and plans, so git still finds the task's branch and the record its folder", async () => {
+    const { dataDir, a, actions, item } = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'));
+    const old = worktreeFolder(dataDir, 'card-payments', 'payments-core', 'PAY-107');
+    const admin = gitDirOf(old, cloneFolder(dataDir, 'card-payments', 'payments-core'))!;
+    // A git set to write relative pointers leaves one no prefix can match: the move writes both pointers afresh.
+    writeFileSync(join(admin, 'gitdir'), `${relative(admin, join(old, '.git')).replace(/\\/g, '/')}\n`);
+    mkdirSync(join(dataDir, 'plans', 'card-payments', 'PAY-107'), { recursive: true });
+    writeFileSync(join(dataDir, 'plans', 'card-payments', 'PAY-107', 'plan.md'), 'the plan\n');
+    // A destination already taken moves nothing at all, the folders checked before it included.
+    mkdirSync(join(dataDir, 'plans', 'taken'), { recursive: true });
+    expect(() => moveProjectCode(dataDir, 'card-payments', 'taken')).toThrow(/already there/);
+    expect(existsSync(cloneFolder(dataDir, 'card-payments', 'payments-core'))).toBe(true);
+    expect(existsSync(old)).toBe(true);
+
+    const path = moveProjectCode(dataDir, 'card-payments', 'cards');
+    const folder = worktreeFolder(dataDir, 'cards', 'payments-core', 'PAY-107');
+    expect(existsSync(join(dataDir, 'cache', 'worktrees', 'card-payments'))).toBe(false);
+    expect(readFileSync(join(dataDir, 'plans', 'cards', 'PAY-107', 'plan.md'), 'utf8')).toBe('the plan\n');
+    expect(realpathSync(path(a.worktree!.folder))).toBe(realpathSync(folder));
+    // git's own pointers were written afresh: the clone knows the worktree where it is now, and the worktree answers git.
+    expect(gitDirOf(folder, cloneFolder(dataDir, 'cards', 'payments-core'))).not.toBeNull();
+    expect(git(folder, 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('toil/PAY-107');
+    expect(git(folder, 'status', '--short')).toContain('README.md');
+    // The record follows, so Commit still works from the card, and the work the agent left is still there.
+    const moved = { ...a, toilProject: 'cards', worktree: { ...a.worktree!, folder: path(a.worktree!.folder), gitDir: path(a.worktree!.gitDir!), clone: path(a.worktree!.clone!) }, branch: { ...a.branch!, folder: path(a.branch!.folder) } } as Assignment;
+    expect((await actions.commit(moved, item)).commits).toHaveLength(1);
+    expect(readFileSync(join(folder, 'README.md'), 'utf8')).toBe('one\ntwo\n');
+    // The same name again, or one that reads the same on disk, is no move.
+    expect(moveProjectCode(dataDir, 'cards', 'cards')('/x')).toBe('/x');
+  }, 30_000);
+
+  it("refuses the commit when the folder changed after the card read it, and names a file the diff can't show", async () => {
+    const { actions, a, item, result } = await stepWith((w) => {
+      writeFileSync(join(w, 'README.md'), 'one\ntwo\n');
+      writeFileSync(join(w, 'logo.bin'), Buffer.from([0, 1, 2, 0, 255]));
     });
-    expect(result.branch!.cut).toBe(true);
-    expect(result.branch!.diff).not.toContain('SECRET');
-    expect(result.branch!.diff).toContain("[toil stopped reading the diff");
-    expect(result.report!.warnings[0]).toMatch(/^The staged diff is too long to show in full/);
-    expect(result.proposals.some((p) => p.title.startsWith('Commit and push'))).toBe(false);
+    expect(result.branch!.hidden).toEqual(['logo.bin']);
+    expect(result.report!.warnings.join(' ')).toMatch(/includes a file the diff doesn't show \(logo\.bin\)/);
+    writeFileSync(join(a.worktree!.folder, 'README.md'), 'one\ntwo\nthree\n');
+    await expect(actions.commit(a, item)).rejects.toThrow(/has changed since this card read it/);
   }, 30_000);
 
-  it('proposes the commit and push when the diff shows every staged file in full', async () => {
-    const result = await implementWith((repo) => {
-      writeFileSync(join(repo, 'README.md'), 'one\ntwo\n');
-      git(repo, 'add', 'README.md');
-    });
-    expect(result.branch).toMatchObject({ hidden: [], cut: false, onBranch: true });
-    expect(result.proposals.some((p) => p.title.startsWith('Commit and push'))).toBe(true);
+  it("starts nothing without the Toil project's switch, or without the press for this run", async () => {
+    await expect(stepWith(() => undefined, { task: { ...TASK, sandbox: false } })).rejects.toMatchObject({ reason: 'error', message: expect.stringMatching(/that is off for card-payments/) });
+    await expect(stepWith(() => undefined, { consent: false })).rejects.toMatchObject({ reason: 'error', message: expect.stringMatching(/needs your yes/) });
   }, 30_000);
 
-  it('counts a staged path as reviewed only when the diff has text for it', () => {
-    const diff = { files: [{ path: 'a.md', binary: false, hunks: [{}] }, { path: 'logo.png', binary: true, hunks: [] }, { path: 'run.sh', binary: false, hunks: [] }, { path: 'new.md', binary: false, hunks: [{}] }] };
-    expect(hiddenStaged({ staged: ['a.md', 'logo.png', 'run.sh', 'old.md -> new.md', 'leak1'] }, diff)).toEqual(['logo.png', 'run.sh', 'leak1']);
-    expect(hiddenStaged({ staged: ['a.md'] }, null)).toEqual(['a.md']);
-    expect(hiddenStaged({ staged: [] }, diff)).toEqual([]);
-  });
+  it('hands back a question the agent asked, and its summary when it finished, through its own tools', async () => {
+    const asked = await stepWith(() => undefined, { calls: [{ name: 'progress', input: { line: 'Reading the retry code' } }, { name: 'ask', input: { question: 'Retry three times or five?', options: ['Three', 'Five'] } }, { name: 'owi_get', input: { id: 'corp-jira:PAY-107' } }], text: 'Waiting for your answer.' });
+    expect(asked.result.ask).toEqual({ question: 'Retry three times or five?', options: ['Three', 'Five'] });
+    expect(asked.result.summary).toBeNull();
+    // After its question the run's other tools stop answering.
+    expect(asked.lines).toContain('note: The agent asked the person a question');
+    expect(asked.lines).not.toContain('tool: Called: owi_get');
+    const done = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'), { mode: 'verify', calls: [{ name: 'finish', input: { summary: 'The retry works.', outcome: 'done', toCheck: ['Try a declined card'] } }] });
+    expect(done.result.summary).toEqual({ text: 'The retry works.', outcome: 'done', toCheck: ['Try a declined card'] });
+    expect(done.seen.input).toContain('Verify the change made for [[corp-jira:PAY-107]]');
+    expect(done.result.report!.warnings.join(' ')).toMatch(/Verify was told to change nothing/);
+    // A Build's work left in the folder is not Check's doing: a Check that leaves it as it found it gets no such warning.
+    const built = await stepWith((w) => writeFileSync(join(w, 'README.md'), 'one\ntwo\n'));
+    const checked = await built.next('verify');
+    expect(checked.branch!.files).toEqual([{ path: 'README.md', status: 'changed' }]);
+    expect(checked.report!.warnings.join(' ')).not.toMatch(/Verify was told to change nothing/);
+  }, 30_000);
 });
 
 // ---------------------------------------------------------------- #343, #344

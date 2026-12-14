@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } 
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createGitRunner, findGit, GIT_SAFE_DIFF, GIT_SAFE_GLOBALS, GIT_SAFE_NETWORK, GIT_SUBCOMMANDS, gitArgv, gitEnv, gitNotFound, parseGitVersion } from './git.js';
+import { createGitRunner, findGit, GIT_SAFE_DIFF, GIT_SAFE_GLOBALS, GIT_SAFE_LOCAL_WRITE, GIT_SAFE_NETWORK, GIT_SUBCOMMANDS, gitArgv, gitEnv, gitNotFound, parseGitVersion } from './git.js';
 
 // The spawner's safeguards, each pinned by a test, since a safeguard nobody
 // checks is only a recommendation with a confident tone.
@@ -40,17 +40,18 @@ function plantBrokenGit(dir: string): string {
 describe('gitArgv: the safeguards are always there', () => {
   it('puts the global safeguards before every subcommand, and no-ext-diff/no-textconv after every one that diffs', () => {
     for (const subcommand of GIT_SUBCOMMANDS) {
-      const argv = gitArgv({ subcommand });
+      const argv = gitArgv({ subcommand, ...(subcommand === 'worktree' ? { verb: 'list' as const } : {}) });
       expect(argv.slice(0, GIT_SAFE_GLOBALS.length), subcommand).toEqual([...GIT_SAFE_GLOBALS]);
-      // clone and pull talk to a remote, so they also get the transport and hook safeguards first.
-      const network = ['clone', 'pull'].includes(subcommand) ? GIT_SAFE_NETWORK : [];
+      // clone, pull and push talk to a remote, so they also get the transport and hook safeguards first; the local writes get no hook and no signing program.
+      const network = ['clone', 'pull', 'push'].includes(subcommand) ? GIT_SAFE_NETWORK : ['worktree', 'add', 'commit'].includes(subcommand) ? GIT_SAFE_LOCAL_WRITE : [];
       expect(argv.slice(GIT_SAFE_GLOBALS.length, GIT_SAFE_GLOBALS.length + network.length), subcommand).toEqual([...network]);
       const at = GIT_SAFE_GLOBALS.length + network.length;
       expect(argv[at], subcommand).toBe(subcommand);
       const diffs = ['diff', 'log', 'show'].includes(subcommand);
-      expect(argv.slice(at + 1, at + 1 + GIT_SAFE_DIFF.length), subcommand).toEqual(diffs ? [...GIT_SAFE_DIFF] : []);
+      expect(argv.slice(at + 1, at + 1 + GIT_SAFE_DIFF.length), subcommand).toEqual(diffs ? [...GIT_SAFE_DIFF] : subcommand === 'worktree' ? ['list'] : []);
     }
     expect(GIT_SAFE_NETWORK).toEqual(['-c', 'protocol.allow=never', '-c', 'protocol.https.allow=always', '-c', 'protocol.file.allow=always', '-c', 'core.hooksPath=/dev/null', '-c', 'submodule.recurse=false', '-c', 'filter.lfs.smudge=', '-c', 'filter.lfs.process=', '-c', 'filter.lfs.required=false']);
+    expect(GIT_SAFE_LOCAL_WRITE).toEqual(['-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgSign=false', '-c', 'submodule.recurse=false', '-c', 'filter.lfs.smudge=', '-c', 'filter.lfs.process=', '-c', 'filter.lfs.required=false']);
     expect(GIT_SAFE_GLOBALS).toEqual(['--no-pager', '-c', 'core.fsmonitor=', '-c', 'log.showSignature=false']);
     expect(GIT_SAFE_DIFF).toEqual(['--no-ext-diff', '--no-textconv']);
   });
@@ -64,13 +65,26 @@ describe('gitArgv: the safeguards are always there', () => {
     expect(gitArgv({ subcommand: 'rev-parse', options: ['--verify'], revisions: ['main'] })).toEqual([...GIT_SAFE_GLOBALS, 'rev-parse', '--verify', 'main']);
   });
 
+  it('names the git directory and work tree outright when a call gives them, so git never looks for a .git where it runs (#697)', () => {
+    const argv = gitArgv({ subcommand: 'status', gitDir: '/data/clone/.git/worktrees/t', workTree: '/data/worktrees/t', options: ['--porcelain'] });
+    const at = GIT_SAFE_GLOBALS.length;
+    expect(argv.slice(at, at + 3)).toEqual(['--git-dir=/data/clone/.git/worktrees/t', '--work-tree=/data/worktrees/t', 'status']);
+    expect(() => gitArgv({ subcommand: 'status', gitDir: 'relative/.git' })).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
+    expect(() => gitArgv({ subcommand: 'status', workTree: '../tree' })).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
+    // worktree takes one of its own verbs, straight after the subcommand, and no other subcommand takes one.
+    expect(gitArgv({ subcommand: 'worktree', verb: 'add', options: ['-btoil/PAY-1'], paths: ['/data/worktrees/t', 'HEAD'] }).slice(-6)).toEqual(['worktree', 'add', '-btoil/PAY-1', '--', '/data/worktrees/t', 'HEAD']);
+    expect(() => gitArgv({ subcommand: 'worktree' })).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
+    expect(() => gitArgv({ subcommand: 'worktree', verb: 'move' as never })).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
+    expect(() => gitArgv({ subcommand: 'status', verb: 'add' })).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
+  });
+
   it('refuses a revision that would read as a flag, and options that write files or run programs', () => {
     expect(() => gitArgv({ subcommand: 'log', revisions: ['--output=/tmp/x'] })).toThrow(expect.objectContaining({ code: 'INVALID_INPUT' }));
     expect(() => gitArgv({ subcommand: 'log', revisions: [''] })).toThrow(expect.objectContaining({ code: 'INVALID_INPUT' }));
     for (const option of ['--output=x', '--ext-diff', '--textconv', '--exec=sh', '--upload-pack=x', '-Oorder', 'not-a-flag']) {
       expect(() => gitArgv({ subcommand: 'diff', options: [option] }), option).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
     }
-    expect(() => gitArgv({ subcommand: 'push' as never })).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
+    expect(() => gitArgv({ subcommand: 'reset' as never })).toThrow(expect.objectContaining({ code: 'INTERNAL' }));
   });
 
   it('gives git only the allowlisted env, prompts and optional locks off, so no token (TOIL_*, GITHUB_TOKEN, SYSTEM_ACCESSTOKEN) reaches it', () => {
@@ -213,6 +227,16 @@ describe('createGitRunner', () => {
       message: expect.stringMatching(/^git at .+ could not be run \(.+\), and toil test git needs it\.$/),
       fix: expect.stringContaining('Reinstall git'),
     });
+  });
+
+  it("refuses worktree, add, commit and push unless the runner was made for a task's writes, which no toil command's is (#697)", async () => {
+    const ws = temp();
+    for (const subcommand of ['worktree', 'add', 'commit', 'push'] as const) {
+      await expect(runner({ PATH: '' }, ws).run({ subcommand, ...(subcommand === 'worktree' ? { verb: 'list' as const } : {}) })).rejects.toMatchObject({ code: 'INTERNAL', message: `git ${subcommand} isn't a subcommand a toil command runs.` });
+    }
+    // With it, the call gets as far as looking for git.
+    const tasks = createGitRunner({ command: 'test git', env: { PATH: '' }, workspace: () => ws, exclude: [ws], taskWrites: true });
+    await expect(tasks.run({ subcommand: 'push' })).rejects.toMatchObject({ code: 'GIT_NOT_FOUND' });
   });
 
   it('refuses before looking for git when there is no workspace', async () => {

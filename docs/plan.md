@@ -25,11 +25,12 @@ interface to the work around the code: enterprise tools and databases. The princ
   `toil config import` reads a config file in the shape the contract records, once.
 - **Enterprise tools behind one auth bar.** Long-lived token pasted once, header or a
   plain-HTTP exchange, no interactive login. Env vars beat config files, always.
-- **Databases, read-only by default.** Pure-JS drivers for PostgreSQL, MySQL, SQL
+- **Databases, with reads that stay reads.** Pure-JS drivers for PostgreSQL, MySQL, SQL
   Server, SQLite (built into Node) and Oracle (Thin mode). List connections, test,
   list schemas, describe objects, preview rows, run a query with a row cap and paging,
-  cancel. Writes need a standing opt-in on the connection and `--allow-write` on the
-  call. Covers what an IDE's database tools give an agent, without the IDE.
+  cancel. A write goes only through `db execute`, and needs `writes` on for the
+  connection (on for a connection a person creates, off for any other, and one command
+  turns it off) and `--allow-write` on the call. Covers what an IDE's database tools give an agent, without the IDE.
 - **No code intelligence, for now.** Symbol search, references and diagnostics are
   left to language servers, which engineers already get from their IDE or can
   install for their agent. Without executables, Java and C# could only get

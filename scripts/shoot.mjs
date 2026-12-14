@@ -196,6 +196,8 @@ async function main() {
   } finally {
     cdp.close();
     chrome.kill();
+    // Chrome's helpers inherit this pipe and can outlive it; closing our end lets the script exit.
+    chrome.stderr.destroy();
     await removeProfile(profile);
   }
   if (problems.length > 0) {

@@ -146,6 +146,8 @@ const WEB = 'https://github.com/imagile-dev/web.git';
 function standIn(fail?: string): ServerGit & { calls: Array<[string, string]> } {
   const calls: Array<[string, string]> = [];
   return {
+    // Everything but the clone is the real thing: these tests never reach it.
+    ...serverGit(),
     calls,
     async clone(source, dest) {
       calls.push([source, dest]);
@@ -199,6 +201,21 @@ describe.skipIf(!realGit)('a press clones a remote of the person\'s own toil pro
     expect(git.calls).toEqual([]);
     // The page offers only the clean https remote.
     expect((await code.read('team', [], [])).repos[0]!.offer).toBe(WEB);
+  });
+
+  it('lists for a board task the repositories it has or can copy, with the address a press would clone from where it has neither', async () => {
+    history();
+    writeFileSync(join(home, '.toil', 'projects', 'team.json'), JSON.stringify({ name: 'team', repos: [{ name: 'shop', path: repo }, { name: 'web', remotes: ['git@github.com:imagile-dev/web.git', WEB] }, { name: 'ssh-only', remotes: ['git@github.com:imagile-dev/x.git'] }] }));
+    const git = standIn();
+    const code = new CodeService({ execute, dataDir: data, git });
+    // The person's clone needs no press; an https remote is offered, never used; a repository with neither isn't one a task can work in.
+    expect(await code.taskRepos('team')).toEqual([
+      { name: 'shop', path: repo, cloned: false },
+      { name: 'web', path: '', cloned: false, offer: WEB },
+    ]);
+    expect(git.calls).toEqual([]);
+    await code.cloneRemote('team', 'web', WEB);
+    expect((await code.taskRepos('team'))[1]).toEqual({ name: 'web', path: '', cloned: true });
   });
 
   it("reads, copies and clones nothing of a toil project the person hasn't adopted, a folder it names included, and says how to adopt it", async () => {

@@ -25,6 +25,9 @@
 .tag--accent { border-color: var(--accent); font-weight: 600; }
 .tag--warn { border-color: var(--warn); color: var(--warn); font-weight: 600; }
 .conn-actions, .change-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+/* What a just-saved connection may do, with Make read only under it (#697). */
+.writes-switch { display: grid; gap: 0.5rem; margin-block: 0.5rem; }
+.writes-switch p { margin: 0; }
 .btn--danger { border-color: var(--danger); color: var(--danger); font-weight: 600; }
 button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 
@@ -142,3 +145,19 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .rules-set__head .control-row__group { margin-left: auto; }
 .rules-set__rules summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
 .rules-set__text { white-space: pre-wrap; max-width: 70ch; }
+/* A toil project's agent settings (#697): three parts, each saved on its own press. */
+.agent-task { display: grid; gap: 1rem; }
+.agent-task__part { display: grid; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.agent-task__part h4, .agent-task h3 { margin: 0; }
+.agent-task__sandbox { display: grid; gap: 0.15rem; margin: 0; }
+.agent-task textarea { width: 100%; font-family: var(--font-mono); font-size: 0.875rem; }
+/* An on/off switch: a track and a thumb, with the state in words beside it, so colour is never the only sign. */
+.toggle { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; font-weight: 600; }
+.toggle[data-disabled] { cursor: not-allowed; opacity: 0.75; }
+.toggle__track { display: inline-flex; flex: none; width: 2.5rem; height: 1.4rem; padding: 2px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); }
+.toggle__thumb { width: 1rem; height: 1rem; border-radius: 50%; background: var(--muted); }
+.toggle[data-selected] .toggle__track { justify-content: flex-end; border-color: var(--accent); background: var(--tint-ok); }
+.toggle[data-selected] .toggle__thumb { background: var(--accent); }
+.toggle[data-focus-visible] .toggle__track { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The state word stays whole beside a label that wraps: at 375px it broke one letter a line. */
+.toggle__state { flex: none; font-weight: 400; white-space: nowrap; }

@@ -28,12 +28,12 @@
  * eventually.
  */
 
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { linkCode, readCommits, type CodeCommit } from '../../src/core/classify/code.ts';
 import type { Change, Envelope, Execute, WorkItem } from '../src/toil.ts';
 import { headCommit } from './assign/runner.ts';
-import { cloneFolder, remoteProblem, serverGit, type ServerGit } from './git.ts';
+import { cloneFolder, moveProjectCode, remoteProblem, serverGit, type ServerGit } from './git.ts';
 import { CALLER } from './store.ts';
 
 /** One repository's history as Toil UI read it, or why it couldn't be. */
@@ -90,6 +90,15 @@ const errorText = (e: Extract<Envelope, { ok: false }>) => `${e.error.message}${
 /** toil's words for a command or flag it doesn't have: the pinned toil is older than the one this Toil UI needs. */
 const tooOld = (e: Extract<Envelope, { ok: false }>) => e.error.code === 'INVALID_INPUT' && /unknown (command|field|option)|unrecognized key|isn't a toil command|no command/i.test(e.error.message);
 
+/** Whether tasks have worktrees of a clone: git keeps one folder per worktree under `.git/worktrees`. */
+export function hasWorktrees(clone: string): boolean {
+  try {
+    return readdirSync(join(clone, '.git', 'worktrees')).length > 0;
+  } catch {
+    return false;
+  }
+}
+
 /** A refusal of a clone, in the words the page shows. */
 export class CloneRefusal extends Error {
   constructor(message: string, readonly fix: string, readonly status = 400) {
@@ -107,6 +116,12 @@ export class CodeService {
   constructor(private readonly o: CodeServiceOptions) {
     this.head = o.head ?? headCommit;
     this.git = o.git ?? serverGit();
+  }
+
+  /** A toil project renamed: its clones, worktrees and privately kept plans follow it. Returns how an old path under them reads now. */
+  rename(from: string, to: string): (path: string) => string {
+    this.histories.clear();
+    return moveProjectCode(this.o.dataDir, from, to);
   }
 
   private async reposFor(toilProject: string): Promise<Repo[]> {
@@ -206,6 +221,13 @@ export class CodeService {
           clones.push({ repo: r.name, root, head: mine });
           continue;
         }
+        // A clone that tasks have worktrees of (#697) holds their branches, so it is brought up to date in place, never made again.
+        if (hasWorktrees(root)) {
+          const pulled = await this.git.pull(root);
+          if (!pulled.ok) notes.push(`Toil UI couldn't bring its copy of ${r.name} up to date, so the AI agent reads it as it was: ${pulled.problem}`);
+          clones.push({ repo: r.name, root, head: this.head(root) });
+          continue;
+        }
         rmSync(root, { recursive: true, force: true });
       }
       mkdirSync(dirname(root), { recursive: true, mode: 0o700 });
@@ -218,6 +240,47 @@ export class CodeService {
       clones.push({ repo: r.name, root, head: this.head(root) });
     }
     return { clones, notes };
+  }
+
+  /**
+   * The repositories a board task can work in (#697): those of the person's own toil project that Toil UI has a clone
+   * of, can make one of from the person's own clone, or could clone from an https remote the toil project records, on
+   * a press. `cloned` says whether its clone is there now, and `offer` is that remote where a press is what it takes.
+   */
+  async taskRepos(toilProject: string): Promise<Array<{ name: string; path: string; cloned: boolean; offer?: string }>> {
+    return (await this.reposFor(toilProject)).flatMap((r) => {
+      if (!r.adopted) return [];
+      const cloned = existsSync(cloneFolder(this.o.dataDir, toilProject, r.name));
+      const offer = cloned || r.path ? undefined : r.remotes.find((u) => remoteProblem(u) === null);
+      return r.path || cloned || offer ? [{ name: r.name, path: r.path ?? '', cloned, ...(offer ? { offer } : {}) }] : [];
+    });
+  }
+
+  /** How many repositories the toil project names: what decides where its plans go by default (one: the repository). */
+  async repoCount(toilProject: string): Promise<number> {
+    return (await this.reposFor(toilProject)).length;
+  }
+
+  /** Toil UI's own clone of one repository, made or brought up to date as `ownClones` does; or why there is none. */
+  async cloneFor(toilProject: string, repo: string): Promise<{ clone: OwnClone } | { problem: string; fix: string }> {
+    const r = (await this.reposFor(toilProject)).find((x) => x.name === repo);
+    if (!r) return { problem: `${toilProject} has no repository ${repo} any more.`, fix: `Check toil projects show ${toilProject}, then start the step again.` };
+    if (!r.adopted) return { problem: `${toilProject} isn't your own toil project, so Toil UI makes no copy of its code for an agent.`, fix: `Adopt it with toil projects import ${toilProject} (the CLI only), then start the step again.` };
+    const { clones, notes } = await this.ownClones(toilProject);
+    const clone = clones.find((c) => c.repo === repo);
+    if (clone) return { clone };
+    if (!r.path) return { problem: `Toil UI has no copy of ${repo} yet.`, fix: `Press Clone ${repo} where the step's checks offer it (or on the Classify page), which shows the address it copies from first, then start the step again.` };
+    return { problem: notes.find((n) => n.includes(repo)) ?? `Toil UI couldn't copy ${repo}.`, fix: 'Check that git is installed and the folder is a git clone, then start the step again.' };
+  }
+
+  /**
+   * Where a task's branch would be pushed, as the card shows it before the press: the first https remote the toil
+   * project records for the repository that carries no user or password, else the person's own clone it was copied from.
+   */
+  async pushTarget(toilProject: string, repo: string): Promise<string | null> {
+    const r = (await this.reposFor(toilProject)).find((x) => x.name === repo);
+    if (!r?.adopted) return null;
+    return r.remotes.find((u) => remoteProblem(u) === null) ?? r.path ?? null;
   }
 
   /**
@@ -241,6 +304,12 @@ export class CodeService {
     // A fresh clone beside the old one, swapped in only once it worked: a failed press leaves what was there.
     const fresh = `${root}.new`;
     try {
+      // A clone that tasks have worktrees of (#697) holds their branches: the press pulls into it rather than replacing it.
+      if (hasWorktrees(root)) {
+        const pulled = await this.git.pull(root, signal);
+        if (!pulled.ok) throw new CloneRefusal(pulled.problem, pulled.noGit ? 'Install git, or put it on PATH, then press Clone again.' : `Check that git can sign in to ${new URL(url).host} on its own, then press Clone again.`);
+        return { repo, url, head: this.head(root) };
+      }
       rmSync(fresh, { recursive: true, force: true });
       mkdirSync(dirname(root), { recursive: true, mode: 0o700 });
       const done = await this.git.clone(url, fresh, signal);

@@ -2,7 +2,8 @@
  * The agent mark (principle 11, #657): the one picture on every control that starts an AI agent run, so a
  * person can tell at a glance which buttons hand work to an agent and which only read. Each theme ships its own
  * (`agentMark` in its theme.json assets: Crate's robot crate, Starship's droid, Realm's owl familiar, and so on);
- * a theme that lists none borrows Plain's. The picture is used as a mask filled with the text colour, so it
+ * a theme that lists none borrows Plain's. Each is drawn in two strengths, lines at full and a body at about a
+ * third, which is all the depth a mask can carry. The picture is used as a mask filled with the text colour, so it
  * follows the button's own ink on every fill, in light and dark, and a theme can't make it unreadable. It is
  * decoration: the button's label already says what it does, so the mark is `aria-hidden`, and what the agent
  * reads goes in the control's (i), never beside it.

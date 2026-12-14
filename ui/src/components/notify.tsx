@@ -16,7 +16,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Button, Checkbox, FieldError, Input, Label, TextField } from 'react-aria-components';
 import { ADAPTER_NAME, type AssignmentsApi } from '../assign/model.ts';
 import { Card } from './layout.tsx';
-import { toilProjectHref } from '../format.ts';
+import { agentHref, boardHref } from '../format.ts';
+import { listenToAssignments } from '../assign/live.ts';
 import { history } from '../history.ts';
 import { Coalescer, HHMM, inQuiet, NOTABLE_LABEL, NOTABLES, parseNotify, settles, summaryOf, transitionOf, type NotifySettings, type Transition } from '../notify.ts';
 import { CheckIcon } from './icons.tsx';
@@ -28,8 +29,6 @@ const MINE_KEY = 'toil-ui.notify.mine';
 const MAX_MINE = 500;
 /** How often the toil project on screen is read for sessions gone stale. */
 export const STALE_POLL_MS = 60_000;
-/** How long the event stream waits before it reconnects. */
-const RECONNECT_MS = 5000;
 
 const read = (key: string): string | null => {
   try {
@@ -81,8 +80,8 @@ export function remembering(api: AssignmentsApi, mark: (id: string) => void): As
       mark(a.id);
       return a;
     },
-    start: async (id, adapter) => {
-      const a = await api.start(id, adapter);
+    start: async (id, adapter, consent, repo) => {
+      const a = await api.start(id, adapter, consent, repo);
       mark(a.id);
       return a;
     },
@@ -167,15 +166,13 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
     return () => document.removeEventListener('visibilitychange', seen);
   }, []);
 
-  // Assignments' state changes, from the server's event stream (or the sample's queue), from now on.
-  useEffect(() => {
-    if (!assignments?.events || assignments.disabled) return;
-    const controller = new AbortController();
-    let since: number | 'latest' = 'latest';
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const listen = () => {
-      assignments.events!(since, (e) => {
-        since = e.seq;
+  // Assignments' state changes, from the server's event stream (or the sample's queue), from now on: the one stream the
+  // board's cards and the agent drawer listen to as well (src/assign/live.ts), which reconnects for all of them.
+  useEffect(
+    () =>
+      listenToAssignments(assignments, (e) => {
+        // A transcript line as it is written (#697) is the drawer's to show; it changes no state, so nothing here notifies or settles on it.
+        if (e.kind === 'line') return;
         // An assignment that no longer needs you (its proposal applied, it was marked reviewed): its needs-you notice goes, and the bell stops counting it.
         if (settles(e)) {
           const key = `assignment:${e.id}`;
@@ -189,21 +186,11 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
               .filter((n) => n.changes.length > 0),
           );
         }
-        const t = transitionOf(e, { mine: mine().has(e.id), href: `${toilProjectHref(e.toilProject)}/assignment/${encodeURIComponent(e.id)}` });
+        const t = transitionOf(e, { mine: mine().has(e.id), href: agentHref(boardHref(e.toilProject), e.id) });
         if (t) coalescer.push(t, e.previous);
-      }, controller.signal).then(
-        () => undefined,
-        () => undefined,
-      ).finally(() => {
-        if (!controller.signal.aborted) timer = setTimeout(listen, RECONNECT_MS);
-      });
-    };
-    listen();
-    return () => {
-      controller.abort();
-      clearTimeout(timer);
-    };
-  }, [assignments, coalescer, mine]);
+      }),
+    [assignments, coalescer, mine],
+  );
 
   // Sessions gone stale (#305) on the toil project on screen: those seen stale at the first read are known already, so only a change notifies.
   useEffect(() => {
@@ -218,7 +205,7 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
           if (known) {
             for (const a of stale) {
               if (known.has(a.id)) continue;
-              coalescer.push({ key: `stale:${a.id}`, state: 'stale', notable: 'stale', agent: a.adapter ? ADAPTER_NAME[a.adapter] : 'An agent', item: a.item, itemTitle: a.itemTitle, why: a.stale!.text, toilProject: a.toilProject, href: `${toilProjectHref(a.toilProject)}/assignment/${encodeURIComponent(a.id)}`, mine: mine().has(a.id) }, 'fresh');
+              coalescer.push({ key: `stale:${a.id}`, state: 'stale', notable: 'stale', agent: a.adapter ? ADAPTER_NAME[a.adapter] : 'An agent', item: a.item, itemTitle: a.itemTitle, why: a.stale!.text, toilProject: a.toilProject, href: agentHref(boardHref(a.toilProject), a.id), mine: mine().has(a.id) }, 'fresh');
             }
           }
           known = new Set([...(known ?? []), ...stale.map((a) => a.id)]);

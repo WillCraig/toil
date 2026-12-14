@@ -288,12 +288,12 @@ export function ChoiceRadios({
   );
 }
 
-export function AreaField({ label, value, onChange, hint, rows = 3 }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode; rows?: number }) {
+export function AreaField({ label, value, onChange, hint, rows = 3, disabled = false }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode; rows?: number; disabled?: boolean }) {
   const id = useId();
   return (
     <div className="field-row">
       <label htmlFor={id}>{label}</label>
-      <textarea id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} spellCheck={false} />
+      <textarea id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} spellCheck={false} disabled={disabled} />
       {hint && (
         <p id={`${id}-hint`} className="note">
           {hint}

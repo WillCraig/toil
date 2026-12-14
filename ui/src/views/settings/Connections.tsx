@@ -5,7 +5,10 @@
  * says what it does and which toil command it runs. A connection made by env
  * vars alone is shown read-only with where it came from, since no command can
  * change a variable. Secrets are typed into password fields that go straight
- * to toil's login path, and are cleared once the call is made.
+ * to toil's login path, and are cleared once the call is made. A connection
+ * made here starts with writes allowed (the maintainer's call, 2026-12-14,
+ * #697), so the form says so before Save, and what it just saved is shown with
+ * Make read only beside it: one press, `connections writes <name> off`.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -91,7 +94,7 @@ export function Connections({ config, at, toForm = false }: { config: ConfigApi;
           </CardGrid>
         )}
       </Card>
-      <AddConnection areas={areas} config={config} onChanged={reload} startOpen={toForm} existingNames={data.connections.map((c) => c.name)} lenders={data.connections} />
+      <AddConnection areas={areas} config={config} onChanged={reload} startOpen={toForm} existingNames={data.connections.map((c) => c.name)} lenders={data.connections} rows={data.connections} />
     </>
   );
 }
@@ -237,6 +240,77 @@ function ConnectionCard({ connection: c, areas, config, siblings, rows, onChange
   );
 }
 
+/** A connection the page has just saved: its name, its tool, and whether toil saved it with writes on (null when its answer didn't say). */
+export interface AddedConnection {
+  name: string;
+  area: string;
+  writes: boolean | null;
+}
+
+/**
+ * What one connection may do, and the one press that makes it read only (#697):
+ * shown right after a connection is saved, in Settings, in the setup wizard and
+ * in Set up this repo, because a connection a person makes starts with changes
+ * allowed. The press runs `connections writes <name> off`, which asks nothing;
+ * allowing them again is the typed-name form on the connection's card.
+ * `writes` is a reading: what `connections list` last said, else what the add
+ * itself returned. With neither it is unknown, and the line says that rather
+ * than guess. A permission slip that arrives pre-signed should at least come
+ * with the pen for crossing it out.
+ */
+export function ReadOnlySwitch({ name, area, writes, locked = false, config, onChanged }: { name: string; area: string; writes: boolean | null; /** Set outside Toil UI (env vars), so no press here can change it. */ locked?: boolean; config: ConfigApi; onChanged?: () => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const [outcome, setOutcome] = useState<Outcome | null>(null);
+  /** This press turned them off: it stands until a newer reading arrives, since the list around it may never be read again. */
+  const [turnedOff, setTurnedOff] = useState(false);
+  // A newer reading wins over the press: someone may allow writes again on the card while this is still on screen.
+  useEffect(() => setTurnedOff(false), [writes]);
+  const tool = toolName(area);
+  const state = turnedOff ? false : writes;
+  const press = async () => {
+    setBusy(true);
+    setOutcome(null);
+    try {
+      const o = outcomeOf(await config.run('connections writes', { name, state: 'off' }), `${name} is read only.`);
+      if (o.ok) {
+        setTurnedOff(true);
+        await onChanged?.();
+      }
+      setOutcome(o);
+    } catch (e) {
+      setOutcome(failedOutcome(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="writes-switch" data-writes-switch={name} data-writes={state === null ? 'unknown' : state ? 'on' : 'off'}>
+      {state === null ? (
+        <p className="note">
+          <span aria-label="not read yet">–</span> Toil couldn't read whether changes are allowed through {name}. Its card in Settings says, once your connections load.
+        </p>
+      ) : state ? (
+        <>
+          <p>
+            <strong>Changes are allowed through this link.</strong> Toil can change things in {tool} through {name}, and every change still waits for your press.
+          </p>
+          <div className="change-actions">
+            <button type="button" className="btn" onClick={press} disabled={busy || config.disabled !== null || locked} title={`Nothing can change ${tool} through ${name} after this. Reading carries on as before.`} data-make-read-only={name}>
+              {busy ? 'Making it read only…' : 'Make read only'}
+            </button>
+            {locked && <span className="note">Set outside Toil UI, so it can't be changed here.</span>}
+          </div>
+        </>
+      ) : (
+        <p>
+          <strong>{name} can only read.</strong> Nothing can change {tool} through it. Allow writes, on its card in Settings, turns changes on again.
+        </p>
+      )}
+      <OutcomeLine outcome={outcome} />
+    </div>
+  );
+}
+
 function WritesForm({ connection: c, config, after }: { connection: ConnectionRow; config: ConfigApi; after: (e: Envelope, done: string) => Promise<Outcome> }) {
   const [typed, setTyped] = useState('');
   if (c.writes) {
@@ -365,8 +439,10 @@ function BorrowRadios({ choice, reusing, onChange }: { choice: BorrowChoice; reu
   );
 }
 
-function AddConnection({ areas, config, onChanged, existingNames, startOpen, lenders }: { areas: AreaInfo[] | null; config: ConfigApi; onChanged: () => Promise<void>; existingNames: string[]; startOpen: boolean; lenders: LenderRow[] }) {
+function AddConnection({ areas, config, onChanged, existingNames, startOpen, lenders, rows }: { areas: AreaInfo[] | null; config: ConfigApi; onChanged: () => Promise<void>; existingNames: string[]; startOpen: boolean; lenders: LenderRow[]; /** Every connection as last read, to say what the one just added may do. */ rows: ConnectionRow[] }) {
   const [open, setOpen] = useState(startOpen);
+  /** The connection this form saved last: it stays on screen with its read-only switch until the page is left. */
+  const [added, setAdded] = useState<AddedConnection | null>(null);
   // A link to the form while this page is already open (the address changes, the page doesn't remount) opens it too.
   useEffect(() => {
     if (startOpen) setOpen(true);
@@ -383,11 +459,19 @@ function AddConnection({ areas, config, onChanged, existingNames, startOpen, len
   }
   if (!open) {
     return (
-      <div className="panel-actions">
-        <button type="button" id="conn-add" className="btn btn--accent" onClick={() => setOpen(true)} data-add-connection="">
-          Add a connection
-        </button>
-      </div>
+      <>
+        {added && (
+          <Card as="section" className="panel" aria-label={`${added.name} was added`} data-conn-added={added.name}>
+            <p role="status">{added.name} was added.</p>
+            <ReadOnlySwitch name={added.name} area={added.area} writes={rows.find((c) => c.name === added.name)?.writes ?? added.writes} config={config} onChanged={onChanged} />
+          </Card>
+        )}
+        <div className="panel-actions">
+          <button type="button" id="conn-add" className="btn btn--accent" onClick={() => setOpen(true)} data-add-connection="">
+            Add a connection
+          </button>
+        </div>
+      </>
     );
   }
   return (
@@ -396,8 +480,9 @@ function AddConnection({ areas, config, onChanged, existingNames, startOpen, len
       <NewConnectionForm
         areas={withFields}
         config={config}
-        onAdded={async () => {
+        onAdded={async (made) => {
           await onChanged();
+          setAdded(made);
           setOpen(false);
         }}
         existingNames={existingNames}
@@ -433,7 +518,8 @@ export function NewConnectionForm({
 }: {
   areas: AreaInfo[];
   config: ConfigApi;
-  onAdded: (name: string) => Promise<void>;
+  /** Told the connection that was saved: its name, its tool, and whether toil saved it with writes on. */
+  onAdded: (made: AddedConnection) => Promise<void>;
   area?: string;
   suggest?: { name?: string; values?: Record<string, string> };
   title?: string;
@@ -557,7 +643,7 @@ export function NewConnectionForm({
       title={title}
       explain={
         <>
-          The login is saved in this computer's secure store, never in a file. The first connection to a tool becomes its main one. Writes start off.
+          The login is saved in this computer's secure store, never in a file. The first connection to a tool becomes its main one. It starts with writes allowed: Toil can change things in the tool through it, and every change still waits for your press. Make read only, shown as soon as it is saved, turns that off in one press.
         </>
       }
       submit="Save connection"
@@ -585,7 +671,8 @@ export function NewConnectionForm({
           setPressed(false);
           setNotes([]);
           setReuse({});
-          await onAdded(name);
+          const saved = envelope.ok ? (envelope.data as { writes?: unknown } | null)?.writes : undefined;
+          await onAdded({ name, area: chosenArea.name, writes: typeof saved === 'boolean' ? saved : null });
         }
         return outcome;
       }}

@@ -37,13 +37,13 @@ describe("the Ready to start? page's Blocked card (#657, round 4)", () => {
 
 describe('a running assignment (#657, round 4)', () => {
   it('leads with the live line, with the record and the transcript out of sight until the run ends', async () => {
-    await open('#/project/card-payments/assignment/sample-working-0001', { assignments: fixtureAssignments({ delay: 0 }) });
+    await open('#/project/card-payments/board?agent=sample-working-0001', { assignments: fixtureAssignments({ delay: 0 }) });
     await waitFor(() => expect(document.querySelector('[data-assignment-live]')).not.toBeNull(), { timeout: 4000 });
     expect(document.querySelector('.assign-record')).toBeNull();
     expect(document.querySelector('.assign-transcript')).toBeNull();
     // A finished one keeps both as disclosures.
     cleanupView();
-    await open('#/project/card-payments/assignment/sample-needsyou-0002', { assignments: fixtureAssignments({ delay: 0 }) });
+    await open('#/project/card-payments/board?agent=sample-needsyou-0002', { assignments: fixtureAssignments({ delay: 0 }) });
     await waitFor(() => expect(document.querySelector('.assign-transcript')).not.toBeNull(), { timeout: 4000 });
   });
 });

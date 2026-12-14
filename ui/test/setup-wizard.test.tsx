@@ -35,6 +35,8 @@ interface Call {
 function emptyMachine(existing: unknown[] = [], payments?: { show: 'fails' | Record<string, unknown> }) {
   const calls: Call[] = [];
   const base = fixtureConfig();
+  // The machine keeps what was added, as toil does: a connection a person adds starts with writes on (#697), and `connections writes <name> off` makes it read-only.
+  const rows = [...existing] as { name: string; writes: boolean }[];
   const ok = (command: string, data: unknown): Envelope => ({ ok: true, data, error: null, meta: { command, durationMs: 0, version: 'test', contractVersion: 1 } }) as Envelope;
   const config: ConfigApi = {
     disabled: null,
@@ -42,10 +44,18 @@ function emptyMachine(existing: unknown[] = [], payments?: { show: 'fails' | Rec
     settings: () => base.settings(),
     run: async (command, input, extra) => {
       calls.push({ command, input, extra });
-      if (command === 'connections list') return ok(command, { configFile: '/home/you/.toil/config.json', connections: existing });
+      if (command === 'connections list') return ok(command, { configFile: '/home/you/.toil/config.json', connections: rows.map((r) => ({ ...r })) });
       if (command === 'projects list') return ok(command, { toilProjects: payments ? [{ name: 'payments', description: null, source: 'user', file: '/home/you/.toil/projects/payments.json', shadowedBy: null, problems: 0 }] : [], places: { user: '/home/you/.toil/projects' } });
       if (command === 'projects show' && payments) return payments.show === 'fails' ? ({ ok: false, data: null, error: { code: 'NOT_FOUND', message: 'No such Toil project.', fix: 'Check the name.' }, meta: { command, durationMs: 0, version: 'test', contractVersion: 1 } } as Envelope) : ok(command, { name: 'payments', areas: {}, toilProject: payments.show });
-      if (command === 'connections add') return ok(command, { name: input.name, area: input.area, secrets: { token: 'store' }, writes: false });
+      if (command === 'connections add') {
+        rows.push({ name: String(input.name), area: input.area, isDefault: true, host: 'api.github.com', writes: true, values: { baseUrl: 'file', token: 'store', writes: 'file' }, definedIn: 'file' } as { name: string; writes: boolean });
+        return ok(command, { name: input.name, area: input.area, secrets: { token: 'store' }, writes: true });
+      }
+      if (command === 'connections writes') {
+        const row = rows.find((r) => r.name === input.name);
+        if (row) row.writes = input.state === 'on';
+        return ok(command, { name: input.name, writes: input.state === 'on' });
+      }
       if (command === 'connections test') return ok(command, { name: input.name, area: 'github', host: 'github.imagile.dev', live: true, authenticated: true, request: 'GET /user' });
       return ok(command, {});
     },
@@ -82,7 +92,9 @@ describe('the setup wizard', () => {
   it('welcomes in plain words and promises nothing changes without you', async () => {
     await open(emptyMachine().config);
     expect(progress()).toContain('Step 1 of 7');
-    expect(document.querySelector('[data-setup-promise]')!.textContent).toMatch(/Nothing is changed in your tools without you/);
+    expect(document.querySelector('[data-setup-promise]')!.textContent).toMatch(/Nothing changes in your tools without your press/);
+    // A link made here allows changes (#697), and the first page says so with the way out.
+    expect(document.querySelector('[data-setup-promise]')!.textContent).toMatch(/a link made here allows changes, and Make read only turns them off/);
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
   });
@@ -187,7 +199,7 @@ describe('the setup wizard', () => {
     });
   });
 
-  it('walks every step, sending the secret only as the call\'s secrets and leaving writes off', async () => {
+  it('walks every step, sending the secret only as the call\'s secrets, and says the new link allows changes, each waiting for a press (#697)', async () => {
     const { config, calls } = emptyMachine();
     let synced = 0;
     await open(config, () => synced++);
@@ -216,7 +228,13 @@ describe('the setup wizard', () => {
     expect(JSON.stringify([add.input, add.extra?.answers])).not.toContain(SECRET);
     expect(calls.some((c) => c.command === 'connections writes')).toBe(false);
     expect(document.body.textContent).not.toContain(SECRET);
-    expect(document.querySelector('[data-setup-linked]')!.textContent).toMatch(/It can only read/);
+    // The link starts with changes allowed, and the screen says so beside the one press that turns them off. Nothing turned them off here.
+    const linked = document.querySelector('[data-setup-linked]')!;
+    expect(linked.textContent).toMatch(/Saved as github\./);
+    expect(linked.textContent).toMatch(/Changes are allowed through this link\./);
+    expect(linked.textContent).toMatch(/every change still waits for your press/);
+    expect(linked.querySelector('[data-writes-switch="github"]')!.getAttribute('data-writes')).toBe('on');
+    expect(screen.getByRole('button', { name: 'Make read only' })).toBeTruthy();
 
     await press('Test the link');
     await screen.findByText(/GitHub answered, so its login works/);
@@ -240,12 +258,49 @@ describe('the setup wizard', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'All set' });
     const summary = screen.getByRole('list', { name: 'What was set up' });
-    expect(summary.textContent).toContain('GitHub (github), read-only');
+    expect(summary.textContent).toContain('GitHub (github), changes allowed');
+    expect(document.querySelector('[data-setup-done-writes]')!.textContent).toMatch(/Nothing in your tools was changed\. Where changes are allowed, each one still waits for your press, and Make read only/);
     expect(summary.textContent).toContain('Toil project: payments');
     expect(summary.textContent).toContain('No AI agent, which is fine');
     await press('Sync now');
     expect(synced).toBe(1);
     expect(document.body.textContent).not.toContain(SECRET);
+  }, 30_000);
+
+  it('makes the new link read only in one press, with nothing typed, and says so from then on (#697)', async () => {
+    const { config, calls } = emptyMachine();
+    await open(config);
+    await press('Start');
+    await screen.findByRole('heading', { level: 1, name: 'An AI agent (optional)' });
+    await notNow();
+    await press('Next');
+    await userEvent.click(await screen.findByRole('checkbox', { name: /GitHub/ }));
+    await press('Next');
+    await screen.findByRole('heading', { level: 1, name: 'Link GitHub' });
+    // Before Save, the form says what the link will be allowed to do.
+    expect(document.body.textContent).toMatch(/Changes to GitHub are allowed once the link is saved/);
+    await userEvent.type(screen.getByLabelText(/^token/), SECRET);
+    await userEvent.click(screen.getByRole('button', { name: 'Save connection' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Make read only' }));
+    await waitFor(() => expect(document.querySelector('[data-writes-switch="github"]')!.getAttribute('data-writes')).toBe('off'));
+    const writes = calls.filter((c) => c.command === 'connections writes');
+    expect(writes).toHaveLength(1);
+    expect(writes[0]!.input).toEqual({ name: 'github', state: 'off' });
+    expect(writes[0]!.extra?.answers ?? {}).toEqual({});
+    const linked = document.querySelector('[data-setup-linked]')!;
+    expect(linked.textContent).toMatch(/github can only read\. Nothing can change GitHub through it\./);
+    expect(linked.textContent).toMatch(/github is read only\./);
+    expect(screen.queryByRole('button', { name: 'Make read only' })).toBeNull();
+    // The summary reads what the link is now, not what it started as.
+    await press('Next');
+    await screen.findByRole('heading', { level: 1, name: 'Your Toil project' });
+    await notNow();
+    await press('Next');
+    await screen.findByRole('heading', { level: 1, name: 'Let toil learn your Jira fields (optional)' });
+    await press('Next');
+    await screen.findByRole('heading', { level: 1, name: 'All set' });
+    expect(screen.getByRole('list', { name: 'What was set up' }).textContent).toContain('GitHub (github), read only');
+    expect(document.querySelector('[data-setup-done-writes]')!.textContent).toBe('Nothing in your tools was changed.');
   }, 30_000);
 
   it('has no Skip button; each optional page is answered with Not now, and walking back works', async () => {

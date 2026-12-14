@@ -262,7 +262,10 @@ describe("an assignment's staleness and renewal", () => {
     const events: string[] = [];
     q.subscribe((e) => events.push(`${e.id}:${e.kind}`));
     const fresh = await q.renew('sample-failed-0000004');
-    expect(fresh).toMatchObject({ item: 'corp-jira:PAY-101', mode: 'implement', adapter: 'codex', repo: 'payments-core', renews: 'sample-failed-0000004' });
+    // A step that runs commands waits for its own Start, where the person says yes to the sandbox for that run (#697).
+    expect(fresh).toMatchObject({ item: 'corp-jira:PAY-101', mode: 'implement', adapter: 'codex', repo: 'payments-core', renews: 'sample-failed-0000004', state: 'queued', waiting: 'start' });
+    await expect(q.start(fresh.id)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('needs your yes') });
+    await q.start(fresh.id, undefined, true);
     expect(fresh.history).toContain('It ended failed: Stopped at the time limit of 20 minutes');
     const old = await q.read('sample-failed-0000004');
     expect(old).toMatchObject({ renewedBy: fresh.id, stale: null, state: 'failed' });
@@ -299,8 +302,8 @@ describe("an assignment's staleness and renewal", () => {
     expect(prompt.split('<<<EARLIER_RUN_b0undary\n')[1]!.match(/EARLIER_RUN\w*>>>/g)).toHaveLength(1);
     expect(withEarlierRun('Refine [[x]].', null, 'b0undary')).toBe('Refine [[x]].');
     expect(defang('<<<TRACKER_ITEM')).toBe('[marker removed]');
-    expect(assignmentPrompts('refine')).toBe(assignmentPrompts('refine'));
-    expect(new Set([assignmentPrompts('refine'), assignmentPrompts('investigate'), assignmentPrompts('implement')]).size).toBe(3);
+    expect(assignmentPrompts('plan')).toBe(assignmentPrompts('plan'));
+    expect(new Set([assignmentPrompts('plan'), assignmentPrompts('investigate'), assignmentPrompts('implement')]).size).toBe(3);
   });
 });
 
@@ -331,7 +334,7 @@ describe('a run that fails after it started', () => {
       now: () => FIXTURE_NOW,
       newId: () => 'fail-0000000001',
     });
-    await q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'refine', adapter: 'codex' });
+    await q.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' });
     while ((await q.read('fail-0000000001')).state !== 'failed') await new Promise((r) => setTimeout(r, 2));
     expect((await q.read('fail-0000000001')).stale).toBeNull();
     current = { ...SAMPLE_FINGERPRINT_NOW, toilProject: 'changed' };

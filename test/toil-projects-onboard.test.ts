@@ -133,8 +133,9 @@ describe('toil projects onboard', () => {
     expect(questions).toContain('Name for the new hub connection');
     expect(answers.asked.find((a) => a.question.startsWith('token'))?.hidden).toBe(true);
     expect(configFile(d).connections).toEqual({
-      hub: { area: 'hub', baseUrl: 'https://api.hub.imagile.dev', token: 'keychain:hub.token' },
-      board: { area: 'board', baseUrl: 'https://board.imagile.dev/org1', pat: 'keychain:board.pat' },
+      // A person answered for each, at a terminal, so each starts with writes on (#697), as `connections add` leaves it.
+      hub: { area: 'hub', baseUrl: 'https://api.hub.imagile.dev', token: 'keychain:hub.token', writes: true },
+      board: { area: 'board', baseUrl: 'https://board.imagile.dev/org1', pat: 'keychain:board.pat', writes: true },
     });
     expect(store.entries.get('hub.token')).toBe(HUB_TOKEN);
     expect(run.stdout + run.stderr).not.toContain(HUB_TOKEN);

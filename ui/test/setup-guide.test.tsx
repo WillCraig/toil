@@ -49,7 +49,7 @@ function machine() {
       calls.push({ command, input, extra });
       if (command === 'connections list') return ok(command, { configFile: '/home/you/.toil/config.json', connections: [] });
       if (command === 'projects list') return ok(command, { toilProjects: [], places: { user: '/home/you/.toil/projects' } });
-      if (command === 'connections add') return ok(command, { name: input.name, area: input.area, secrets: {}, writes: false });
+      if (command === 'connections add') return ok(command, { name: input.name, area: input.area, secrets: {}, writes: true });
       return ok(command, {});
     },
   };

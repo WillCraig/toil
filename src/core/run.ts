@@ -42,6 +42,13 @@ export interface CallOptions {
   caller?: string;
   /** Who the call is made on behalf of (`assignment-<id>`), for the audit log. Checked by the front door. */
   actor?: string;
+  /**
+   * A person is answering for this call: the API's host passed `person` (Toil UI does, for every change
+   * its Settings and setup make). Never set over MCP. The commands that manage config read it as
+   * `ctx.manage.person`: with one, binding a toil project to a connection with writes on is the person's
+   * own decision, as it is on the CLI (src/projects/build.ts).
+   */
+  person?: boolean;
 }
 
 /** Input fields renamed in a release, so a call that still sends the old one is told the new one (contract version 3). */
@@ -404,7 +411,7 @@ export async function execute(def: AnyCommand, rawInput: unknown, ctx: Context, 
         if (!def.area || !call) throw new Error(`${commandName(def)} has no context inputs to supply.`);
         return supplyContext(def.area, def, context, resolved, name, value, source);
       },
-      ...(managesConfig(def) ? { manage: { config: ctx.config, secrets: ctx.secrets, prompt: ctx.prompt, toilProjects: ctx.toilProjects, schemes: ctx.schemes, standards: ctx.standards, ledger: ctx.ledger, diagrams: ctx.diagrams, env: ctx.env, via, audit: ctx.audit } } : {}),
+      ...(managesConfig(def) ? { manage: { config: ctx.config, secrets: ctx.secrets, prompt: ctx.prompt, toilProjects: ctx.toilProjects, schemes: ctx.schemes, standards: ctx.standards, ledger: ctx.ledger, diagrams: ctx.diagrams, env: ctx.env, via, person: how.person === true, audit: ctx.audit } } : {}),
       signal: controller.signal,
       fetch: instrumentFetch(ctx.fetch, requests, controller.signal),
       // For a server-side cancel or a session close after the signal fired: logged, but not bound to it.

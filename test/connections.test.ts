@@ -112,7 +112,8 @@ describe('toil connections add', () => {
     const { prompt, asked } = terminal({ Area: 'demo', baseUrl: 'https://jira.imagile.dev', token: SECRET });
     const run = await cli(['connections', 'add', 'corp-demo'], context({ prompt, secrets: store }));
 
-    expect(run.envelope).toMatchObject({ ok: true, data: { name: 'corp-demo', area: 'demo', secrets: { token: 'store' } } });
+    // A connection a person creates starts with writes on (#697), and the result says so.
+    expect(run.envelope).toMatchObject({ ok: true, data: { name: 'corp-demo', area: 'demo', secrets: { token: 'store' }, writes: true } });
     expect(asked.map((a) => [a.key, a.hidden])).toEqual([
       ['Area', false],
       ['baseUrl', false],
@@ -126,11 +127,14 @@ describe('toil connections add', () => {
     expect(review).toContain('baseUrl https://jira.imagile.dev');
     expect(review).toContain('token to the OS credential store');
     expect(review).not.toContain(SECRET);
+    // Before the yes, it says writes will be on, that a call still needs the flag, and the one command that makes it read-only.
+    expect(review).toContain('Writes will be on for it: a command can change data in demo through it, and only when the call also passes --allow-write.');
+    expect(review).toContain('toil connections writes corp-demo off makes it read-only at any time.');
     expect(store.entries.get('corp-demo.token')).toBe(SECRET);
     expect(store.log).toEqual(['set corp-demo.token', 'get corp-demo.token']);
     expect(readConfig()).toEqual({
       version: 4,
-      connections: { 'corp-demo': { area: 'demo', baseUrl: 'https://jira.imagile.dev', token: 'keychain:corp-demo.token' } },
+      connections: { 'corp-demo': { area: 'demo', baseUrl: 'https://jira.imagile.dev', token: 'keychain:corp-demo.token', writes: true } },
       defaults: { demo: { connection: 'corp-demo' } },
     });
     expect(readFileSync(file, 'utf8')).not.toContain(SECRET);
@@ -193,7 +197,7 @@ describe('toil connections add', () => {
   it('keeps an accepted provider default out of config, so the default can still change', async () => {
     const { prompt } = terminal({ token: SECRET });
     await cli(['connections', 'add', 'corp-demo', '--area', 'demo'], context({ prompt, secrets: fakeStore() }));
-    expect(readConfig().connections['corp-demo']).toEqual({ area: 'demo', token: 'keychain:corp-demo.token' });
+    expect(readConfig().connections['corp-demo']).toEqual({ area: 'demo', token: 'keychain:corp-demo.token', writes: true });
   });
 
   it('asks a token area only for its token, and a password area for its password, both hidden', async () => {
@@ -215,7 +219,7 @@ describe('toil connections add', () => {
       ['Save', false],
     ]);
     expect(db.asked.find((a) => a.key === 'port')).toBeDefined();
-    expect(readConfig().connections.reporting).toEqual({ area: 'warehouse', host: 'db.imagile.dev', username: 'reporter', password: 'keychain:reporting.password' });
+    expect(readConfig().connections.reporting).toEqual({ area: 'warehouse', host: 'db.imagile.dev', username: 'reporter', password: 'keychain:reporting.password', writes: true });
   });
 
   it('carries through every key it did not ask about, and writes version 2', async () => {
@@ -233,7 +237,7 @@ describe('toil connections add', () => {
       futureKey: { kept: true },
       connections: {
         other: { area: 'demo', baseUrl: 'https://other.imagile.dev', token: 'keychain:other.token', writes: true, note: 'unknown key' },
-        second: { area: 'demo', token: 'keychain:second.token' },
+        second: { area: 'demo', token: 'keychain:second.token', writes: true },
       },
       defaults: { demo: { connection: 'other', pageSize: 5 } },
     });
@@ -246,7 +250,7 @@ describe('toil connections add', () => {
       version: 4,
       connections: {
         demo: { area: 'demo', baseUrl: 'https://v1.imagile.dev', token: 'plain', writes: true },
-        reporting: { area: 'warehouse', host: 'h', username: 'u', password: 'keychain:reporting.password' },
+        reporting: { area: 'warehouse', host: 'h', username: 'u', password: 'keychain:reporting.password', writes: true },
       },
       defaults: { demo: { connection: 'demo' }, warehouse: { connection: 'reporting' } },
     });
@@ -628,6 +632,58 @@ describe('toil connections test', () => {
   it('refuses a name with no connection', async () => {
     const run = await cli(['connections', 'test', 'nope'], context());
     expect(run.envelope?.error).toMatchObject({ code: 'INVALID_INPUT', fix: expect.stringContaining('connections list') });
+  });
+});
+
+/** The maintainer's call, 2026-12-14 (#697): a person's own connection starts with writes on; every other way of making one starts read-only. */
+describe('which connections start with writes on', () => {
+  const listed = async (ctx: Context) => ((await cli(['connections', 'list'], ctx)).envelope!.data as { connections: Array<{ name: string; writes: boolean; definedIn: string }> }).connections.map((c) => [c.name, c.writes, c.definedIn]);
+
+  it('one a person answers for is saved with writes on, and one command right after makes it read-only', async () => {
+    const store = fakeStore();
+    const added = await cli(['connections', 'add', 'corp-demo', '--area', 'demo'], context({ prompt: terminal({ token: SECRET }).prompt, secrets: store }));
+    expect(added.envelope).toMatchObject({ ok: true, data: { name: 'corp-demo', writes: true } });
+    expect(added.envelope?.meta.warnings).toBeUndefined();
+    expect(readConfig().connections['corp-demo'].writes).toBe(true);
+    expect(await listed(context({ secrets: store }))).toEqual([['corp-demo', true, 'file']]);
+    // The flag is still the other half: without --allow-write the write is refused, writes on or not.
+    const noFlag = await cli(['demo', 'rename-thing', 'THING-1', '--name', 'N'], context({ secrets: store }));
+    expect(noFlag.envelope?.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('--allow-write') });
+
+    // No terminal and no typed name: turning writes off asks nothing.
+    const off = await cli(['connections', 'writes', 'corp-demo', 'off'], context());
+    expect(off.envelope).toMatchObject({ ok: true, data: { name: 'corp-demo', writes: false, changed: true } });
+    expect(readConfig().connections['corp-demo']).toEqual({ area: 'demo', token: 'keychain:corp-demo.token' });
+    expect(await listed(context({ secrets: store }))).toEqual([['corp-demo', false, 'file']]);
+    const refused = await cli(['demo', 'rename-thing', 'THING-1', '--name', 'N', '--allow-write'], context({ secrets: store }));
+    expect(refused.envelope?.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('corp-demo') });
+  });
+
+  it('one a person declines saves nothing, writes included', async () => {
+    const run = await cli(['connections', 'add', 'corp-demo', '--area', 'demo'], context({ prompt: terminal({ token: SECRET, Save: 'n' }).prompt, secrets: fakeStore() }));
+    expect(run.envelope?.error).toMatchObject({ code: 'CANCELLED', message: 'Nothing was saved.' });
+    expect(() => readConfig()).toThrow();
+  });
+
+  it('an env var still beats the file: false or 0 leaves the new connection read-only, and the add says so', async () => {
+    for (const [value, variable] of [['false', 'TOIL_CONN_CORP_DEMO_WRITES'], ['0', 'TOIL_DEMO_WRITES']] as const) {
+      rmSync(join(home, '.toil'), { recursive: true, force: true });
+      const env = { [variable]: value };
+      const store = fakeStore();
+      const added = await cli(['connections', 'add', 'corp-demo', '--area', 'demo'], context({ prompt: terminal({ token: SECRET }).prompt, secrets: store, env }));
+      expect(added.envelope, variable).toMatchObject({ ok: true, data: { writes: true } });
+      expect(added.envelope?.meta.warnings, variable).toContainEqual(expect.objectContaining({ code: 'OVERRIDDEN_BY_ENV', message: expect.stringContaining('TOIL_CONN_CORP_DEMO_WRITES, or TOIL_DEMO_WRITES') }));
+      expect(readConfig().connections['corp-demo'].writes).toBe(true);
+      expect(await listed(context({ secrets: store, env })), variable).toEqual([['corp-demo', false, 'file']]);
+    }
+  });
+
+  it("one an agent sets up with --set, and one made by env vars alone, start with writes off", async () => {
+    const set = await cli(['connections', 'add', 'agent-demo', '--area', 'demo', '--set', 'baseUrl=https://demo.imagile.dev'], context({ prompt: terminal({ token: SECRET }).prompt, secrets: fakeStore() }));
+    expect(set.envelope).toMatchObject({ ok: true, data: { name: 'agent-demo', writes: false } });
+    expect(readConfig().connections['agent-demo']).toEqual({ area: 'demo', baseUrl: 'https://demo.imagile.dev' });
+    const env = { TOIL_CONN_CI_DEMO_AREA: 'demo', TOIL_CONN_CI_DEMO_TOKEN: SECRET };
+    expect(await listed(context({ env }))).toEqual([['agent-demo', false, 'file'], ['ci-demo', false, 'env']]);
   });
 });
 

@@ -46,7 +46,7 @@ const parts = [
     eyebrow: 'Safety',
     title: 'Reads are free. Writes need two yeses.',
     body: [
-      'Anything that changes data needs writes switched on for that service in your own config, and --allow-write on the call. Over MCP, write tools are not even listed until writes are on.',
+      'Anything that changes data needs writes on for the connection it uses, and --allow-write on the call or your press in Toil UI. A connection you create starts with writes on, and toil connections writes <name> off, or Make read only in Toil UI, makes it read-only at any time. One an agent or CI sets up starts read-only, and only you turn it on. Over MCP, an area\'s write tools are listed only while one of its connections has writes on, and every call still needs allowWrite.',
       '--verbose lists every request a command made, with credentials removed, so you can see exactly what it touched.',
     ],
   },

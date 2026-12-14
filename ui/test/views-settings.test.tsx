@@ -113,6 +113,54 @@ describe('settings', () => {
     expect(document.body.textContent).not.toContain('fake-pat-abc12345');
   });
 
+  it('says a connection it just added allows changes, each waiting for a press, and makes it read only in one press with nothing typed (#697)', async () => {
+    const base = fixtureConfig();
+    const sent: Array<{ command: string; input: Record<string, unknown>; answers: unknown }> = [];
+    const meta = (command: string) => ({ command, durationMs: 0, version: 'x', contractVersion: 1 });
+    const config: ConfigApi = {
+      ...base,
+      disabled: null,
+      run: async (command, input, answers) => {
+        if (command === 'connections add') return { ok: true, data: { name: input.name, area: input.area, secrets: { token: 'store' }, writes: true }, error: null, meta: meta(command) };
+        if (command === 'connections writes') {
+          sent.push({ command, input, answers: answers ?? null });
+          return { ok: true, data: { name: input.name, writes: false, changed: true }, error: null, meta: meta(command) };
+        }
+        return base.run(command, input);
+      },
+    };
+    await open('#/settings/connections', { config });
+    const form = await addConnectionForm();
+    // Before Save, the form says what the connection will be allowed to do, and how to stop it.
+    expect(form.textContent).toMatch(/It starts with writes allowed: Toil can change things in the tool through it, and every change still waits for your press\. Make read only/);
+    await userEvent.type(within(form).getByRole('textbox', { name: /^Name/ }), 'ocp-lab');
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Tool' }), 'openshift');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
+    const added = await waitFor(() => document.querySelector('[data-conn-added="ocp-lab"]') as HTMLElement);
+    expect(added.textContent).toMatch(/ocp-lab was added\./);
+    expect(added.textContent).toMatch(/Changes are allowed through this link\. Toil can change things in OpenShift through ocp-lab, and every change still waits for your press\./);
+    expect(sent).toEqual([]);
+    await userEvent.click(within(added).getByRole('button', { name: 'Make read only' }));
+    await waitFor(() => expect(added.querySelector('[data-writes-switch]')!.getAttribute('data-writes')).toBe('off'));
+    expect(sent).toEqual([{ command: 'connections writes', input: { name: 'ocp-lab', state: 'off' }, answers: null }]);
+    expect(added.textContent).toMatch(/ocp-lab can only read\. Nothing can change OpenShift through it\./);
+    expect(within(added).queryByRole('button', { name: 'Make read only' })).toBeNull();
+  });
+
+  it('says it could not read what a new connection may do when toil\'s answer does not say, never that it is read only', async () => {
+    const { config } = recording();
+    await open('#/settings/connections', { config });
+    const form = await addConnectionForm();
+    await userEvent.type(within(form).getByRole('textbox', { name: /^Name/ }), 'ocp-lab');
+    await userEvent.selectOptions(within(form).getByRole('combobox', { name: 'Tool' }), 'openshift');
+    await userEvent.click(within(form).getByRole('button', { name: 'Save connection' }));
+    const added = await waitFor(() => document.querySelector('[data-conn-added="ocp-lab"]') as HTMLElement);
+    expect(added.querySelector('[data-writes-switch]')!.getAttribute('data-writes')).toBe('unknown');
+    expect(added.textContent).toMatch(/Toil couldn't read whether changes are allowed through ocp-lab/);
+    expect(added.textContent).not.toMatch(/can only read/);
+    expect(within(added).queryByRole('button', { name: 'Make read only' })).toBeNull();
+  });
+
   it("answers an optional secret left blank with '', so toil skips it as the CLI does", async () => {
     const { config, sent } = recording();
     await open('#/settings/connections', { config });
@@ -262,7 +310,7 @@ describe('settings', () => {
       disabled: null,
       run: async (command, input, answers) => {
         sent.push({ command, input, answers: answers ?? null });
-        if (command === 'connections add') return { ok: true, data: {}, error: null, meta: { command, durationMs: 0, version: 'x', contractVersion: 1 } };
+        if (command === 'connections add') return { ok: true, data: { name: input.name, area: input.area, secrets: {}, writes: true }, error: null, meta: { command, durationMs: 0, version: 'x', contractVersion: 1 } };
         return base.run(command, input);
       },
     };
@@ -288,6 +336,10 @@ describe('settings', () => {
     expect(steps.map((s) => s.command)).toEqual(['projects onboard', 'connections add', 'projects onboard']);
     expect(steps[0]!.input).toEqual({ plan: true });
     expect(steps[1]).toMatchObject({ input: { name: 'bitbucket', area: 'bitbucket' }, answers: { answers: { 'setting:deployment': 'server', 'setting:baseUrl': 'https://bitbucket-sdk.imagile.dev', confirm: 'y' } } });
+    // The connection it added allows changes (#697), so it stays on the page with the press that makes it read only.
+    const added = await waitFor(() => panelEl.querySelector('[data-repo-setup-added="bitbucket"]') as HTMLElement);
+    expect(added.textContent).toMatch(/bitbucket was added\..*Changes are allowed through this link\./);
+    expect(within(added).getByRole('button', { name: 'Make read only' })).toBeTruthy();
   });
 
   it('shows the bounds and the time limit read-only, with where each is set', async () => {

@@ -4,7 +4,7 @@
  * the command or be dismissed. It has no button of its own that applies
  * anything (principle 2): an Apply is passed in `actions` by the one place
  * that may offer it, which asks the server to run it through toil's own gate:
- * an agent assignment's page (#293), which runs the proposal the server stored,
+ * an agent assignment's drawer (#293, #697), which runs the proposal the server stored,
  * and the Board, whose Apply is a person's press on a move they made.
  *
  * The Board's card is the tidy form (`why` given): what would change, one line

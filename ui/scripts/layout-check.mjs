@@ -169,9 +169,14 @@ export const ROUTES = [
   // Ticket rules (#657): an item the scripted agent judged missed, with the other rules not applying.
   item('card-payments', 'corp-jira:PAY-103'),
   // Agent assignments (#293): one that needs you (a report, a question, proposals with diffs), one that failed at its time limit, one working.
-  '#/project/card-payments/assignment/sample-needsyou-0002',
-  '#/project/card-payments/assignment/sample-failed-0000004',
-  '#/project/card-payments/assignment/sample-working-0001',
+  // An agent's work, in the board's drawer (#697): proposals to apply, a failure, a run in progress, a question, a plan, a branch with its diff.
+  '#/project/card-payments/board?agent=sample-needsyou-0002',
+  '#/project/card-payments/board?agent=sample-failed-0000004',
+  '#/project/card-payments/board?agent=sample-working-0001',
+  '#/project/card-payments/board?agent=sample-ask-000000006',
+  '#/project/card-payments/board?agent=sample-plan-00000007',
+  '#/project/card-payments/board?agent=sample-built-0000008',
+  '#/settings/projects/card-payments/agents',
   '#/setup',
   '#/settings/connections',
   '#/settings/projects',

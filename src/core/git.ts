@@ -38,9 +38,19 @@ import { ToilError } from './errors.js';
  * than the original request. That's how you know it's real.
  */
 
-/** The subcommands toil may run. Adding one is a core change, reviewed here. */
-export const GIT_SUBCOMMANDS = ['version', 'status', 'diff', 'log', 'show', 'branch', 'rev-parse', 'ls-files', 'ls-tree', 'for-each-ref', 'merge-base', 'rev-list', 'clone', 'pull'] as const;
+/**
+ * The subcommands toil may run. Adding one is a core change, reviewed here.
+ * The last four (`worktree`, `add`, `commit`, `push`) are Toil UI's alone
+ * (#697, ui/server/git.ts): a board task's worktree of Toil UI's own clone,
+ * and the commit and push a person presses for. No toil command runs them:
+ * a runner refuses all four unless it was made with `taskWrites`, which only
+ * Toil UI's server asks for, so `ctx.git` can't commit or push whatever an
+ * area command is handed.
+ */
+export const GIT_SUBCOMMANDS = ['version', 'status', 'diff', 'log', 'show', 'branch', 'rev-parse', 'ls-files', 'ls-tree', 'for-each-ref', 'merge-base', 'rev-list', 'clone', 'pull', 'worktree', 'add', 'commit', 'push'] as const;
 export type GitSubcommand = (typeof GIT_SUBCOMMANDS)[number];
+/** The subcommands only a runner made with `taskWrites` runs (Toil UI's server, #697). */
+export const GIT_TASK_SUBCOMMANDS: ReadonlySet<GitSubcommand> = new Set(['worktree', 'add', 'commit', 'push']);
 
 /** Before every subcommand: no pager, and no fsmonitor hook from repository config. */
 export const GIT_SAFE_GLOBALS: readonly string[] = ['--no-pager', '-c', 'core.fsmonitor=', '-c', 'log.showSignature=false'];
@@ -64,7 +74,25 @@ export const GIT_SAFE_NETWORK: readonly string[] = [
   '-c', 'filter.lfs.process=',
   '-c', 'filter.lfs.required=false',
 ];
-const TALKS_TO_REMOTE = new Set<GitSubcommand>(['clone', 'pull']);
+const TALKS_TO_REMOTE = new Set<GitSubcommand>(['clone', 'pull', 'push']);
+/**
+ * Subcommands that would run a hook without talking to a remote (#697):
+ * `worktree add` runs post-checkout, `commit` its four. No hook runs, from
+ * the repository or the user's `core.hooksPath`, and a commit is never
+ * handed to a signing program.
+ */
+export const GIT_SAFE_LOCAL_WRITE: readonly string[] = [
+  '-c', 'core.hooksPath=/dev/null',
+  '-c', 'commit.gpgSign=false',
+  '-c', 'submodule.recurse=false',
+  // A worktree's checkout leaves git-lfs pointer files, as a clone does.
+  '-c', 'filter.lfs.smudge=',
+  '-c', 'filter.lfs.process=',
+  '-c', 'filter.lfs.required=false',
+];
+/** What `git worktree` may be asked to do: its own verb, straight after the subcommand. */
+export const GIT_WORKTREE_VERBS = ['add', 'remove', 'prune', 'list'] as const;
+const WRITES_LOCALLY = new Set<GitSubcommand>(['worktree', 'add', 'commit']);
 /** The first git that reads config from GIT_CONFIG_COUNT, which `secretConfig` needs. */
 export const GIT_SECRET_CONFIG_MIN = [2, 31] as const;
 
@@ -86,8 +114,18 @@ export interface GitCall {
   revisions?: readonly string[];
   /** Pathspecs, after `--`; user input is fine here too. `clone` takes its URL and folder here. */
   paths?: readonly string[];
+  /** `worktree` only: which of its verbs to run (GIT_WORKTREE_VERBS). */
+  verb?: (typeof GIT_WORKTREE_VERBS)[number];
   /** An absolute folder to run in instead of the workspace: a marketplace clone, or the folder a clone goes into. */
   cwd?: string;
+  /**
+   * The git directory and the working tree, both absolute, named outright
+   * (`--git-dir`, `--work-tree`) so git never goes looking for a `.git` in
+   * the folder it runs in (#697): a worktree an agent could write in holds a
+   * `.git` file the agent could have pointed anywhere.
+   */
+  gitDir?: string;
+  workTree?: string;
   /**
    * Config for this call only, handed to git through its environment
    * (GIT_CONFIG_COUNT, git 2.31 or later), never on the command line, which
@@ -129,7 +167,17 @@ export function gitArgv(call: GitCall): string[] {
       throw new ToilError('INVALID_INPUT', `${JSON.stringify(rev)} isn't a revision.`, { fix: 'Pass a branch, tag or commit, such as main or HEAD~1.' });
     }
   }
-  const argv = [...GIT_SAFE_GLOBALS, ...(TALKS_TO_REMOTE.has(call.subcommand) ? GIT_SAFE_NETWORK : []), call.subcommand];
+  for (const [name, folder] of [['gitDir', call.gitDir], ['workTree', call.workTree]] as const) {
+    if (folder !== undefined && !isAbsolute(folder)) {
+      throw new ToilError('INTERNAL', `git was given ${name} ${JSON.stringify(folder)}, which isn't an absolute folder.`, { fix: 'This is a bug in toil. Please report it at https://github.com/imagile-dev/toil/issues.' });
+    }
+  }
+  const where = [...(call.gitDir !== undefined ? [`--git-dir=${call.gitDir}`] : []), ...(call.workTree !== undefined ? [`--work-tree=${call.workTree}`] : [])];
+  const argv = [...GIT_SAFE_GLOBALS, ...where, ...(TALKS_TO_REMOTE.has(call.subcommand) ? GIT_SAFE_NETWORK : []), ...(WRITES_LOCALLY.has(call.subcommand) ? GIT_SAFE_LOCAL_WRITE : []), call.subcommand];
+  if ((call.subcommand === 'worktree') !== (call.verb !== undefined) || (call.verb !== undefined && !(GIT_WORKTREE_VERBS as readonly string[]).includes(call.verb))) {
+    throw new ToilError('INTERNAL', `git ${call.subcommand} ${String(call.verb ?? '')} isn't a call toil makes.`, { fix: 'This is a bug in toil. Please report it at https://github.com/imagile-dev/toil/issues.' });
+  }
+  if (call.verb !== undefined) argv.push(call.verb);
   if (PRODUCES_DIFFS.has(call.subcommand)) argv.push(...GIT_SAFE_DIFF);
   argv.push(...(call.options ?? []));
   if (call.revisions?.length) {
@@ -299,11 +347,16 @@ export function createGitRunner(options: {
   /** The user's home, whose own install folders stay searchable when it is the working directory. */
   home?: string;
   platform?: NodeJS.Platform;
+  /** Lets this runner make worktrees, stage, commit and push (GIT_TASK_SUBCOMMANDS). Toil UI's server only; toil's own never sets it. */
+  taskWrites?: boolean;
 }): GitRunner {
   let search: GitSearch | undefined;
   let version: [number, number] | undefined;
   return {
     run: async (call, signal) => {
+      if (GIT_TASK_SUBCOMMANDS.has(call.subcommand) && !options.taskWrites) {
+        throw new ToilError('INTERNAL', `git ${call.subcommand} isn't a subcommand a toil command runs.`, { fix: 'This is a bug in toil. Please report it at https://github.com/imagile-dev/toil/issues.' });
+      }
       const argv = gitArgv(call);
       if (call.cwd !== undefined && !isAbsolute(call.cwd)) {
         throw new ToilError('INTERNAL', `git was asked to run in ${JSON.stringify(call.cwd)}, which isn't an absolute folder.`, { fix: 'This is a bug in toil. Please report it at https://github.com/imagile-dev/toil/issues.' });

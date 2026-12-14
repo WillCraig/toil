@@ -47,7 +47,7 @@ function machine(connections: ConnectionRow[] | 'unreadable', handlers: Record<s
       if (handlers[command]) return handlers[command]!(input);
       if (command === 'connections list') return connections === 'unreadable' ? fail(command, 'Could not read the config.') : ok(command, { configFile: '/home/you/.toil/config.json', connections });
       if (command === 'projects list') return ok(command, { toilProjects: [], places: { user: '/home/you/.toil/projects' } });
-      if (command === 'connections add') return ok(command, { name: input.name, area: input.area, secrets: {}, writes: false });
+      if (command === 'connections add') return ok(command, { name: input.name, area: input.area, secrets: {}, writes: true });
       if (command === 'connections login') return ok(command, { name: input.name });
       if (command === 'connections test') return ok(command, { name: input.name, area: 'jira', host: 'example', live: true, authenticated: true, request: 'GET /myself' });
       return ok(command, {});
@@ -207,6 +207,28 @@ describe('what already exists', () => {
     await screen.findByText(/Jira answered, so its login works/);
     expect(calls.map((c) => c.command)).not.toContain('connections add');
     expect(calls.map((c) => c.command)).not.toContain('connections login');
+    // What it may do is read from the connection itself: this one is read only, so there is nothing to turn off.
+    const linked = document.querySelector('[data-setup-linked="jira"]')!;
+    expect(linked.textContent).toMatch(/jira can only read\. Nothing can change Jira through it\./);
+    expect(screen.queryByRole('button', { name: 'Make read only' })).toBeNull();
+  });
+
+  it('says an existing connection that allows changes does, with Make read only beside it (#697)', async () => {
+    const open = row({ name: 'jira', area: 'jira', host: 'jira.imagile.dev', writes: true, values: { baseUrl: 'file', apiToken: 'store', writes: 'file' } });
+    const first = machine([open]);
+    await toStep(first.config, /Jira/, 'Link Jira');
+    const linked = document.querySelector('[data-setup-linked="jira"]')!;
+    expect(linked.textContent).toMatch(/Changes are allowed through this link\. Toil can change things in Jira through jira, and every change still waits for your press\./);
+    await userEvent.click(screen.getByRole('button', { name: 'Make read only' }));
+    await waitFor(() => expect(first.calls.filter((c) => c.command === 'connections writes').map((c) => c.input)).toEqual([{ name: 'jira', state: 'off' }]));
+  });
+
+  it('offers no press it cannot keep: a connection made by variables that allows changes says so, with Make read only off (#697)', async () => {
+    const second = machine([row({ name: 'jira', area: 'jira', host: 'jira.imagile.dev', writes: true, definedIn: 'env', values: { baseUrl: 'env', apiToken: 'env', writes: 'env' } })]);
+    await toStep(second.config, /Jira/, 'Link Jira');
+    expect(document.querySelector('[data-setup-linked="jira"]')!.textContent).toMatch(/Changes are allowed through this link\./);
+    expect((screen.getByRole('button', { name: 'Make read only' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(document.querySelector('[data-setup-linked="jira"]')!.textContent).toContain("Set outside Toil UI, so it can't be changed here.");
   });
 
   it('lists an environment-defined connection as read-only, and offers no Replace for it', async () => {

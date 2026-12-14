@@ -2,7 +2,7 @@
   {
     "name": "add",
     "tool": null,
-    "description": "Set up a connection, asking for its settings and secret on the terminal",
+    "description": "Set up a connection, asking for its settings and secret on the terminal; it starts with writes on, and toil connections writes <name> off makes it read-only",
     "writes": false,
     "connection": false,
     "flags": [

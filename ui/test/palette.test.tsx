@@ -166,7 +166,7 @@ describe('the palette entries', () => {
         adapters: { chosen: 'codex', options: [{ name: 'codex', label: 'Codex', model: null, ready: true, problem: null, fix: null, action: null }, { name: 'claude', label: 'Claude', model: 'haiku', ready: false, problem: 'Not installed', fix: null, action: 'install' }] },
       }),
     ).filter((e) => e.group === 'commands');
-    expect(on.map((e) => e.label)).toEqual(['Sync now', 'Ask about card-payments', 'Get a briefing on card-payments', 'Open the AI agents panel', 'Check a code change', 'Answer the review of my code change', 'Architecture diagram of card-payments', 'Draw the architecture of card-payments', 'Sort the work in card-payments into categories', `Give ${shortKey(item)} to an AI agent`, 'Answer with Codex', 'Choose the default AI agent', 'Set up toil, step by step', 'Create a Toil project', 'Find your Jira fields', 'Keyboard shortcuts']);
+    expect(on.map((e) => e.label)).toEqual(['Sync now', 'Ask about card-payments', 'Get a briefing on card-payments', 'Open the AI agents panel', 'Check a code change', 'Answer the review of my code change', 'Architecture diagram of card-payments', 'Draw the architecture of card-payments', 'Sort the work in card-payments into categories', `Send ${shortKey(item)} to agent`, 'Answer with Codex', 'Choose the default AI agent', 'Set up toil, step by step', 'Create a Toil project', 'Find your Jira fields', 'Keyboard shortcuts']);
     expect(on.find((e) => e.id === 'cmd:job:diagram')!.go).toEqual({ href: '#/project/card-payments/job/diagram' });
     // The saved picture (#582) is its own entry, at its own address, beside the job that draws it.
     expect(on.find((e) => e.id === 'cmd:diagram')!.go).toEqual({ href: '#/project/card-payments/summary/diagram' });
@@ -244,7 +244,7 @@ describe('the palette in the App', () => {
     });
     const sheet = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     for (const s of Object.values(SHORTCUTS)) expect(within(sheet).getAllByText(s.what).length).toBeGreaterThan(0);
-    expect(within(sheet).getByText("Open the card's menu: open it, move it or assign it to an agent")).toBeTruthy();
+    expect(within(sheet).getByText("Open the card's menu: open it, move it or send it to an agent")).toBeTruthy();
     const result = await axe.run(sheet, { rules: { 'color-contrast': { enabled: false } }, resultTypes: ['violations'] });
     expect(result.violations.map((v) => v.id)).toEqual([]);
   });

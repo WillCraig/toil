@@ -8,6 +8,10 @@
  * restarted or written. Each step's explanation is its (i), never a paragraph,
  * and the list goes once the first sync has finished. Onboarding, in three
  * boxes, none of them a training module.
+ *
+ * One line under the steps says what a new connection may do (#697): a
+ * connection a person creates starts able to change things, on their press,
+ * and the control beside it goes to where one press makes it read-only.
  */
 
 import { useEffect, useState, type ReactNode } from 'react';
@@ -21,6 +25,10 @@ import { usePlain } from '../plain-words.ts';
 import { LookAround } from '../sample-mode.tsx';
 import { Help } from './help.tsx';
 import { CheckIcon } from './icons.tsx';
+import { NavButton } from './nav-button.tsx';
+
+/** Settings, Connections: each connection's card has the read-only switch. */
+const CONNECTIONS_HREF = '#/settings/connections';
 import './first-run.css';
 
 /** The areas a toil project reads work items from: a connection to one of these is a tracker. */
@@ -99,6 +107,12 @@ export function FirstRun({ toilProjects, synced, config, onSync, lede }: FirstRu
           </Step>
         </ol>
       </div>
+      <p className="note first-run__writes" data-first-run-writes="">
+        A connection you create lets Toil UI make the changes you press for, and nothing else.{' '}
+        <NavButton href={CONNECTIONS_HREF} kind="quiet" size="sm" data-first-run-step="read-only">
+          Make a connection read-only
+        </NavButton>
+      </p>
     </section>
   );
 }

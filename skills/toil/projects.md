@@ -37,7 +37,8 @@ the credential and is the only thing that talks to the host.
   connection it chose waits until you adopt it (**Writes**, below).
 - **What Toil UI shows.** Toil UI draws one dashboard per toil project, opening on its
   briefing: the stories, pull requests, builds and deployments of exactly the areas
-  the toil project names.
+  the toil project names. From its board, a person can give a work item to an AI
+  agent, which works in a git worktree of its own and proposes every change.
 - **Knowledge that outlives the handover.** Repositories, project keys, field ids,
   boards and namespaces are written down once, in a file a team can review, instead
   of in one person's shell history.

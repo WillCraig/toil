@@ -99,7 +99,7 @@ describe('the readiness gate (#307)', () => {
     expect(slate.querySelector('[title^="Plan "]')!.getAttribute('title')).toMatch(/^Plan [0-9a-f]{8}$/);
     const start = within(slate).getByRole('button', { name: 'Start 1 ready item' });
     expect(start.hasAttribute('disabled')).toBe(true);
-    expect(slate.textContent).toContain('This view has no AI agent assignments, so it shows the plan it would start.');
+    expect(slate.textContent).toContain('This view has no AI agent runs, so it shows the plan it would start.');
     const table = screen.getByRole('table');
     expect(within(table).getAllByRole('row')).toHaveLength(7);
     expect(table.textContent).toContain('Blocked by Jira PAY-102 (To Do).');

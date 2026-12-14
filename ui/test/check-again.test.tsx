@@ -32,7 +32,7 @@ const ITEM = 'corp-jira:PAY-103';
 /** The sample's assignments with one rule fix on PAY-103, its proposal applied. */
 async function appliedFix(): Promise<{ api: AssignmentsApi; id: string }> {
   const real = fixtureAssignments({ delay: 0 });
-  const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'refine', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
+  const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'plan', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
   let r: AssignmentRecord | null = null;
   await waitFor(async () => {
     r = structuredClone(await real.get(a.id));
@@ -81,7 +81,7 @@ describe('Sync and judge again (#657, round 4)', () => {
     const { api, id } = await appliedFix();
     const rules = rulesAfterSync('met');
     let syncs = 0;
-    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    window.location.hash = `#/project/card-payments/board?agent=${id}`;
     const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: rules.api, onSync: () => void syncs++ };
     const view = render(<App {...props} now={FIXTURE_NOW} />);
     const button = await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 });
@@ -115,7 +115,7 @@ describe('Sync and judge again (#657, round 4)', () => {
 
   it('says what is still missing when the new reading still misses the rule', async () => {
     const { api, id } = await appliedFix();
-    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    window.location.hash = `#/project/card-payments/board?agent=${id}`;
     const rules = rulesAfterSync('missed');
     const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: rules.api, onSync: () => undefined };
     const view = render(<App {...props} now={FIXTURE_NOW} />);
@@ -138,7 +138,7 @@ describe('Sync and judge again (#657, round 4)', () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => (release = r));
     const slow: RulesApi = { read: rules.api.read, judge: async (p, request) => (await gate, rules.api.judge(p, request)) };
-    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    window.location.hash = `#/project/card-payments/board?agent=${id}`;
     const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: slow, onSync: () => undefined };
     const view = render(<App key="a" {...props} now={FIXTURE_NOW} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
@@ -158,7 +158,7 @@ describe('Sync and judge again (#657, round 4)', () => {
     const { api, id } = await appliedFix();
     const rules = rulesAfterSync('met');
     const failing: RulesApi = { read: rules.api.read, judge: async () => Promise.reject(new Error('Claude is not signed in.')) };
-    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    window.location.hash = `#/project/card-payments/board?agent=${id}`;
     const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: failing, onSync: () => undefined };
     const view = render(<App {...props} now={FIXTURE_NOW} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
@@ -177,7 +177,7 @@ describe('Sync and judge again (#657, round 4)', () => {
     const { api, id } = await appliedFix();
     const rules = rulesAfterSync('met');
     const partial: RulesApi = { read: rules.api.read, judge: async (p) => ({ view: await rules.api.read(p), judged: 0, current: 0, left: 1, by: SAMPLE_JUDGE, notes: ['It stopped at the time limit of 30 minutes. 1 item is not judged yet.'] }) };
-    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    window.location.hash = `#/project/card-payments/board?agent=${id}`;
     const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: partial, onSync: () => undefined };
     const view = render(<App {...props} now={FIXTURE_NOW} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
@@ -193,7 +193,7 @@ describe('Sync and judge again (#657, round 4)', () => {
 
   it('says so when the sync finished without a newer reading, rather than syncing for ever', async () => {
     const { api, id } = await appliedFix();
-    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    window.location.hash = `#/project/card-payments/board?agent=${id}`;
     const props = { execute: fixtureExecute().execute, agent: scriptedAgent(), config: fixtureConfig(), preview: true, assignments: api, rules: rulesAfterSync('met').api, onSync: () => undefined, now: FIXTURE_NOW };
     const view = render(<App key="a" {...props} syncedAt={null} />);
     await userEvent.click(await screen.findByRole('button', { name: 'Sync and judge again' }, { timeout: 4000 }));
@@ -210,7 +210,7 @@ describe('Sync and judge again (#657, round 4)', () => {
 
   it("isn't offered where nothing can sync", async () => {
     const { api, id } = await appliedFix();
-    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    window.location.hash = `#/project/card-payments/board?agent=${id}`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} preview now={FIXTURE_NOW} assignments={api} rules={fixtureStandards()} />);
     await screen.findByRole('article', { name: /Proposal:/ }, { timeout: 4000 });
     expect(screen.queryByRole('button', { name: 'Sync and judge again' })).toBeNull();
@@ -218,7 +218,7 @@ describe('Sync and judge again (#657, round 4)', () => {
 
   it('turns the questions into a quiet line once every change is applied, with nothing to ask for (round 5)', async () => {
     const { api, id } = await appliedFix();
-    window.location.hash = `#/project/card-payments/assignment/${id}`;
+    window.location.hash = `#/project/card-payments/board?agent=${id}`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} preview now={FIXTURE_NOW} assignments={api} rules={fixtureStandards()} />);
     await screen.findByRole('article', { name: /Proposal:/ }, { timeout: 4000 });
     expect(document.querySelector('section[aria-labelledby="assign-questions"]')).toBeNull();
@@ -231,7 +231,7 @@ describe('Sync and judge again (#657, round 4)', () => {
 describe('a rewrite that still has gaps (#657)', () => {
   it('says how many gaps and what each asks for, and keeps Apply off', async () => {
     const real = fixtureAssignments({ delay: 0 });
-    const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'refine', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
+    const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'plan', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
     let r: AssignmentRecord | null = null;
     await waitFor(async () => {
       r = structuredClone(await real.get(a.id));
@@ -241,7 +241,7 @@ describe('a rewrite that still has gaps (#657)', () => {
     const row = held.proposals[0]!.diff[0]!;
     row.after = 'Steps to reproduce\n1. Open [GAP: which page].\n2. Pay with [GAP: which payment or card].\n3. Double-click [TODO].';
     const api: AssignmentsApi = { ...real, get: async (id) => (id === a.id ? structuredClone(held) : real.get(id)) };
-    window.location.hash = `#/project/card-payments/assignment/${a.id}`;
+    window.location.hash = `#/project/card-payments/board?agent=${a.id}`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} preview now={FIXTURE_NOW} assignments={api} rules={fixtureStandards()} />);
     const card = await screen.findByRole('article', { name: /Proposal:/ }, { timeout: 4000 });
     expect(card.querySelector('[data-proposal-gaps]')?.textContent).toBe('This rewrite still has 3 gaps to fill: which page; which payment or card; TODO. Applying it would write those placeholders into the item as they are, so Apply stays off. Answer the questions in Jira and ask for a new rewrite, or dismiss this one.');

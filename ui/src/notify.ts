@@ -57,7 +57,7 @@ export interface Transition {
   /** One line on why, in plain words: "asked a question", "3 proposals to review". */
   why: string;
   toilProject: string;
-  /** Where the notice links: the assignment's page, or the toil project. */
+  /** Where the notice links: the assignment's drawer, or the toil project. */
   href: string;
   mine: boolean;
   /** The server event's sequence number, where it came from one: every tab hears the same event, so the bell's history can tell it's one (#417). */
@@ -91,7 +91,7 @@ function notableOf(state: AssignState, e: Pick<AssignmentEvent, 'stop' | 'pendin
     if (e.stop === 'cancelled') return { notable: null, why: 'stopped by a person' };
     if (e.stop === 'time') return { notable: 'failed', why: 'stopped at its time limit' };
     if (e.stop === 'interrupted') return { notable: 'failed', why: 'Toil UI stopped while it ran' };
-    // The run's own reason, on one line: what failed, as the assignment page says it.
+    // The run's own reason, on one line: what failed, as the assignment's drawer says it.
     const said = e.message.split('\n')[0]!.trim();
     return { notable: 'failed', why: said ? clip(said, 160) : 'failed' };
   }
@@ -100,7 +100,7 @@ function notableOf(state: AssignState, e: Pick<AssignmentEvent, 'stop' | 'pendin
 
 /**
  * A line cut to at most `max` characters for a notice: at the last sentence end that leaves most of it, else at the last
- * word, with an ellipsis, so a notice never ends mid-word ("purcha..."). The whole message stays on the assignment's page.
+ * word, with an ellipsis, so a notice never ends mid-word ("purcha..."). The whole message stays in the assignment's drawer.
  */
 export function clip(text: string, max: number): string {
   if (text.length <= max) return text;

@@ -152,7 +152,7 @@ const beforeAfter = {
       <div class="section-head" data-reveal>
         <p class="eyebrow">One envelope, every command</p>
         <h2>Answers an agent can act on.</h2>
-        <p>Every command returns the same JSON shape, says where its data came from, and stays read-only until you decide otherwise.</p>
+        <p>Every command returns the same JSON shape, says where its data came from, and changes nothing unless the connection allows writes and the call asks for one.</p>
         <ul class="demo__notes">
           <li><b>ok / data / error / meta</b> on every call, CLI or MCP</li>
           <li><b>readOnly</b> reported, not assumed</li>

@@ -1,47 +1,54 @@
 /**
- * The runner behind Toil UI's assignments (#293): one agent run per
- * assignment, through the AgentHost's `task()`, so every run goes through
- * the same SDK loading, environment allowlist and usage ledger as a
- * question in the Ask pane (#295). Per mode:
+ * The runner behind Toil UI's assignments (#293, #697): one agent run per
+ * step, through the AgentHost's `task()`, so every run goes through the same
+ * SDK loading, environment allowlist and usage ledger as a question in the
+ * Ask pane (#295). Per step:
  *
- * - **refine** and **investigate** get the toil project's read-only tools (the
- *   cache's owi_* and pr_* tools, toil's live reads, proposal_fields) and no
- *   shell, no file writes. The finished text goes through answer.ts's
- *   checks: every id held to the tools' results, every proposal to toil's
- *   registry. Investigate's report becomes a "post as a comment" proposal.
- * - **implement** runs on Codex alone, the one adapter whose own sandbox
- *   holds commands and writes to one folder with no network on every OS
- *   Toil UI supports. The folder is under the cache. Toil UI copies the
- *   toil project repository's git directory into its `repo` (`prepareClone`), and
- *   the agent fills the working tree from the last commit, branches,
- *   changes and stages. Then, before any git runs outside the sandbox,
- *   Toil UI takes the clone's git directory back (`reclaimGitDir`: its own
- *   config, no hooks), reads the branch from `.git/HEAD` and the staged diff
- *   through toil's own read-only `git status` and `git diff`, and proposes
- *   the commit and push as git lines for a person to run, since toil has no
- *   command that pushes.
+ * - **plan** and **investigate** read. They get the toil project's read-only
+ *   tools (the cache's owi_* and pr_* tools, toil's live reads,
+ *   proposal_fields) and, where Toil UI has its own copy of the code, the
+ *   read-only code tools over it; no shell, no file writes. Plan's ```plan
+ *   block goes where the toil project keeps plans (plans.ts). Investigate's
+ *   report becomes a "post as a comment" proposal.
+ * - **implement** and **verify** work in the task's own git worktree
+ *   (`<data folder>/cache/worktrees/<toil project>/<repo>/<item key>`, on the
+ *   branch `toil/<item key>`), with the agent CLI's own tools inside the
+ *   CLI's own sandbox (sandbox.ts). Toil UI runs none of the project's
+ *   commands. The worktree's git directory lives in Toil UI's clone, which
+ *   the sandbox leaves read-only, so the agent can change files and nothing
+ *   of git's: no commit, no branch switch, no hook, no config. After the run
+ *   Toil UI stages the working tree and reads the diff with its own git,
+ *   naming the git directory it recorded before the agent ran. A person's
+ *   press commits it, and another pushes it, to the address the card shows.
  *
- * Every tool call is in the transcript, and every call toil makes for the
- * run is in toil's audit log as `caller: "toil-ui"` with the assignment as
- * its `actor`. A runner's brief, stamped, with the carbon copy filed first.
+ * Every run also has `progress`, `ask` and `finish` (feedback.ts). Every tool
+ * call is in the transcript, and every call toil makes for the run is in
+ * toil's audit log as `caller: "toil-ui"` with the assignment as its
+ * `actor`. A runner's brief, stamped, with the carbon copy filed first.
  */
 
 import { createHash } from 'node:crypto';
-import { cpSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ADAPTER_NAME, actorOf, branchName, type AdapterChoice, type AssignAdapter, type Branch, type RepoChoice } from '../../src/assign/model.ts';
-import { RunStopped, type RunContext, type RunResult, type Runner } from '../../src/assign/queue.ts';
+import { ADAPTER_NAME, MAX_PROJECT_INSTRUCTIONS, actorOf, stepWord, worksInCode, type AdapterChoice, type AssignAdapter, type Assignment, type AssignMode, type Branch, type Finding, type Plan, type PlanStorage, type RepoChoice, type TaskSettings, type TaskWorktree } from '../../src/assign/model.ts';
+import { findingsFor } from '../../src/assign/checks.ts';
+import { AssignError, RunStopped, type RunContext, type RunResult, type Runner } from '../../src/assign/queue.ts';
 import type { Proposal } from '../../src/proposal.ts';
-import type { Envelope, Execute, WorkItem } from '../../src/toil.ts';
+import type { Execute, WorkItem } from '../../src/toil.ts';
 import { finish, writeCommands, type WriteCommand } from '../agents/answer.ts';
 import { AgentError } from '../agents/cli.ts';
+import { codeTools } from '../agents/code-tools.ts';
 import type { AgentHost } from '../agents/host.ts';
 import type { Workspace } from '../agents/runtime.ts';
 import { cacheTools, Ledger, liveTools, proposalTool, prTools, recorded, type AgentData, type MapIds, type ReadCommand, type ToolSpec } from '../agents/tools.ts';
-import { CALLER } from '../store.ts';
-import { implementPrompt, modePromptText, newBoundary, readPrompt, splitLines, withEarlierRun } from './prompts.ts';
-import type { AssignMode } from '../../src/assign/model.ts';
+import type { CodeService } from '../code.ts';
 import type { Fingerprints } from '../fingerprint.ts';
+import { taskBranch, worktreeFolder, type ServerGit, type Worktree } from '../git.ts';
+import { CALLER } from '../store.ts';
+import { endedBy, feedbackTools } from './feedback.ts';
+import { findPlan, keepPrivately, storagePlace, storePlan } from './plans.ts';
+import { draftInstructionsPrompt, draftedInstructions, modePromptText, newBoundary, readPrompt, splitLines, splitPlan, withContext, withEarlierRun, workPrompt } from './prompts.ts';
+import { workspaceFor } from './sandbox.ts';
 
 export interface HostRunnerOptions {
   host: Pick<AgentHost, 'task' | 'adapterChoices' | 'chosen'>;
@@ -52,6 +59,14 @@ export interface HostRunnerOptions {
   data(toilProject: string): AgentData | null;
   version: string;
   toilVersion: string;
+  /** Toil UI's own clones, and where a branch would be pushed. Absent, no step works in the code. */
+  code?: Pick<CodeService, 'cloneFor' | 'ownClones' | 'pushTarget' | 'taskRepos'>;
+  /** The git Toil UI runs for worktrees, the staged diff, and a person's commit and push. */
+  git?: ServerGit;
+  /** What Toil UI keeps for a toil project's agent work, with where its plans go. Absent, plans stay with the run and nothing runs in a sandbox. */
+  task?(toilProject: string): Promise<TaskSettings & { storage: PlanStorage }>;
+  /** The newest plan a Plan run of this item left with Toil UI, wherever it was meant to go. */
+  ownPlan?(toilProject: string, item: string): Plan | null;
   /** What each run starts on (#305); absent, runs record no fingerprint and never go stale. */
   fingerprints?: Pick<Fingerprints, 'origin'>;
   /** The agent each Toil project last used, for every task alike (#666): an assignment starts on it, and a run sets it. */
@@ -59,17 +74,13 @@ export interface HostRunnerOptions {
   now?: () => string;
 }
 
-/** The prompts part of an assignment's fingerprint (#305): its mode's prompts in Toil UI's own words. */
+/** The prompts part of an assignment's fingerprint (#305): its step's prompts in Toil UI's own words. */
 export const assignmentPrompts = (mode: AssignMode) => sha256(modePromptText(mode));
 
 /** The largest staged diff an assignment keeps, in characters. */
 export const MAX_DIFF = 200_000;
 
 export const sha256 = (value: unknown) => createHash('sha256').update(typeof value === 'string' ? value : JSON.stringify(value ?? null)).digest('hex');
-
-/** The folder implement mode's agent may write in, under the cache so a wipe takes it; the clone is its `repo`. */
-export const workFolder = (dataDir: string, id: string) => join(dataDir, 'cache', 'work', id);
-export const cloneOf = (folder: string) => join(folder, 'repo');
 
 /** The tracker command that posts a comment on an item, by area, where toil has one; its input from the item and the text. */
 const COMMENT: Record<string, (key: string, body: string) => { command: string; input: Record<string, unknown> }> = {
@@ -130,18 +141,43 @@ export function headCommit(folder: string): string | null {
   }
 }
 
-/** What `.git/HEAD` names in a clone: the branch, or null for a detached HEAD or no clone. */
-export function headBranch(folder: string): string | null {
-  try {
-    const head = readFileSync(join(folder, '.git', 'HEAD'), 'utf8').trim();
-    const m = /^ref: refs\/heads\/(.+)$/.exec(head);
-    return m ? m[1]! : null;
-  } catch {
-    return null;
-  }
+const slashes = (p: string) => p.replace(/\\/g, '/');
+
+/** A task's worktree as the server uses it, from what the assignment recorded when it was made; null when it recorded none. */
+export function worktreeOf(a: Pick<Assignment, 'worktree'>): Worktree | null {
+  const w = a.worktree;
+  return w?.gitDir && w.clone ? { folder: w.folder, gitDir: w.gitDir, clone: w.clone, branch: w.branch, base: w.base ?? null } : null;
 }
 
-const slashes = (p: string) => p.replace(/\\/g, '/');
+const recordOf = (w: Worktree, repo: string): TaskWorktree => ({ folder: w.folder, branch: w.branch, repo, gitDir: w.gitDir, clone: w.clone, base: w.base });
+
+/**
+ * A task's branch as its card shows it: everything in the working tree staged and read by Toil UI's own git. What a
+ * person committed or pushed from an earlier card of the same task carries over, since the worktree is the task's.
+ */
+export async function branchOf(git: ServerGit, w: Worktree, repo: string, o: { remote: string | null; prior?: Branch | null; now: string }): Promise<Branch> {
+  const change = await git.change(w);
+  const cut = change.diff !== null && change.diff.length > MAX_DIFF;
+  let commits = o.prior?.commits ?? [];
+  if (!commits.length) {
+    // Commits a person made from another step's card of this task: the branch is ahead of where it started.
+    const ahead = await git.ahead(w);
+    if (ahead) commits = [{ at: o.now, commit: await git.head(w) }];
+  }
+  return {
+    name: w.branch,
+    repo,
+    folder: slashes(w.folder),
+    onBranch: true,
+    files: change.files,
+    diff: change.diff === null ? null : cut ? `${change.diff.slice(0, MAX_DIFF)}\n[cut at ${MAX_DIFF} characters]` : change.diff,
+    hidden: change.unshown,
+    cut,
+    commits,
+    pushed: o.prior?.pushed ?? null,
+    remote: o.remote,
+  };
+}
 
 export function hostRunner(o: HostRunnerOptions): Runner {
   const writes = writeCommands(o.registry);
@@ -161,14 +197,21 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       },
     }));
 
+  /** The task's worktree, made or found again; or why there is none. */
+  const treeFor = async (a: Assignment, item: WorkItem, signal: AbortSignal): Promise<{ worktree: Worktree; repo: string } | { problem: string; fix: string }> => {
+    if (!o.code || !o.git) return { problem: 'This Toil UI keeps no copy of the code.', fix: 'Start toil-ui with its cache.' };
+    if (!a.repo) return { problem: 'The run names no repository.', fix: 'Send the item to an agent again and choose the repository.' };
+    const clone = await o.code.cloneFor(a.toilProject, a.repo);
+    if ('problem' in clone) return clone;
+    const folder = worktreeFolder(o.dataDir, a.toilProject, a.repo, item.source.key);
+    const made = await o.git.worktree(clone.clone.root, folder, taskBranch(item.source.key), signal);
+    if (!made.ok) return { problem: `Toil UI couldn't make the task's copy of ${a.repo}: ${made.problem}`, fix: made.noGit ? 'Install git, or put it on PATH, then start the step again.' : 'Check the message above, then start the step again.' };
+    return { worktree: made.worktree, repo: a.repo };
+  };
+
   return {
     adapters(): AdapterChoice[] {
-      return o.host.adapterChoices().map((a) => ({
-        name: a.name,
-        label: a.label,
-        problem: a.problem,
-        implement: a.workspace ? null : `${ADAPTER_NAME[a.name]} can't take implement mode through Toil UI yet: only Codex's own sandbox holds an agent's commands and writes to one folder, with no network, on Windows, macOS and Linux alike.`,
-      }));
+      return o.host.adapterChoices().map((a) => ({ name: a.name, label: a.label, problem: a.problem, implement: a.sandbox }));
     },
     // The Toil project's own agent, else Settings' default, whichever can answer; null, and the person picks (#666).
     preferred: (toilProject) => {
@@ -184,33 +227,77 @@ export function hostRunner(o: HostRunnerOptions): Runner {
         // The run matters more than the memory.
       }
       const data = o.data(a.toilProject);
-      if (!data) throw new RunStopped('error', `Toil UI hasn't synced ${a.toilProject}, so the agent has nothing to read.`, 'Press Sync now in the Sync panel, then assign again.');
+      if (!data) throw new RunStopped('error', `Toil UI hasn't synced ${a.toilProject}, so the agent has nothing to read.`, 'Press Sync now in the Sync panel, then send it to an agent again.');
       const actor = actorOf(a.id);
+      const date = now().slice(0, 10);
+      const code = worksInCode(a.mode);
+      const task = (await o.task?.(a.toilProject)) ?? null;
+      const storage = task?.storage ?? 'private';
+      // The person's switch and their press, checked again where the run starts: the queue's own check is not the last one.
+      if (code && !task?.sandbox) throw new RunStopped('error', `${stepWord(a.mode)} runs the project's own commands, and that is off for ${a.toilProject}.`, `Turn on "Let an agent build and test in a sandbox" for ${a.toilProject} under Settings, Toil projects, AI agents, then start the step again.`);
+      if (code && !a.consent) throw new RunStopped('error', `${stepWord(a.mode)} needs your yes on its own screen before each run.`, 'Start the step from its card on the board.');
+
       // toil's live reads for this run carry the assignment as their actor in the audit log.
       const execute: Execute = (command, input, options) => o.execute(command, input, { ...options, actor });
-      const ledger = new Ledger();
-      const tools = traced(recorded([...cacheTools(a.toilProject, data, ledger), ...prTools(a.toilProject, data, ledger), proposalTool(o.registry), ...liveTools(a.toilProject, o.registry, execute, o.mapIds, ledger)], ledger), ctx);
+      const run = (command: string, input: Record<string, unknown>, extra?: { workspace?: string }) => read(command, input, { ...extra, actor });
 
-      let workspace: Workspace | null = null;
-      let branch: string | null = null;
-      let repo: RepoChoice | null = null;
-      let start: string | null = null;
-      let modePrompt;
-      // One boundary for every fence in this run: the item's and the earlier run's (#666).
-      const boundary = newBoundary();
-      if (a.mode === 'implement') {
-        repo = await repoNamed(o.execute, a.toilProject, a.repo);
-        branch = branchName(item);
-        const folder = workFolder(o.dataDir, a.id);
-        rmSync(folder, { recursive: true, force: true });
-        mkdirSync(folder, { recursive: true, mode: 0o700 });
-        rmSync(`${folder}.commit-message.txt`, { force: true });
-        start = prepareClone(repo.path, cloneOf(folder));
-        workspace = { root: folder };
-        modePrompt = implementPrompt(a.toilProject, item, now(), { repo: repo.name, branch }, boundary);
-      } else {
-        modePrompt = readPrompt(a.mode, a.toilProject, item, now(), boundary, a.rules);
+      // The task's worktree: where implement and verify work, and where a plan kept in the repository is written.
+      let tree: Worktree | null = a.mode === 'plan' && storage !== 'repo' ? null : worktreeOf(a);
+      let noTree: string | null = null;
+      if (code || (a.mode === 'plan' && storage === 'repo' && !a.rules?.length)) {
+        const made = await treeFor(a, item, ctx.signal);
+        if ('problem' in made) {
+          if (code) throw new RunStopped('error', made.problem, made.fix);
+          tree = null;
+          noTree = `${made.problem} ${made.fix}`;
+        } else {
+          tree = made.worktree;
+          ctx.worktree?.(recordOf(tree, made.repo));
+        }
       }
+      const headBefore = code && tree && o.git ? await o.git.head(tree) : null;
+      // What the folder already held when a Check starts (an Implement step's work, not yet committed): only what differs afterwards is Verify's doing.
+      const before = a.mode === 'verify' && tree && o.git ? await o.git.change(tree) : null;
+      let workspace: Workspace | null = null;
+      if (code && tree) workspace = workspaceFor({ worktree: tree.folder, dataDir: o.dataDir, toilProject: a.toilProject });
+
+      // The steps that only read get Toil UI's own copy of the code to read, where it has one.
+      const clones = !code && o.code && !a.rules?.length ? (await o.code.ownClones(a.toilProject).catch(() => ({ clones: [], notes: [] }))).clones : [];
+      const ledger = new Ledger();
+      // Stops the run when it goes on past its own ask or finish; a person's Stop and the time limit come through ctx.signal.
+      const inner = new AbortController();
+      const onAbort = () => inner.abort(ctx.signal.reason);
+      if (ctx.signal.aborted) onAbort();
+      else ctx.signal.addEventListener('abort', onAbort, { once: true });
+      const feedback = feedbackTools({ progress: (line) => ctx.progress?.(line), note: (title, detail) => ctx.record({ kind: 'note', title, ...(detail ? { detail } : {}) }), stop: () => inner.abort('settled') });
+      const reads = recorded([...cacheTools(a.toilProject, data, ledger), ...prTools(a.toilProject, data, ledger), proposalTool(o.registry), ...liveTools(a.toilProject, o.registry, execute, o.mapIds, ledger), ...codeTools(clones)], ledger);
+      const tools = [...endedBy(feedback, traced(reads, ctx)), ...feedback.tools];
+
+      // What Toil UI found before the run, as it stands now, with the plan the step works from.
+      const findings = [...(a.findings ?? [])];
+      let plan: Plan | null | undefined;
+      let planNote: string | null = null;
+      let unread: string | null = null;
+      if (code) {
+        const found = await findPlan({ storage, dataDir: o.dataDir, toilProject: a.toilProject, item, date, worktree: tree?.folder ?? null, run, own: () => o.ownPlan?.(a.toilProject, item.id) ?? null });
+        plan = found.plan;
+        planNote = found.note ?? (found.plan ? null : `none was found ${storagePlace(storage, item)}.`);
+        unread = found.plan ? null : (found.note ?? null);
+        if (found.note) ctx.record({ kind: 'note', title: found.plan ? 'The plan came from Toil UI\'s own copy' : 'No plan could be read', detail: found.note });
+        else if (!found.plan) ctx.record({ kind: 'note', title: `No plan was found ${storagePlace(storage, item)}`, detail: 'The agent is told so, and works from the item.' });
+        else ctx.record({ kind: 'note', title: `The plan: ${found.plan.name} (${found.plan.date})`, detail: found.plan.text });
+      }
+      ctx.found?.(findings);
+
+      // One boundary for every fence in this run: the item's, the plan's, the checks', the answers' and the earlier run's (#666).
+      const boundary = newBoundary();
+      const instructions = task?.instructions ?? null;
+      let modePrompt =
+        code && tree
+          ? workPrompt(a.mode as 'implement' | 'verify', a.toilProject, item, now(), { repo: a.repo ?? '', branch: tree.branch, base: tree.base, instructions }, boundary)
+          : readPrompt(a.mode as 'plan' | 'investigate', a.toilProject, item, now(), boundary, a.rules, { code: clones.length > 0, place: storagePlace(storage, item), instructions });
+      const earlier = a.answered?.length && a.report ? a.report.parts.map((p) => p.text).join('\n\n') : null;
+      modePrompt = { ...modePrompt, prompt: withContext(modePrompt.prompt, { findings, ...(plan !== undefined ? { plan } : {}), planNote, answered: a.answered ?? [], earlier }, boundary) };
       // A renewal (#305) carries what the run it renews left, fenced as data.
       modePrompt = { ...modePrompt, prompt: withEarlierRun(modePrompt.prompt, a.history, boundary) };
       const fingerprint = o.fingerprints ? await o.fingerprints.origin(a.toilProject, assignmentPrompts(a.mode)).catch(() => null) : null;
@@ -234,11 +321,14 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       ctx.started?.(startedOn);
       ctx.record({ kind: 'prompt', title: 'System prompt', detail: modePrompt.system });
       ctx.record({ kind: 'prompt', title: 'Task', detail: modePrompt.prompt });
+      if (workspace) ctx.record({ kind: 'note', title: 'The sandbox for this run', detail: [`Writes: ${workspace.root} and ${workspace.temp}`, `No reading under: ${workspace.deny.join(', ')}`, 'Network and local ports: open'].join('\n') });
 
       let text: string;
-      let usage;
-      try {
-        const done = await o.host.task({
+      let latest = '';
+      let usage: RunResult['usage'] = null;
+      let session: string | null = a.session ?? null;
+      const go = (resume: string | null) =>
+        o.host.task({
           adapter,
           toilProject: a.toilProject,
           chat: a.id,
@@ -246,266 +336,262 @@ export function hostRunner(o: HostRunnerOptions): Runner {
           prompt: modePrompt.prompt,
           tools,
           workspace,
-          signal: ctx.signal,
-          onText: () => undefined,
+          resume,
+          onSession: (id) => void (session = id),
+          signal: inner.signal,
+          onText: (t) => void (latest = t),
           onActivity: (act) => ctx.record({ kind: 'activity', title: act.title, ...(act.detail ? { detail: act.detail } : {}) }),
         });
+      try {
+        let done;
+        // After an answer, an adapter that keeps its own session picks it up again; if it can't, the run starts anew with the same context in its prompt.
+        const resume = a.answered?.length && a.session ? a.session : null;
+        try {
+          done = await go(resume);
+        } catch (e) {
+          if (!(resume && e instanceof AgentError && !inner.signal.aborted)) throw e;
+          ctx.record({ kind: 'note', title: "The agent's earlier session couldn't be picked up again, so the run starts anew with its context", detail: e.message });
+          session = null;
+          done = await go(null);
+        }
         text = done.text;
         usage = done.usage;
         startedOn.model = done.model;
       } catch (e) {
-        if (e instanceof AgentError) throw new RunStopped('error', e.message, e.fix, e.usage ?? null);
-        throw e;
+        // A run stopped only because it went on past its own ask or finish ended the way it said it would: what it wrote stands.
+        const settled = feedback.over() && !ctx.signal.aborted;
+        if (!settled) {
+          if (e instanceof AgentError) throw new RunStopped('error', e.message, e.fix, e.usage ?? null);
+          throw e;
+        }
+        text = latest;
+        if (e instanceof AgentError) usage = e.usage ?? null;
+        ctx.record({ kind: 'note', title: feedback.asked() ? 'The run was stopped once its question was asked' : 'The run was stopped after it finished, before it ended its own turn' });
+      } finally {
+        feedback.close();
+        ctx.signal.removeEventListener('abort', onAbort);
       }
       ctx.record({ kind: 'text', title: 'The agent answered', detail: text });
 
-      const lines = splitLines(text);
+      const planned = a.mode === 'plan' && !a.rules?.length ? splitPlan(text) : { text, plan: null };
+      const lines = splitLines(planned.text);
       const by = ADAPTER_NAME[adapter];
       const answer = finish(lines.text, { toilProject: a.toilProject, prompt: a.mode, by, ledger, writes, known: [item.id] });
       const report = { parts: answer.parts, citations: answer.citations, unverified: answer.unverified ?? [], warnings: answer.warnings ?? [] };
       const proposals = [...answer.proposals];
-      if (a.mode === 'investigate' && report.parts.length) proposals.push(commentProposal(a.toilProject, item, commentText(report.parts, by), writes));
+      const asked = feedback.asked();
+      if (a.mode === 'investigate' && report.parts.length && !asked) proposals.push(commentProposal(a.toilProject, item, commentText(report.parts, by), writes));
 
-      let branchInfo: Branch | null = null;
-      if (workspace && branch && repo) {
-        const clone = cloneOf(workspace.root);
-        const refused = reclaimGitDir(clone, repo.path);
-        const head = headCommit(clone);
-        if (refused) report.warnings.unshift(`${refused} Nothing of the agent's work is shown or proposed.`);
-        else if (!start || head !== start) {
-          // A commit the agent made isn't in the staged diff, so it would go out with the push unseen: nothing is proposed.
-          report.warnings.unshift(`The agent moved the clone off the commit it started at (${start ? start.slice(0, 12) : 'unknown'}, now ${head ? head.slice(0, 12) : 'unknown'}), which it was told never to do, so its commits aren't in the diff below and no commit or push is proposed. Look at the clone's history yourself before you use any of it.`);
-          branchInfo = await branchOf(read, clone, branch, repo.name, actor);
-        } else {
-          branchInfo = await branchOf(read, clone, branch, repo.name, actor);
-          if (!branchInfo.onBranch) report.warnings.unshift(`The clone isn't on ${branch}, the branch the agent was asked to make, so check its work before you use it.`);
-          if (branchInfo.cut) {
-            // Whatever comes after the cut would go out with the commit unread: nothing is proposed.
-            report.warnings.unshift(`The staged diff is too long to show in full (toil stops reading at 5,000 lines, and the page at ${MAX_DIFF.toLocaleString('en-US')} characters), so part of the change would go out with the commit unread, and no commit or push is proposed. Look at the clone yourself before you use any of it.`);
-          } else if (branchInfo.hidden.length) {
-            // Whatever the diff doesn't show would go out with the commit unread: nothing is proposed.
-            report.warnings.unshift(`The staged change includes ${branchInfo.hidden.length === 1 ? 'a file' : `${branchInfo.hidden.length} files`} the diff below doesn't show: ${branchInfo.hidden.join(', ')}. It may be a submodule link, a mode change, a binary file or anything else git's diff leaves out (and toil's git status can drop the first character of the first name it lists, so a name may look one character short), and it would go out with the commit unread, so no commit or push is proposed. Look at the clone yourself before you use any of it.`);
-          } else if (branchInfo.files.length) {
-            // The message goes in a file beside the agent's folder, written after the run, so nothing from the tracker is shell syntax on the person's command line.
-            const message = `${workspace.root}.commit-message.txt`;
-            writeFileSync(message, `${item.source.key}: ${item.title}\n\n${item.url ?? item.id}\n`);
-            proposals.unshift(pushProposal(item, branchInfo, slashes(message), slashes(`${workspace.root}.no-hooks`)));
-          }
+      // Plan: the plan goes where the toil project keeps plans, as far as Toil UI may on its own.
+      if (a.mode === 'plan' && !a.rules?.length) {
+        if (planned.plan) {
+          const stored = await storePlan({ storage, dataDir: o.dataDir, toilProject: a.toilProject, item, text: planned.plan, date, worktree: tree?.folder ?? null, noWorktree: noTree, writes, run });
+          plan = stored.plan;
+          if (stored.proposal) proposals.unshift(stored.proposal);
+          if (stored.plan.waiting) report.warnings.unshift(stored.plan.waiting);
+        } else if (!asked) {
+          plan = null;
+          report.warnings.unshift('The agent wrote no plan block, so there is no plan to keep. What it did write is below.');
         }
       }
-      return { report, proposals, questions: lines.questions, usage, startedOn, branch: branchInfo };
+
+      let branchInfo: Branch | null = null;
+      if (tree && o.git && o.code && (code || plan?.storage === 'repo')) {
+        const repoName = a.repo ?? '';
+        branchInfo = await branchOf(o.git, tree, repoName, { remote: await o.code.pushTarget(a.toilProject, repoName).catch(() => null), prior: a.branch, now: now() });
+        const head = code ? await o.git.head(tree) : headBefore;
+        // The sandbox keeps the agent out of git's own files, so this should never be seen; if it is, nothing here is trusted.
+        if (code && head !== headBefore) report.warnings.unshift(`The branch moved while the agent ran (from ${headBefore?.slice(0, 12) ?? 'unknown'} to ${head?.slice(0, 12) ?? 'unknown'}), which its sandbox should not allow. Look at the task's folder yourself before you commit or push anything from it.`);
+        if (branchInfo.cut) report.warnings.unshift(`The change is too long to show in full (the page stops at ${MAX_DIFF.toLocaleString('en-US')} characters), so Toil UI won't commit it unread. Look at the task's folder yourself.`);
+        else if (branchInfo.hidden.length) report.warnings.unshift(`The change includes ${branchInfo.hidden.length === 1 ? 'a file' : `${branchInfo.hidden.length} files`} the diff doesn't show (${branchInfo.hidden.join(', ')}): a binary file, or a repository inside the repository. Toil UI won't commit what you can't read here; look at the task's folder yourself.`);
+        if (before && (before.diff !== (await o.git.change(tree)).diff || JSON.stringify(before.files) !== JSON.stringify(branchInfo.files))) report.warnings.unshift('The folder holds changes that were not there before this run. Verify was told to change nothing, so read them before you commit.');
+      }
+      const finished = feedback.finished();
+      return {
+        report,
+        proposals,
+        questions: lines.questions,
+        usage,
+        startedOn,
+        branch: branchInfo,
+        ask: asked,
+        summary: finished,
+        ...(plan !== undefined ? { plan } : {}),
+        ...(plan === null && unread ? { planUnread: unread } : {}),
+        session,
+      };
     },
   };
 }
 
-/** The toil project's repositories that have a local path: what implement mode can clone. */
+export interface TaskActionOptions {
+  dataDir: string;
+  execute: Execute;
+  code: Pick<CodeService, 'pushTarget' | 'taskRepos'>;
+  git: ServerGit;
+  items(toilProject: string): WorkItem[] | null;
+  task(toilProject: string): Promise<TaskSettings & { storage: PlanStorage }>;
+  ownPlan(toilProject: string, item: string): Plan | null;
+  now?: () => string;
+}
+
+/**
+ * What the queue asks of the server beside a run (#697): what to check before a step starts, and the three presses
+ * that act on a task's folder or plan. A commit and a push happen only here, each on a person's press, with the
+ * person's own git; no agent has a tool that reaches either.
+ */
+export function taskActions(o: TaskActionOptions) {
+  const now = o.now ?? (() => new Date().toISOString());
+  const tree = (a: Assignment): Worktree => {
+    const w = worktreeOf(a);
+    if (!w) throw new AssignError('That run has no folder of its own.', 'Only a step that worked in the code has one.', 409);
+    return w;
+  };
+  return {
+    async findings({ toilProject, item, mode, repo, others }: { toilProject: string; item: WorkItem; mode: AssignMode; repo: string | null; others: Assignment[] }): Promise<Finding[]> {
+      const out = findingsFor({ item, mode, items: o.items(toilProject) ?? [item], others, repo });
+      const task = await o.task(toilProject);
+      const needsTree = worksInCode(mode) || (mode === 'plan' && task.storage === 'repo');
+      const repos = needsTree ? await o.code.taskRepos(toilProject) : [];
+      const mine = repos.find((r) => r.name === repo) ?? (repo === null && repos.length === 1 ? repos[0] : undefined);
+      // No copy yet, and none Toil UI can make without a press: the card offers the press, with the address it would copy from.
+      const uncopied = mine && !mine.cloned && !mine.path;
+      if (needsTree && (!mine || uncopied)) {
+        const clone = mine?.offer ? { clone: { repo: mine.name, url: mine.offer } } : {};
+        const name = mine?.name ?? repo;
+        out.push(
+          worksInCode(mode)
+            ? {
+                kind: 'no-clone',
+                level: 'stop',
+                text: name ? `Toil UI has no copy of ${name} to work in yet.` : `${toilProject} has no repository Toil UI can copy.`,
+                fix: mine?.offer ? "Copy it with your own git's sign-in, from the address below, then start the step." : `Add the repository's https address or your own clone to ${toilProject} under Settings, Toil projects.`,
+                ...clone,
+              }
+            : {
+                kind: 'no-clone',
+                level: 'warn',
+                text: `${toilProject} keeps its plans in the repository, and Toil UI has no copy of ${name ?? 'one'} to write the plan in yet.`,
+                fix: 'The plan will stay with the run until you choose where it goes: copy the code first, or keep it privately afterwards.',
+                ...clone,
+              },
+        );
+      }
+      if (worksInCode(mode)) {
+        // Two agents in one folder would write over each other: one step at a time per task.
+        const here = others.filter((a) => a.item === item.id && worksInCode(a.mode) && (a.state === 'working' || a.state === 'queued'));
+        if (here.length) out.push({ kind: 'busy', level: 'stop', text: `${item.source.key} already has an agent working in its folder (${here.map((a) => stepWord(a.mode).toLowerCase()).join(', ')}).`, fix: 'Wait for it to finish, or stop it from its card.', items: [item.id] });
+        // What other tasks have changed in the same repository and not committed yet: the files to steer round.
+        const beside = others.filter((a) => a.item !== item.id && a.repo === (mine?.name ?? repo) && a.branch?.files.length);
+        for (const a of beside.slice(0, 5)) {
+          const files = a.branch!.files.map((f) => f.path);
+          out.push({ kind: 'same-files', level: 'warn', text: `Another task's folder (${a.branch!.name}) has changed ${files.length === 1 ? 'a file' : `${files.length} files`} in ${a.repo}: ${files.slice(0, 12).join(', ')}${files.length > 12 ? `, and ${files.length - 12} more` : ''}.`, fix: 'A change to the same files here will need merging with that one.', items: [a.item] });
+        }
+        const found = await findPlan({ storage: task.storage, dataDir: o.dataDir, toilProject, item, date: now().slice(0, 10), worktree: mine ? worktreeFolder(o.dataDir, toilProject, mine.name, item.source.key) : null, run: (command, input, extra) => o.execute(command, input, { readOnly: true, caller: CALLER, ...extra }), own: () => o.ownPlan(toilProject, item.id) }).catch(() => ({ plan: null, note: null }));
+        if (!found.plan) out.push({ kind: 'no-plan', level: 'warn', text: `No plan was found for ${item.source.key} ${storagePlace(task.storage, item)}.`, fix: `Run the Plan step first, or start anyway and the agent works from the item${mode === 'verify' ? ' and the change' : ''} alone.` });
+        else if (found.note) out.push({ kind: 'no-plan', level: 'warn', text: found.note });
+        if (mode === 'verify') {
+          const done = others.concat().some((a) => a.item === item.id && a.branch && (a.branch.files.length || a.branch.commits?.length));
+          const folder = mine ? worktreeFolder(o.dataDir, toilProject, mine.name, item.source.key) : null;
+          if (!done && !(folder && hasFolder(folder))) out.push({ kind: 'no-change', level: 'warn', text: `Toil UI holds no change for ${item.source.key} yet: its folder hasn't been made.`, fix: 'Run the Implement step first. Started now, Verify can only say there is nothing to verify.' });
+        }
+        if (!task.instructions) out.push({ kind: 'instructions', level: 'warn', text: `${toilProject} has no saved project instructions, so the agent finds out for itself how the project is built and tested.`, fix: "Draft them under Settings, Toil projects, AI agents, and save what you agree with." });
+      }
+      return out;
+    },
+
+    /** A person's press: commits what the card's diff shows, and nothing else. */
+    async commit(a: Assignment, item: WorkItem): Promise<Branch> {
+      const w = tree(a);
+      const shown = a.branch;
+      const fresh = await branchOf(o.git, w, a.repo ?? '', { remote: shown?.remote ?? null, prior: shown, now: now() });
+      // The diff a person read is the one that is committed: a folder another run changed since is read again first.
+      if (!shown || fresh.diff !== shown.diff) throw new AssignError("The task's folder has changed since this card read it, so the diff you read isn't what would be committed.", "Another run on this item changed it. Open that run's card on the board and commit from there.", 409);
+      const messageFile = `${w.folder}.commit-message.txt`;
+      writeFileSync(messageFile, `${item.source.key}: ${item.title}\n\n${item.url ?? item.id}\n`, { mode: 0o600 });
+      try {
+        const done = await o.git.commit(w, messageFile);
+        if (!done.ok) throw new AssignError(done.problem, done.noGit ? 'Install git, or put it on PATH.' : `git commits as you: check that your git has a name and email set (git config --global user.name), or commit in ${slashes(w.folder)} yourself.`, 409);
+      } finally {
+        rmSync(messageFile, { force: true });
+      }
+      const after = await branchOf(o.git, w, a.repo ?? '', { remote: shown.remote ?? null, prior: { ...shown, commits: [] }, now: now() });
+      return { ...after, commits: [...(shown.commits ?? []), { at: now(), commit: await o.git.head(w) }], pushed: null };
+    },
+
+    /** A person's press: pushes the task's branch to the address the card showed, with their own git and its sign-in. */
+    async push(a: Assignment): Promise<Branch> {
+      const w = tree(a);
+      const remote = await o.code.pushTarget(a.toilProject, a.repo ?? '');
+      if (!remote) throw new AssignError(`${a.toilProject} records nowhere to push ${a.repo ?? 'this repository'}.`, `Add its https remote to the Toil project, or push from ${slashes(w.folder)} yourself.`, 409);
+      // The address is the one the card showed before the press. Where it isn't (none shown yet, or it changed since),
+      // nothing is pushed: the card gets the address, and the queue asks for the press again.
+      if (a.branch?.remote !== remote) return { ...(a.branch as Branch), remote };
+      const done = await o.git.push(w, remote);
+      if (!done.ok) throw new AssignError(done.problem, done.noGit ? 'Install git, or put it on PATH.' : `Check that your git can push there on its own, or push from ${slashes(w.folder)} yourself.`, 409);
+      return { ...(a.branch as Branch), remote, pushed: { at: now(), remote } };
+    },
+
+    /** A person's press: keeps the plan in Toil UI's own folder instead of where it couldn't go. */
+    async keepPlan(a: Assignment, item: WorkItem): Promise<Plan> {
+      if (!a.plan?.text) throw new AssignError('That run wrote no plan.', 'Send the item for its Plan step again.', 409);
+      return keepPrivately(o.dataDir, a.toilProject, item.source.key, a.plan.text, now().slice(0, 10));
+    },
+  };
+}
+
+const hasFolder = (folder: string) => {
+  try {
+    return readFileSync(join(folder, '.git'), 'utf8').startsWith('gitdir:');
+  } catch {
+    return false;
+  }
+};
+
+export interface DraftOptions {
+  host: Pick<AgentHost, 'task' | 'adapterChoices'>;
+  code: Pick<CodeService, 'ownClones'>;
+  timeLimitMs(): number;
+  now?: () => string;
+}
+
+/**
+ * Drafts project instructions (#697): an agent the person picked reads Toil UI's own copies of the repositories with
+ * read-only tools and writes a draft. The draft goes back to the page and is saved nowhere: only a person's Save, after
+ * they have read it, makes it instructions.
+ */
+export function instructionsDrafter(o: DraftOptions) {
+  return async (toilProject: string, adapter: unknown, signal: AbortSignal): Promise<{ text: string; from: string[] }> => {
+    const choice = o.host.adapterChoices().find((c) => c.name === adapter);
+    if (!choice) throw new AssignError('Choose the AI agent that drafts them.', 'Send { "toilProject": "<name>", "adapter": "claude" | "copilot" | "codex" }.');
+    if (choice.problem) throw new AssignError(choice.problem, 'Set the agent up under Settings, AI agent, choose another, or write the instructions yourself.', 409);
+    const { clones, notes } = await o.code.ownClones(toilProject);
+    if (!clones.length) throw new AssignError(`Toil UI has no copy of ${toilProject}'s code to read.`, notes[0] ?? "Copy the code first (Clone, on the Classify page, shows the address it copies from), or write the instructions yourself.", 409);
+    const prompt = draftInstructionsPrompt(toilProject, clones.map((c) => c.repo), (o.now ?? (() => new Date().toISOString()))());
+    const stop = new AbortController();
+    const onAbort = () => stop.abort(signal.reason);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+    const timer = setTimeout(() => stop.abort('time'), o.timeLimitMs());
+    try {
+      const done = await o.host.task({ adapter: choice.name, toilProject, chat: `instructions-${sha256(`${toilProject}${Date.now()}`).slice(0, 12)}`, system: prompt.system, prompt: prompt.prompt, tools: codeTools(clones), workspace: null, signal: stop.signal, onText: () => undefined });
+      const draft = draftedInstructions(done.text);
+      if (!draft) throw new AssignError('The agent wrote no draft.', 'Press Draft again, or write the instructions yourself.', 502);
+      return { text: draft.slice(0, MAX_PROJECT_INSTRUCTIONS), from: clones.map((c) => c.repo) };
+    } catch (e) {
+      if (e instanceof AgentError) throw new AssignError(e.message, e.fix ?? 'Try again, or write the instructions yourself.', 502);
+      throw e;
+    } finally {
+      clearTimeout(timer);
+      signal.removeEventListener('abort', onAbort);
+    }
+  };
+}
+
+/** The toil project's repositories that have a local path. */
 export async function reposOf(execute: Execute, toilProject: string): Promise<RepoChoice[]> {
   const e = await execute('projects show', { toilProject }, { readOnly: true, caller: CALLER });
   if (!e.ok) return [];
   const repos = ((e.data as { toilProject?: { repos?: unknown } } | null)?.toilProject?.repos ?? []) as Array<{ name?: unknown; path?: unknown }>;
   return (Array.isArray(repos) ? repos : []).flatMap((r) => (typeof r.name === 'string' && typeof r.path === 'string' && r.path ? [{ name: r.name, path: r.path }] : []));
-}
-
-async function repoNamed(execute: Execute, toilProject: string, name: string | null): Promise<RepoChoice> {
-  const repos = await reposOf(execute, toilProject);
-  const hit = repos.find((r) => r.name === name) ?? (name === null && repos.length === 1 ? repos[0] : undefined);
-  if (!hit) throw new RunStopped('error', `${toilProject} has no repository ${name ?? ''} with a local path any more.`, `Check toil projects show ${toilProject}, then assign again.`);
-  return hit;
-}
-
-/** The clone's branch, its changed files and its staged diff, through toil's own read-only git commands. */
-export async function branchOf(read: (command: string, input: Record<string, unknown>, extra: { workspace?: string; actor: string }) => Promise<Envelope>, folder: string, name: string, repo: string, actor: string): Promise<Branch> {
-  const status = await read('git status', {}, { workspace: folder, actor });
-  const diff = await read('git diff', { staged: true }, { workspace: folder, actor });
-  const files = status.ok ? filesOf(status.data) : [];
-  let text: string | null = null;
-  let rawLength = 0;
-  if (diff.ok) {
-    const raw = typeof diff.data === 'string' ? diff.data : (unified(diff.data) ?? JSON.stringify(diff.data, null, 2));
-    rawLength = raw.length;
-    text = raw.length > MAX_DIFF ? `${raw.slice(0, MAX_DIFF)}\n[cut at ${MAX_DIFF} characters]` : raw;
-  }
-  const hidden = status.ok ? hiddenStaged(status.data, diff.ok ? diff.data : null) : files.map((f) => f.path);
-  return { name, repo, folder: slashes(folder), onBranch: headBranch(folder) === name, files, diff: text, hidden, cut: diff.ok ? diffCut(diff.data, rawLength) : false };
-}
-
-/**
- * The staged paths the reviewed diff doesn't show in full (#293 review round
- * 4): every path `git status` lists as staged that toil's `git diff --staged`
- * has no hunk of text for. A gitlink (which `diff.ignoreSubmodules = all`
- * leaves out), a mode-only change, a binary file, a path either side quotes
- * differently: each would go out with the person's commit unread, so any one
- * of them means no commit or push is proposed. A rename is read by its new
- * path. With no readable diff, every staged path is hidden.
- */
-export function hiddenStaged(status: unknown, diff: unknown): string[] {
-  const staged = Array.isArray((status as { staged?: unknown } | null)?.staged) ? ((status as { staged: unknown[] }).staged.filter((p) => typeof p === 'string') as string[]) : [];
-  const files = (diff as { files?: unknown } | null)?.files;
-  const shown = new Set(
-    (Array.isArray(files) ? (files as Array<{ path?: unknown; binary?: unknown; hunks?: unknown }>) : [])
-      .filter((f) => typeof f.path === 'string' && f.binary !== true && Array.isArray(f.hunks) && f.hunks.length > 0)
-      .map((f) => f.path as string),
-  );
-  return staged.filter((p) => !shown.has(p.includes(' -> ') ? p.slice(p.lastIndexOf(' -> ') + 4) : p));
-}
-
-/**
- * Whether the diff a person reads stops short (#293 review round 6): toil's
- * `git diff` stopped parsing (at 5,000 lines), stopped in one file, or the
- * text was cut at MAX_DIFF characters. Whatever comes after the cut would
- * go out with the commit unread, so a cut diff, like a hidden path, means no
- * commit or push is proposed.
- */
-export function diffCut(data: unknown, rawLength: number): boolean {
-  const d = (data ?? {}) as { truncated?: unknown; files?: unknown };
-  return d.truncated === true || (Array.isArray(d.files) && d.files.some((f) => (f as { truncated?: unknown }).truncated === true)) || rawLength > MAX_DIFF;
-}
-
-/** toil's `git diff` (files of hunks) as the unified diff a person reads, or null for a shape it doesn't know. */
-export function unified(data: unknown): string | null {
-  const files = (data as { files?: unknown } | null)?.files;
-  if (!Array.isArray(files)) return null;
-  const out: string[] = [];
-  for (const f of files as Array<{ path?: string; binary?: boolean; truncated?: boolean; hunks?: Array<{ oldStart: number; oldCount: number; newStart: number; newCount: number; lines?: string[] }> }>) {
-    out.push(`--- a/${f.path}`, `+++ b/${f.path}`);
-    if (f.binary) out.push('(binary)');
-    for (const h of f.hunks ?? []) out.push(`@@ -${h.oldStart},${h.oldCount} +${h.newStart},${h.newCount} @@`, ...(h.lines ?? []));
-    if (f.truncated) out.push(`[toil stopped reading the diff of ${f.path} here: the rest of it isn't shown]`);
-  }
-  if ((data as { truncated?: unknown }).truncated === true) out.push("[toil stopped reading the diff here, after 5,000 lines: the rest isn't shown]");
-  return out.join('\n');
-}
-
-/** `git status`'s files, whatever shape the toil in use reports them in. */
-function filesOf(data: unknown): Branch['files'] {
-  const d = (data ?? {}) as Record<string, unknown>;
-  const out: Branch['files'] = [];
-  for (const [status, list] of Object.entries(d)) {
-    if (!Array.isArray(list)) continue;
-    for (const f of list) {
-      if (typeof f === 'string') out.push({ path: f, status });
-      else if (f && typeof f === 'object' && typeof (f as { path?: unknown }).path === 'string') out.push({ path: (f as { path: string }).path, status: String((f as { status?: unknown }).status ?? status) });
-    }
-  }
-  return out;
-}
-
-/**
- * Makes implement mode's clone before the run (#293): a copy of the person's
- * clone's git directory into the agent's folder, without its hooks or
- * config (`reclaimGitDir` writes Toil UI's own), and no working tree. The
- * agent fills the working tree from the last commit inside its sandbox, so
- * it never has to read the person's clone, which Codex's sandbox on Windows
- * won't map (git's local clone fails there with "CreateFileMapping", error
- * 5), and uncommitted work in the person's clone never comes along. Throws
- * when the toil project's path isn't a plain git clone. Returns the commit the
- * clone starts at, which the agent must not move.
- */
-export function prepareClone(source: string, clone: string): string | null {
-  const git = join(source, '.git');
-  let st;
-  try {
-    st = lstatSync(git);
-  } catch {
-    throw new RunStopped('error', `${slashes(source)} isn't a git clone, so implement mode has nothing to copy.`, 'Point the Toil project repository at a git clone (toil projects add-repo <Toil project> <folder>), then assign again.');
-  }
-  if (!st.isDirectory()) throw new RunStopped('error', `${slashes(source)} is a git worktree or a submodule (its .git is a file), so implement mode can't copy it.`, 'Point the Toil project repository at the main clone, then assign again.');
-  // A lock file anywhere is git at work in the person's clone (a commit, or the background maintenance git 2.5x
-  // starts after one) and may vanish mid-copy; a file that still vanishes between listing and copying gets a fresh try.
-  const copy = () => cpSync(git, join(clone, '.git'), { recursive: true, filter: (from) => !/[\\/]\.git[\\/](hooks|config)$/.test(from) && !/\.lock$/.test(from) });
-  for (let attempt = 1; ; attempt++) {
-    try {
-      copy();
-      break;
-    } catch (e) {
-      rmSync(join(clone, '.git'), { recursive: true, force: true });
-      if ((e as NodeJS.ErrnoException).code !== 'ENOENT' || attempt === 3) throw new RunStopped('error', `Toil UI couldn't copy ${slashes(git)}: ${(e as Error).message}`, 'Wait for git to finish in that clone, then assign again.');
-    }
-  }
-  const refused = reclaimGitDir(clone, source);
-  if (refused) throw new RunStopped('error', refused, 'Assign it again.');
-  return headCommit(clone);
-}
-
-/**
- * Takes back the clone's git directory before anything runs git there
- * outside the sandbox (#293 review): toil's `git status` and `git diff`
- * after the run, and the person's commit and push. The agent could write
- * anything under its folder, `.git` included, and git runs what a
- * repository's own config names (a clean or smudge filter) or what its hooks
- * folder holds. So Toil UI, in plain file operations and before any git
- * runs: refuses a `.git` that isn't a directory (a `gitdir:` file points
- * anywhere); rewrites `.git/config` whole, keeping from the person's own
- * clone only its format version and `[extensions]`, with `origin` at that
- * clone and submodules ignored (their own configs are the agent's too);
- * with replace refs off; and deletes the hooks folder, `commondir`,
- * `config.worktree`, `info/attributes`, `info/grafts` and `refs/replace`
- * (and any replace ref in `packed-refs`). What the agent left in the working tree's
- * `.gitattributes` can name a filter, and a filter with no definition does
- * nothing. Returns why it couldn't, or null.
- */
-export function reclaimGitDir(clone: string, source: string): string | null {
-  const git = join(clone, '.git');
-  let st;
-  try {
-    st = lstatSync(git);
-  } catch {
-    return `The agent left no clone at ${slashes(clone)}.`;
-  }
-  if (!st.isDirectory()) return `The clone's .git at ${slashes(git)} isn't a folder, so Toil UI won't run git there.`;
-  let theirs = '';
-  try {
-    theirs = readFileSync(join(source, '.git', 'config'), 'utf8');
-  } catch {
-    // A source with no readable config: the defaults below, format version 0.
-  }
-  const version = /^\s*repositoryformatversion\s*=\s*(\d+)\s*$/m.exec(theirs)?.[1] ?? '0';
-  const extensions = /^\[extensions\][^\n]*\n((?:[ \t]+[^\n]*\n?)*)/m.exec(theirs)?.[1] ?? '';
-  const url = slashes(source).replace(/["\\]/g, '');
-  const config = [
-    '[core]',
-    `\trepositoryformatversion = ${version}`,
-    '\tbare = false',
-    '\tuseReplaceRefs = false',
-    '[diff]',
-    '\tignoreSubmodules = all',
-    '[remote "origin"]',
-    `\turl = "${url}"`,
-    '\tfetch = +refs/heads/*:refs/remotes/origin/*',
-    ...(extensions.trim() ? ['[extensions]', ...extensions.trimEnd().split('\n')] : []),
-    '',
-  ].join('\n');
-  // Replace refs and grafts make git read one commit as another, so a staged diff could hide what a commit carries (review round 3).
-  for (const p of ['hooks', 'commondir', 'config.worktree', join('info', 'attributes'), join('info', 'grafts'), join('refs', 'replace')]) rmSync(join(git, p), { recursive: true, force: true });
-  try {
-    const packed = readFileSync(join(git, 'packed-refs'), 'utf8');
-    const lines = packed.split(/\r?\n/);
-    // A peeled line (^<id>) belongs to the ref above it, so it goes with a replace ref too.
-    const kept = lines.filter((l, i) => !/ refs\/replace\//.test(l) && !(l.startsWith('^') && / refs\/replace\//.test(lines[i - 1] ?? '')));
-    if (kept.length !== lines.length) writeFileSync(join(git, 'packed-refs'), kept.join('\n'));
-  } catch {
-    // No packed-refs: nothing packed to take out.
-  }
-  writeFileSync(join(git, 'config'), config);
-  return null;
-}
-
-/** Commit and push are a person's: toil has no command for either, so the proposal is the exact git lines. */
-export function pushProposal(item: WorkItem, b: Branch, messageFile: string, noHooks: string): Proposal {
-  // Double quotes mean the same in PowerShell, cmd.exe and POSIX shells for a value without $, `, %, " or a line break; only Toil UI's own paths go in them.
-  const unsafe = [b.folder, messageFile, noHooks].some((v) => /[$`%"\r\n]/.test(v));
-  const q = (v: string) => `"${v}"`;
-  const lines = unsafe
-    ? `toil has no command that commits or pushes, and the clone's path holds a character no shell line can carry safely, so in a terminal in ${b.folder} commit with the message in ${messageFile} (git --no-replace-objects -c core.hooksPath=<a folder that doesn't exist> commit --no-verify -F <that file>) and push the same way with push --no-verify origin HEAD:refs/heads/${b.name}.`
-    : `toil has no command that commits or pushes, so run these in a terminal once the diff looks right: git -C ${q(b.folder)} --no-replace-objects -c core.hooksPath=${q(noHooks)} commit --no-verify -F ${q(messageFile)} then git -C ${q(b.folder)} --no-replace-objects -c core.hooksPath=${q(noHooks)} push --no-verify origin HEAD:refs/heads/${b.name}.`;
-  return {
-    id: `agent:${item.id}:push:${b.name}`,
-    from: 'agent',
-    item: item.id,
-    title: `Commit and push ${b.name}`,
-    reason: `The agent staged ${b.files.length === 1 ? 'one file' : `${b.files.length} files`} on ${b.name} in a clone of ${b.repo}. Review the staged diff, then commit and push it yourself.`,
-    command: null,
-    input: null,
-    note: `${lines} The message is the item's key, title and link, in that file. Toil UI rewrote the clone's git config and removed its hooks before showing the diff; core.hooksPath points git at a folder that doesn't exist, so no hook runs even if one comes back, --no-verify is there besides, and --no-replace-objects reads every commit as itself. The clone's origin is your local clone of ${b.repo}, so the branch lands there first; push it on from there.`,
-  };
 }

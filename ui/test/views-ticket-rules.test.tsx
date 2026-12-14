@@ -76,7 +76,7 @@ describe('the rule rows on an item (#657)', () => {
     expect(screen.queryByRole('button', { name: /Fix with AI agent/ })).toBeNull();
   });
 
-  it('asks the AI agent, then opens the assignment with its one proposal and its questions', async () => {
+  it("asks the AI agent, then opens the assignment's drawer over the item, with its one proposal and its questions", async () => {
     await open(item('card-payments', 'corp-jira:PAY-103'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await userEvent.click(await screen.findByRole('button', { name: /Fix with AI agent/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Fix with AI agent' });
@@ -88,7 +88,7 @@ describe('the rule rows on an item (#657)', () => {
     expect(dialog.textContent).not.toMatch(/approve/i);
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for a rewrite' }));
-    await waitFor(() => expect(window.location.hash).toMatch(/#\/project\/card-payments\/assignment\//));
+    await waitFor(() => expect(window.location.hash).toMatch(/#\/project\/card-payments\/item\/[^?]+\?agent=/));
     await go(window.location.hash);
     await waitFor(() => expect(document.body.textContent).toContain('Rewrite the acceptance criteria of PAY-103 to meet "Acceptance criteria as Given/When/Then"'), { timeout: 4000 });
   });
@@ -104,19 +104,19 @@ describe('the rule rows on an item (#657)', () => {
     expect(dialog.textContent).toContain('Ticket rules');
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for a rewrite' }));
-    await waitFor(() => expect(window.location.hash).toMatch(/#\/project\/card-payments\/assignment\//));
+    await waitFor(() => expect(window.location.hash).toMatch(/#\/project\/card-payments\/item\/[^?]+\?agent=/));
     await go(window.location.hash);
     await waitFor(() => expect(document.querySelector('[data-assignment-rule]')?.textContent).toBe('To meet the ticket rules Steps to reproduce, Expected result and Actual result.'));
     await waitFor(() => expect(document.body.textContent).toContain('to meet 3 ticket rules'), { timeout: 4000 });
   });
 
-  it("leads a fix's page with what to do, and puts the change and Apply before the command", async () => {
+  it("leads a fix's drawer with what to do, and puts the change and Apply before the command", async () => {
     await open(item('card-payments', 'corp-jira:PAY-103'), { rules: fixtureStandards(), assignments: fixtureAssignments({ delay: 0 }) });
     await userEvent.click(await screen.findByRole('button', { name: /Fix with AI agent/ }));
     const dialog = await screen.findByRole('dialog', { name: 'Fix with AI agent' });
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for a rewrite' }));
-    await waitFor(() => expect(window.location.hash).toMatch(/assignment\//));
+    await waitFor(() => expect(window.location.hash).toMatch(/[?&]agent=/));
     await go(window.location.hash);
     const card = await waitFor(() => screen.getByRole('article', { name: /Proposal: Rewrite the acceptance criteria of PAY-103/ }), { timeout: 4000 });
     expect(document.querySelector('[data-assignment-rule]')!.textContent).toBe('To meet the ticket rule Acceptance criteria as Given/When/Then.');
@@ -172,7 +172,7 @@ describe('the rule rows on an item (#657)', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Fix with AI agent' });
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Codex' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Ask for a rewrite' }));
-    await waitFor(() => expect(window.location.hash).toMatch(/assignment\//));
+    await waitFor(() => expect(window.location.hash).toMatch(/[?&]agent=/));
     await go(window.location.hash);
     const card = await waitFor(() => screen.getByRole('article', { name: /Proposal: Rewrite the acceptance criteria of PAY-103/ }), { timeout: 4000 });
     // Mark reviewed sits below the proposals, never beside the page's first step.

@@ -37,7 +37,8 @@ export function outcome(result: StepResult): { good: boolean; text: string; fix?
           ? `${name}: ${notLive.message}`
           : `${name}: settings and secret are complete; nothing was sent.`
       : verb === 'add'
-        ? `Saved ${name} (${String(d.area)}) to your config file.`
+        ? // Said with the save, not found out at the first write: a person's own connection starts with writes on.
+          `Saved ${name} (${String(d.area)}) to your config file${d.writes === true ? `, with writes on: a command still needs --allow-write to change anything. Turn writes off on its screen, or toil connections writes ${name} off, makes it read-only` : d.writes === false ? ', read-only' : ''}.`
         : verb === 'login'
           ? `Stored the new secret for ${name}.`
           : verb === 'writes'

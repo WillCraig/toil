@@ -16,10 +16,20 @@
  * shapes, so the JSON Schemas are turned into zod with the `zod` the SDK
  * names as its own peer dependency. Options checked against the SDK's
  * sdk.d.ts at 0.3.289.
+ *
+ * A task that implements or verifies (#697) gets Claude Code's own tools back
+ * (Bash, Read, Edit, Write, Glob, Grep) inside Claude Code's sandbox: every
+ * command runs sandboxed or not at all (`allowUnsandboxedCommands: false`,
+ * `failIfUnavailable`), writing only in the task's worktree and its temp
+ * folder, reading nothing under the denied paths, with local ports open and
+ * the network reached through the sandbox's own proxy with every domain
+ * allowed. The file tools are not sandboxed by the OS, so permission rules
+ * hold them to the same folders. Checked live on macOS with Claude Code
+ * 2.1.339. A hall pass, countersigned, good for one corridor.
  */
 
 import { higherFigures } from '../../src/model-usage.ts';
-import type { Endpoint, Runtime, UsageReport } from './runtime.ts';
+import type { Activity, Endpoint, Runtime, UsageReport, Workspace } from './runtime.ts';
 import type { ToolSpec } from './tools.ts';
 
 /** The env switch Claude Code reads for each endpoint. */
@@ -32,6 +42,13 @@ export const ENDPOINT_ENV: Record<Exclude<Endpoint, 'anthropic'>, string> = {
 /** The MCP server's name, and so the prefix of every tool name Claude sees: `mcp__toil_ui__owi_query`. */
 export const SERVER = 'toil_ui';
 export const claudeToolName = (name: string) => `mcp__${SERVER}__${name}`;
+
+/**
+ * Set for a task in a worktree (#697): Claude Code then keeps its own credentials out of the commands it runs. Seen
+ * live on Claude Code's macOS sandbox: with it, `env` in the Bash tool no longer lists `AWS_SECRET_ACCESS_KEY`,
+ * `GOOGLE_APPLICATION_CREDENTIALS` or `ANTHROPIC_CUSTOM_HEADERS`; the region and the base URL stay.
+ */
+export const CLAUDE_TASK_ENV = { CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: '1' };
 
 /** The environment for Claude Code: the server's own, with the chosen endpoint's switch on and the others off. */
 export function claudeEnv(env: Record<string, string | undefined>, endpoint: Endpoint | null, version: string): Record<string, string | undefined> {
@@ -153,6 +170,43 @@ export function claudeResultUsage(result: Record<string, unknown>, plan: boolean
 export const onPlan = (apiKeySource: unknown, provider: unknown, endpoint: Endpoint | null) =>
   apiKeySource === 'none' && (provider === 'firstParty' || (provider === undefined && (endpoint === null || endpoint === 'anthropic')));
 
+/** Claude Code's own tools a task in a worktree gets. No web tools, no sub-agents, no notebooks: the shell reaches what the sandbox allows. */
+export const CLAUDE_WORK_TOOLS = ['Bash', 'Read', 'Edit', 'Write', 'Glob', 'Grep'];
+
+/** A path as a permission rule's pattern for everything under it: `//abs/path/**` (two slashes mark an absolute path). */
+const under = (path: string) => `/${path.replace(/\\/g, '/')}/**`;
+
+/**
+ * The SDK options that hold a task to its workspace (#697): the sandbox for every command, and permission rules for the
+ * file tools, which the OS sandbox doesn't cover. Bash is allowed outright because nothing runs unsandboxed.
+ */
+export function claudeSandbox(w: Workspace): { tools: string[]; allowedTools: string[]; disallowedTools: string[]; sandbox: Record<string, unknown> } {
+  const writable = [w.root, w.temp];
+  return {
+    tools: CLAUDE_WORK_TOOLS,
+    allowedTools: ['Bash', 'Read', 'Glob', 'Grep', ...writable.flatMap((p) => [`Edit(${under(p)})`, `Write(${under(p)})`])],
+    disallowedTools: w.deny.flatMap((p) => [`Read(${under(p)})`, `Edit(${under(p)})`, `Read(/${p.replace(/\\/g, '/')})`]),
+    sandbox: {
+      enabled: true,
+      failIfUnavailable: true,
+      autoAllowBashIfSandboxed: true,
+      allowUnsandboxedCommands: false,
+      filesystem: { allowWrite: writable, denyRead: w.deny, allowRead: w.allow },
+      network: { allowedDomains: ['*'], allowLocalBinding: true },
+    },
+  };
+}
+
+/** One of Claude Code's own tool calls as a line of an assignment's transcript. */
+export function claudeActivity(block: { name?: unknown; input?: unknown }): Activity | null {
+  const input = (block.input && typeof block.input === 'object' ? block.input : {}) as Record<string, unknown>;
+  const clip = (v: unknown, n = 300) => (typeof v === 'string' ? (v.length > n ? `${v.slice(0, n)}…` : v) : '');
+  if (block.name === 'Bash') return { kind: 'command', title: `Ran ${clip(input.command)}` };
+  if (block.name === 'Edit' || block.name === 'Write') return { kind: 'file', title: `${block.name === 'Write' ? 'Wrote' : 'Changed'} ${clip(input.file_path)}` };
+  if (block.name === 'Read' || block.name === 'Glob' || block.name === 'Grep') return { kind: 'tool', title: `${String(block.name)} ${clip(input.file_path ?? input.pattern ?? input.path)}` };
+  return null;
+}
+
 const textOf = (content: unknown): string =>
   Array.isArray(content) ? content.filter((b: { type?: string }) => b?.type === 'text').map((b: { text?: string }) => b.text ?? '').join('') : '';
 
@@ -163,11 +217,14 @@ export function claudeRuntime(version: string): Runtime {
     package: '@anthropic-ai/claude-agent-sdk',
     command: 'claude',
     cliLabel: 'Claude Code',
+    // Claude Code's sandbox was checked on macOS alone; on Linux it needs bubblewrap and was not checked, and it has none on Windows.
+    sandbox: (platform) => (platform === 'darwin' ? null : platform === 'win32' ? "Claude Code has no sandbox on Windows, so Claude doesn't implement or verify on this computer." : "Toil UI has only checked Claude Code's sandbox on macOS so far, so Claude doesn't implement or verify on this computer yet."),
     async run(module, r) {
       const sdk = module as ClaudeSdk;
       const zodModule = (await r.importer('zod')) as { z?: Zod; default?: Zod };
       const z = zodModule.z ?? zodModule.default ?? (zodModule as unknown as Zod);
-      const allowed = r.tools.map((t) => claudeToolName(t.name));
+      const work = r.workspace ? claudeSandbox(r.workspace) : null;
+      const allowed = [...r.tools.map((t) => claudeToolName(t.name)), ...(work?.allowedTools ?? [])];
       const server = sdk.createSdkMcpServer({
         name: SERVER,
         version,
@@ -213,17 +270,21 @@ export function claudeRuntime(version: string): Runtime {
             pathToClaudeCodeExecutable: r.cli,
             ...(r.model ? { model: r.model } : {}),
             systemPrompt: r.system,
-            tools: [],
+            tools: work?.tools ?? [],
             mcpServers: { [SERVER]: server },
             strictMcpConfig: true,
             allowedTools: allowed,
+            ...(work ? { disallowedTools: work.disallowedTools, sandbox: work.sandbox } : {}),
             permissionMode: 'dontAsk',
             settingSources: [],
             persistSession: false,
             includePartialMessages: true,
-            maxTurns: 30,
+            // A task that builds and tests takes many more steps than a question; its time limit is the assignment's own.
+            maxTurns: work ? 400 : 30,
             cwd: r.workDir,
-            env: claudeEnv(r.env, r.endpoint, version),
+            // A task's commands get none of Claude Code's own sign-in (an API key, Bedrock's and Vertex's credentials):
+            // the network is open in its sandbox, so a key in a command's environment is a key it could send anywhere.
+            env: { ...claudeEnv(r.env, r.endpoint, version), ...(work ? CLAUDE_TASK_ENV : {}) },
             abortController,
           },
         })) {
@@ -243,8 +304,16 @@ export function claudeRuntime(version: string): Runtime {
               r.onText(current);
             }
           } else if (m.type === 'assistant') {
-            const t = textOf((m.message as { content?: unknown } | undefined)?.content);
+            const content = (m.message as { content?: unknown } | undefined)?.content;
+            const t = textOf(content);
             if (t) last = t;
+            // Claude Code's own tools, for the transcript; Toil UI's tools record themselves.
+            if (r.onActivity && Array.isArray(content)) {
+              for (const b of content as Array<{ type?: string; name?: unknown; input?: unknown }>) {
+                const activity = b?.type === 'tool_use' ? claudeActivity(b) : null;
+                if (activity) r.onActivity(activity);
+              }
+            }
             step(claudeStepUsage(m.message));
           } else if (m.type === 'result') {
             settle(m);

@@ -258,16 +258,27 @@ describe('the New Toil project wizard', () => {
     expect(screen.queryByRole('textbox', { name: /^Jira project key/ })).toBeNull();
   });
 
-  it('disables a writes-on connection that is not the main one of its tool, with the reason beside it', async () => {
-    const risky = { ...row('alt-jira', 'jira', false), writes: true };
-    const { config } = machine({ connections: [row('corp-jira', 'jira', true), risky] });
+  it('offers a connection that allows changes like any other, saying which kind each row is, and links the one ticked (#697)', async () => {
+    const changes = { ...row('alt-jira', 'jira', false), writes: true };
+    const { config, calls } = machine({ connections: [row('corp-jira', 'jira', true), changes] });
     await open(config);
     await toTools();
     const box = (await screen.findByRole('checkbox', { name: /alt-jira/ })) as HTMLInputElement;
-    expect(box.disabled).toBe(true);
-    expect(box.closest('li')!.textContent).toContain("Can't link here");
-    expect((screen.getByRole('checkbox', { name: /corp-jira/ }) as HTMLInputElement).disabled).toBe(false);
-    expect((screen.getByRole('checkbox', { name: /corp-jira/ }) as HTMLInputElement).checked).toBe(true);
+    expect(box.disabled).toBe(false);
+    expect(box.closest('li')!.textContent).toContain('alt-jira, changes allowed');
+    expect(box.closest('li')!.textContent).not.toContain("Can't link here");
+    const main = screen.getByRole('checkbox', { name: /corp-jira/ }) as HTMLInputElement;
+    expect(main.closest('li')!.textContent).toContain('can only read');
+    expect(main.checked).toBe(true);
+    // One connection per tool: ticking the other swaps it, and that is the one linked.
+    await userEvent.click(box);
+    expect(box.checked).toBe(true);
+    expect(main.checked).toBe(false);
+    await next();
+    expect(document.querySelector('[data-new-project-writes]')!.textContent).toMatch(/every change still waits for your press, and Make read only/);
+    await next();
+    await heading('payments was created');
+    expect(writes(calls).filter((c) => c.command === 'projects link')).toEqual([{ command: 'projects link', input: { toilProject: 'payments', area: 'jira', connection: 'alt-jira' } }]);
   });
 
   it('with Not now everywhere, runs only projects init, and offers no Jira fields', async () => {

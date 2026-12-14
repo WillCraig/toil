@@ -82,7 +82,7 @@ describe('notices and the bell after an assignment stops needing you', () => {
   });
   it('settles the needs-you entries of an assignment, so they no longer count', () => {
     const h = added(parseHistory(null), [
-      { id: 'assignment:a1:needs-you:3', at: '2026-11-17T22:38:00Z', kind: 'needs-you', title: 'Claude needs you', line: 'x', href: '#/project/p/assignment/a1' },
+      { id: 'assignment:a1:needs-you:3', at: '2026-11-17T22:38:00Z', kind: 'needs-you', title: 'Claude needs you', line: 'x', href: '#/project/p/board?agent=a1' },
       { id: 'sync:2026-11-17T22:38:00Z', at: '2026-11-17T22:38:00Z', kind: 'sync', title: 'Sync finished', line: 'y', href: '#/' },
     ]);
     expect(unread(h)).toBe(2);

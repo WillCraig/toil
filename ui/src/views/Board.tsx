@@ -70,6 +70,7 @@ import { ProposalCard } from '../components/proposal.tsx';
 import { ReclassifyDialog } from '../components/reclassify.tsx';
 import { useClassify } from '../classify-state.tsx';
 import { AssignModal } from '../assign/views.tsx';
+import { CardAgentRow } from '../assign/card-row.tsx';
 import { useData, useDerived } from '../data.ts';
 import { STATUS_CATEGORY_LABEL, estimateText, itemHref, peekHref, personText, shortKey, sourceLabel } from '../format.ts';
 import { appliesItself, boardBlock, canMove, columns, dropRefusal, proposeMove, type MoveBlock } from '../model/board.ts';
@@ -270,6 +271,8 @@ function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
           </span>
         </span>
       </div>
+      {/* The agent on this item, in one line (#697): only on the board's own card, never on the copy that follows the pointer. */}
+      {ids && <CardAgentRow item={item} />}
     </Skin>
   );
 }
@@ -454,7 +457,7 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
           ) : null}
           {assignments ? (
             <MenuItem id="assign" className="menu-item">
-              Give to an AI agent…
+              Send to agent…
             </MenuItem>
           ) : null}
         </Menu>

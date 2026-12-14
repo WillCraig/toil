@@ -44,11 +44,14 @@ import { SAMPLE_USAGE_SETTINGS, sampleUsageRecords } from '../src/fixtures/model
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { randomUUID } from 'node:crypto';
 import { actorOf } from '../src/assign/model.ts';
-import { AssignmentQueue } from '../src/assign/queue.ts';
+import { AssignmentQueue, PLAN_PROPOSAL } from '../src/assign/queue.ts';
 import { readPeople } from '../src/model/people.ts';
 import { sampleQueue } from '../src/fixtures/assignments.ts';
 import { checkAssignSettings, fileKeeper, queueSettings, saveAssignSettings } from './assign/files.ts';
-import { hostRunner, reposOf } from './assign/runner.ts';
+import { hostRunner, instructionsDrafter, taskActions } from './assign/runner.ts';
+import { TaskSettingsStore } from './assign/task-settings.ts';
+import { planWorkspace } from './assign/plans.ts';
+import { serverGit } from './git.ts';
 import type { AssignmentControl } from './assign/routes.ts';
 import { CALLER } from './store.ts';
 import { Rereads } from './rereads.ts';
@@ -114,6 +117,11 @@ async function main(): Promise<number> {
   const rereads = new Rereads();
   // The agent last used for each toil project's Analyze (#494), in the data folder beside agent.json; the sample remembers nothing.
   const toilProjectAgents = settings.sample ? undefined : new ToilProjectAgents(settings.dataDir);
+  // What each toil project lets an agent do, and its saved project instructions (#697): beside the agents' file, never in the cache.
+  const taskSettings = settings.sample ? undefined : new TaskSettingsStore(settings.dataDir);
+  // Toil UI's own clones and the git it runs on them: one of each, so a clone made for Classify is the one a task's worktree is of.
+  const git = serverGit();
+  const codeService = new CodeService({ execute, dataDir: settings.dataDir, git });
   if (!settings.sample) {
     try {
       cache = await Cache.open(settings.dataDir, { retentionDays: settings.retentionDays });
@@ -126,7 +134,7 @@ async function main(): Promise<number> {
     }
     worklog = new WorklogService({ cache: () => cache!, execute });
     const pages = worklog;
-    sync = new SyncService({ cache, execute, mapOwi, onFinished: () => pages.reconcileAll(), onForget: (toilProject) => toilProjectAgents?.forget(toilProject), rereads });
+    sync = new SyncService({ cache, execute, mapOwi, onFinished: () => pages.reconcileAll(), onForget: (toilProject) => void (toilProjectAgents?.forget(toilProject), taskSettings?.forget(toilProject)), rereads });
     // The cache pruned what outlived its retention as it opened; the pages follow it.
     await worklog.reconcileAll().catch((e: unknown) => process.stderr.write(`toil-ui: couldn't fold the worklog pages again: ${e instanceof Error ? e.message : String(e)}\n`));
   }
@@ -223,20 +231,31 @@ async function main(): Promise<number> {
     const toilExecute: Execute = execute;
     const data = (toilProject: string) => cacheData(cache!, toilProject);
     const precondition = takesPrecondition(registry.commands);
-    const queue = new AssignmentQueue({
+    const task = async (toilProject: string) => taskSettings!.withStorage(toilProject, await codeService.repoCount(toilProject));
+    // The newest plan a Plan run of an item left with Toil UI, wherever it was meant to go: what Implement falls back to, saying so.
+    const ownPlan = (toilProject: string, item: string) => queue.all().find((a) => a.toilProject === toilProject && a.item === item && a.mode === 'plan' && a.plan?.text)?.plan ?? null;
+    const actions = taskActions({ dataDir, execute, code: codeService, git, items: (toilProject) => data(toilProject)?.items() ?? null, task, ownPlan });
+    const queue: AssignmentQueue = new AssignmentQueue({
       keeper: fileKeeper(dataDir, problems),
-      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
+      runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, code: codeService, git, task, ownPlan, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
       items: (toilProject) => data(toilProject)?.items() ?? null,
       people: async (toilProject) => {
         const e = await execute('projects show', { toilProject }, { readOnly: true, caller: CALLER });
         return e.ok ? readPeople((e.data as { toilProject?: unknown } | null)?.toilProject).people : [];
       },
-      repos: (toilProject) => reposOf(execute, toilProject),
+      repos: (toilProject) => codeService.taskRepos(toilProject),
+      task,
+      findings: actions.findings,
+      commit: actions.commit,
+      push: actions.push,
+      keepPlan: actions.keepPlan,
       // The one write an assignment makes, and only on a person's Apply: toil's own command, through its own gate, labelled with the assignment,
       // and refused by toil if the item changed after the read the proposal was based on (#667).
       // A write that may have landed (it worked, or toil stopped waiting) is read back by key at the next sync, before the rules judge the item again.
       apply: async (a, p) => {
-        const done = await toilExecute(p.command!, { ...withPrecondition(precondition, p.command!, p.input!, p.basedOn), allowWrite: true }, { caller: CALLER, actor: actorOf(a.id) });
+        // A plan's attachment is a file of Toil UI's own: toil reads it from the one folder it is in, and nowhere else.
+        const item = p.id.endsWith(PLAN_PROPOSAL) ? data(a.toilProject)?.items().find((i) => i.id === a.item) : undefined;
+        const done = await toilExecute(p.command!, { ...withPrecondition(precondition, p.command!, p.input!, p.basedOn), allowWrite: true }, { caller: CALLER, actor: actorOf(a.id), ...(item && typeof p.input?.inputFile === 'string' ? { workspace: planWorkspace(dataDir, a.toilProject, item) } : {}) });
         if (done.ok || done.error.code === 'TIMEOUT' || done.error.code === 'CANCELLED') rereads.mark(a.toilProject, [a.item]);
         return done;
       },
@@ -256,6 +275,9 @@ async function main(): Promise<number> {
         saveAssignSettings(dataDir, checked);
         return checked;
       },
+      // Only a person's press reaches these: the page's own routes, behind the cookie. No agent has a tool that does.
+      saveTask: (toilProject, input) => taskSettings!.set(toilProject, input),
+      draftInstructions: instructionsDrafter({ host, code: codeService, timeLimitMs: () => queueSettings(dataDir).timeLimitMinutes * 60_000 }),
     };
   } else {
     const sample = sampleQueue();
@@ -290,7 +312,7 @@ async function main(): Promise<number> {
             sync!.running
               ? { message: `A sync is running, so ${toilProject} can't be renamed until it ends.`, fix: 'Wait for the Sync panel to say the sync finished, then rename it.' }
               : assignments.queue.runningIn(toilProject)
-                ? { message: `An assignment of ${toilProject} is running, so it can't be renamed until it ends.`, fix: 'Wait for it to finish, or stop it from its page, then rename the Toil project.' }
+                ? { message: `An agent run of ${toilProject} is under way, so it can't be renamed until it ends.`, fix: 'Wait for it to finish, or stop it from its card on the board, then rename the Toil project.' }
                 : hiddenBlockers?.renameBlocked(toilProject)
                   ? { message: `${hiddenBlockers.renameBlocked(toilProject)} It can't be renamed until that ends.`, fix: 'Wait for it to finish, then rename the Toil project.' }
                   : null,
@@ -304,8 +326,16 @@ async function main(): Promise<number> {
               }
             };
             step('its cache', () => cache!.rename(from, to));
-            step('its assignments', () => assignments.queue.renameToilProject(from, to));
+            // The code first: the records then take the folders' new paths.
+            let movedPath: ((path: string) => string) | undefined;
+            step('its copies of the code and its plans', () => {
+              // The queue refuses below while a run is under way; the folders must not move under that run first.
+              if (assignments.queue.runningIn(from)) throw new Error('an agent run started while the rename was under way');
+              movedPath = codeService.rename(from, to);
+            });
+            step('its assignments', () => assignments.queue.renameToilProject(from, to, movedPath));
             step('its AI agent', () => toilProjectAgents?.rename(from, to));
+            step('its agent settings', () => taskSettings?.rename(from, to));
             step('its hidden-blocker dismissals', () => hiddenBlockers?.rename(from, to));
             // The pages are folded again under the new name, and the old name's folder, which no toil project holds now, goes.
             await worklog!.reconcileAll().catch((e: unknown) => problems.push(`Toil UI couldn't fold the worklog again under ${to}: ${e instanceof Error ? e.message : String(e)}`));
@@ -341,7 +371,7 @@ async function main(): Promise<number> {
     assignments,
     // Sorting work into categories (#566): toil's own classify commands with the chosen agent, or the sample's script, which writes nothing.
     ...(hiddenBlockers ? { hiddenBlockers } : {}),
-    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, ...(toilProjectAgents ? { memory: toilProjectAgents } : {}), cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids), code: new CodeService({ execute, dataDir: settings.dataDir }), synced: (toilProject) => (cache!.states().some((s) => s.name === toilProject) ? { items: cache!.items(toilProject), changes: pullRequestsOf(cache!.changes(toilProject)) } : null) }) : sampleBackend(),
+    classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, ...(toilProjectAgents ? { memory: toilProjectAgents } : {}), cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids), code: codeService, synced: (toilProject) => (cache!.states().some((s) => s.name === toilProject) ? { items: cache!.items(toilProject), changes: pullRequestsOf(cache!.changes(toilProject)) } : null) }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
     board: cache ? new BoardService({ execute, takes: takesPrecondition(registry.commands), written: (toilProject, item) => rereads.mark(toilProject, [item], { statusOnly: true }) }) : sampleBoard(),
     standards,

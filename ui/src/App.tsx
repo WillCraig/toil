@@ -42,7 +42,6 @@ import { markLooked, renameLooked } from './looked.ts';
 import { health } from './model/sprint.ts';
 import { rememberSprint, renameSprint, splashDataFor } from './moments/splash-data.ts';
 import { ItemView } from './views/Item.tsx';
-import { AssignmentView } from './views/Assignment.tsx';
 import { startReadyWith } from './assign/start.ts';
 import type { AssignmentsApi } from './assign/model.ts';
 import { memoryAnalyses, type AnalysesApi } from './analyses.ts';
@@ -127,16 +126,16 @@ type RouteOf =
   /** A workflow job's own page (#532): `#/project/<name>/job/<review|ship|diagram>?target=<change id or repository>`. */
   | { view: 'job'; toilProject: string; job: JobId; target: string | null }
   /** The architecture diagram (#582), one step in from the Summary: `#/project/<name>/summary/diagram[/<view>]`. */
-  | { view: 'diagram'; toilProject: string; key: string | null }
-  /** One agent assignment (#293). */
-  | { view: 'assignment'; toilProject: string; id: string };
+  | { view: 'diagram'; toilProject: string; key: string | null };
 
 /**
  * A route, and on any toil project page the item its drawer shows (#494): `?item=<owi id>` after the path, so the peek has an address of its own.
  * `items` is the drawer that lists several items (#567: `?items=<how to find them>`, model/drill.ts) and `filters` the period and dimension
  * filters the address carries (filters.ts); both ride along on any toil project page, so a drawer opening or closing never drops a filter.
+ * `agent` is the drawer for one agent's work on an item (#697: `?agent=<assignment id>`), which took the assignment page's place: it opens
+ * over the board, or over whichever of the toil project's pages the person was on, the item's own page included.
  */
-export type Route = RouteOf & { peek?: string; items?: string; filters?: Filters };
+export type Route = RouteOf & { peek?: string; items?: string; filters?: Filters; agent?: string };
 
 /**
  * Addresses from before dossiers were renamed (#555), kept so a bookmark or a link in a chat still lands: `#/dossier/<name>/…` is
@@ -154,7 +153,9 @@ export function upgradeHash(hash: string): string {
     .replace(/^(#\/project\/[^/?]+)\/analyses(?=\/|\?|$)/, '$1/summary/briefings')
     // Creating a Toil project has its own short wizard; the two addresses that used to open the first-run wizard's project step go there.
     .replace(/^#\/setup\/project(?=\/|\?|$)/, '#/new-project')
-    .replace(/^#\/settings\/projects\/\+new(?=\/|\?|$)/, '#/new-project');
+    .replace(/^#\/settings\/projects\/\+new(?=\/|\?|$)/, '#/new-project')
+    // An assignment had a page of its own (#293); it is a drawer over the board now (#697), so a bell entry or a bookmark still lands.
+    .replace(/^(#\/project\/[^/?]+)\/assignment\/([^/?]+)(?:\?(.*))?$/, (_, project: string, id: string, query?: string) => `${project}/board?agent=${id}${query ? `&${query}` : ''}`);
 }
 
 /**
@@ -176,10 +177,13 @@ export function parseRoute(rawHash: string): Route {
   const query = at < 0 ? null : new URLSearchParams(hash.slice(at + 1));
   const peek = query?.get('item') ?? null;
   if (route.view === 'job') return { ...route, target: query?.get('target') || null };
-  if (!('toilProject' in route) || route.view === 'item') return route;
+  if (!('toilProject' in route)) return route;
+  const agent = query?.get('agent') || null;
+  // An item's own page takes no item drawer over itself, but an agent's work on it opens beside it.
+  if (route.view === 'item') return agent ? { ...route, agent } : route;
   const items = query?.get('items') || null;
   const filters = query ? parseFilters(query) : null;
-  return { ...route, ...(peek ? { peek } : {}), ...(items ? { items } : {}), ...(filters && (filters.where.length > 0 || filters.from || filters.to) ? { filters } : {}) };
+  return { ...route, ...(peek ? { peek } : {}), ...(items ? { items } : {}), ...(agent ? { agent } : {}), ...(filters && (filters.where.length > 0 || filters.from || filters.to) ? { filters } : {}) };
 }
 
 /** A path part, decoded; a malformed escape is kept as typed, so the page says it found nothing by that name. */
@@ -216,7 +220,6 @@ function parsePath(hash: string): RouteOf {
   if (parts[0] === 'project' && parts[1]) {
     const toilProject = decodeURIComponent(parts[1]);
     if (parts[2] === 'item' && parts[3]) return { view: 'item', toilProject, id: decodeURIComponent(parts.slice(3).join('/')) };
-    if (parts[2] === 'assignment' && parts[3]) return { view: 'assignment', toilProject, id: decodeURIComponent(parts[3]) };
     if (parts[2] === 'job' && parts[3] && jobForSegment(parts[3])) return { view: 'job', toilProject, job: jobForSegment(parts[3])!, target: null };
     if (parts[2] === 'summary' && parts[3] === 'diagram') return { view: 'diagram', toilProject, key: parts[4] ? decodeKept(parts[4]) : null };
     if (parts[2] === 'prs') return { view: 'prs', toilProject };
@@ -245,7 +248,7 @@ function parsePath(hash: string): RouteOf {
  * Which of a toil project's three tabs a route shows (#394, #657). The pages that are no longer tabs keep their own
  * addresses and light the tab they are a step in from: the board, what blocks what, code reviews, sorting into
  * categories, the charts, the earlier briefings and the architecture are steps in from the Summary; an item is a ticket;
- * People, Stand-up and What happened are Team's. An assignment belongs to no tab: the Agents sidebar is its home.
+ * People, Stand-up and What happened are Team's. An agent's work has no page: it is a drawer over whichever page asked for it (#697).
  */
 export function tabOf(route: Route): ToilProjectTab | null {
   switch (route.view) {
@@ -706,7 +709,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
   }, [routeKey, landing]);
   // A new page opens at its top, tabs and title in view (#657), unless the address names a place to land (an edit link's
   // target, or a ticket rule's filter, which their pages scroll to). A drawer opening or a filter changing keeps the page where it was.
-  const pageKey = JSON.stringify({ ...route, peek: undefined, items: undefined, filters: undefined });
+  const pageKey = JSON.stringify({ ...route, peek: undefined, items: undefined, filters: undefined, agent: undefined });
   const firstPage = useRef(true);
   useEffect(() => {
     if (firstPage.current) {
@@ -796,7 +799,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
   } else if (route.view === 'newProject') {
     body = <NewProject config={config ?? null} keep={newProjectKeep} />;
   } else if (route.view === 'settings') {
-    body = <Settings page={route.page} {...(route.at ? { at: route.at } : {})} classify={classifyApi} loadItems={loadItems} config={config ?? null} modelUsage={modelUsage ?? null} {...(cache ? { cache } : {})} {...(agentSettings ? { agent: agentSettings } : {})} />;
+    body = <Settings page={route.page} {...(route.at ? { at: route.at } : {})} classify={classifyApi} loadItems={loadItems} assignments={assignments ?? null} config={config ?? null} modelUsage={modelUsage ?? null} {...(cache ? { cache } : {})} {...(agentSettings ? { agent: agentSettings } : {})} />;
   } else if (route.view === 'toilProjects') {
     body = !list ? <Loader message={words('loading.toilProjects')} detail="Reading them." /> : list.ok ? <ToilProjects toilProjects={list.value.toilProjects} calls={list.value.calls} loaded={toilProjects} now={now} synced={synced ?? (preview ? null : {})} config={config ?? null} onDescribed={described} onSync={onSync} archived={list.value.archived} notice={archiveNotice} onDismissNotice={() => setArchiveNotice(null)} {...(config && canArchive(config) ? { onArchive: archive } : {})} /> : failure(list.message);
   } else if (!current) {
@@ -813,8 +816,8 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
           <AnalyzeAfterSync syncedAt={syncedAt ?? null} />
           <ClassifyProvider>
           <HiddenBlockersScope api={hiddenBlockers ?? null}>
-          <ToilProjectShell tab={tabOf(route)} team={teamOf(route)} back={backOf(route)} peek={route.peek ?? null} items={route.items ?? null} heading={route.view === 'dashboard'}>
-            {route.view === 'item' ? <ItemView id={route.id} /> : route.view === 'assignment' ? <AssignmentView id={route.id} /> : route.view === 'job' ? <JobPage id={route.job} target={route.target} /> : route.view === 'diagram' ? <Diagram viewKey={route.key} /> : route.view === 'prs' ? <PullRequests /> : route.view === 'people' ? <People /> : route.view === 'charts' ? <Charts dashboard={route.dashboard ?? null} /> : route.view === 'briefings' ? <Analyses {...(route.id ? { open: route.id } : {})} /> : route.view === 'worklog' ? <Worklog api={worklog ?? null} day={route.day} /> : route.view === 'standup' ? <Standup api={worklog ?? null} from={route.from} to={route.to} {...(route.ignored ? { ignored: route.ignored } : {})} /> : route.view === 'command-center' ? <CommandCenter /> : route.view === 'classify' ? <Classify /> : <Dashboard {...(route.tab ? { tab: route.tab } : {})} {...(route.person ? { person: route.person } : {})} />}
+          <ToilProjectShell tab={tabOf(route)} team={teamOf(route)} back={backOf(route)} peek={route.peek ?? null} items={route.items ?? null} agent={route.agent ?? null} heading={route.view === 'dashboard'}>
+            {route.view === 'item' ? <ItemView id={route.id} /> : route.view === 'job' ? <JobPage id={route.job} target={route.target} /> : route.view === 'diagram' ? <Diagram viewKey={route.key} /> : route.view === 'prs' ? <PullRequests /> : route.view === 'people' ? <People /> : route.view === 'charts' ? <Charts dashboard={route.dashboard ?? null} /> : route.view === 'briefings' ? <Analyses {...(route.id ? { open: route.id } : {})} /> : route.view === 'worklog' ? <Worklog api={worklog ?? null} day={route.day} /> : route.view === 'standup' ? <Standup api={worklog ?? null} from={route.from} to={route.to} {...(route.ignored ? { ignored: route.ignored } : {})} /> : route.view === 'command-center' ? <CommandCenter /> : route.view === 'classify' ? <Classify /> : <Dashboard {...(route.tab ? { tab: route.tab } : {})} {...(route.person ? { person: route.person } : {})} />}
           </ToilProjectShell>
           </HiddenBlockersScope>
           </ClassifyProvider>
@@ -902,7 +905,7 @@ export function App({ execute, agent, config, themeSetting, now, preview, agentS
                 </>
               ) : (
                 <>
-                  {preview ? 'Sample data' : 'Data'} read {dateTime(now)} {plain.pw('through toil, read-only.', 'without changing anything.')}
+                  {preview ? 'Sample data' : 'Data'} read {dateTime(now)} {plain.pw('through toil, changing nothing.', 'without changing anything.')}
                 </>
               )}
             </p>

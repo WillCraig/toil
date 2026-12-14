@@ -211,7 +211,12 @@ describe('an agent never points a toil project at a connection with writes on', 
     // prod has writes on, and is the default: unbinding would fall back to it.
     for (const args of [{ connection: 'prod', replace: true }, { unbind: true }, { host: 'demo.imagile.dev', replace: true }]) {
       const refused = await mcp(d, 'projects_link', { toilProject: 'payments', area: 'demo-context', ...args });
-      expect(refused.envelope.error, JSON.stringify(args)).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('connection prod, which has writes on') });
+      expect(refused.envelope.error, JSON.stringify(args)).toMatchObject({
+        code: 'WRITE_DISABLED',
+        // MCP has no person to answer for the call, so the binding stays where one is: the CLI, or Toil UI (#697).
+        message: "Over MCP, or over the API with no person answering, a toil project can't be made to select connection prod, which has writes on: that binding is a person's decision, made on the CLI or in Toil UI.",
+        fix: expect.stringContaining('toil connections writes prod off'),
+      });
     }
     // A non-default environment's binding never decides a call: one with --env picks its connection by that input itself.
     ok(await mcp(d, 'projects_env', { toilProject: 'payments', env: 'prod', area: 'demo-context', connection: 'prod' }));

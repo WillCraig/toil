@@ -32,7 +32,7 @@ const connectDir = join(pagesDir, 'connect');
 const components = ['SkillPage.astro', 'CommandIndex.astro', 'Crumb.astro', 'DocsCrumb.astro', 'DocsPager.astro', 'ConnectPager.astro'].map((f) => join(root, 'site', 'src', 'components', f));
 const NOT_SKILL = new Set(['docs/welcome.astro', 'connect/index.astro']);
 /** Pages that render one Markdown file from outside the skill, by the file. */
-const RENDERS = new Map([['docs/ui.astro', 'ui/README.md'], ['docs/themes.astro', 'ui/docs/themes.md'], ['docs/ui-help.astro', 'ui/docs/help.md']]);
+const RENDERS = new Map([['docs/ui.astro', 'ui/README.md'], ['docs/agents.astro', 'ui/docs/agents.md'], ['docs/themes.astro', 'ui/docs/themes.md'], ['docs/ui-help.astro', 'ui/docs/help.md']]);
 /** Pages that render only the registry's generated lists. */
 const LISTS = new Set(['docs/commands.astro']);
 /** Longest run of literal words a page may carry: a label or a heading, not a sentence of reference. */

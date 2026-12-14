@@ -45,7 +45,7 @@ import { sha256, type Fingerprints } from '../fingerprint.ts';
 import { installedVersion, installPlan, runInstall, testedVersion, type InstallPlan, type InstallRun } from './install.ts';
 import { findPackage } from './package-path.ts';
 import { agentEnv } from './env.ts';
-import { cliFor, Latest, loadSdk, nodeImporter, type Activity, type AdapterName, type Importer, type Runtime, type ServeTools, type UsageReport, type Workspace } from './runtime.ts';
+import { cliFor, Latest, loadSdk, nodeImporter, sandboxEnv, type Activity, type AdapterName, type Importer, type Runtime, type ServeTools, type UsageReport, type Workspace } from './runtime.ts';
 import { loadUsageSettings, memoryLedger, type UsageLedger } from '../usage.ts';
 import { checkAgentSettings, cliPathOf, loadAgentSettings, modelOf, saveAgentSettings, DEFAULT_AGENT_SETTINGS, ENDPOINTS, type AgentSettings } from './settings.ts';
 import { promptStyle, type StyleChoice } from './voices.ts';
@@ -61,11 +61,21 @@ export interface TaskRequest {
   system: string;
   prompt: string;
   tools: ToolSpec[];
-  /** Implement mode: the folder the agent may write in. Only an adapter whose own sandbox bounds it takes one. */
+  /** Implement and verify: the task's folder. Only an adapter whose own sandbox holds it takes one. */
   workspace: Workspace | null;
+  /** The adapter's own session to pick up again, and where it says which session a run is. */
+  resume?: string | null;
+  onSession?(id: string): void;
   signal: AbortSignal;
   onText(text: string): void;
   onActivity?(activity: Activity): void;
+}
+
+/** Why a runtime can't hold a task to its folder on this OS, or null when its CLI's own sandbox can (#697). */
+export function sandboxProblem(runtime: Pick<Runtime, 'label' | 'sandbox'> | undefined, platform: NodeJS.Platform): string | null {
+  if (!runtime) return 'Toil UI has no such adapter.';
+  if (!runtime.sandbox) return `Toil UI can't hold ${runtime.label}'s own program to a sandbox, so ${runtime.label} doesn't implement or verify.`;
+  return runtime.sandbox(platform);
 }
 
 /** One run, as `once` takes it. */
@@ -520,20 +530,21 @@ export class AgentHost implements Agent {
   async task(t: TaskRequest): Promise<{ text: string; usage: AnswerUsage; model: string | null }> {
     const runtime = this.runtimes.find((r) => r.name === t.adapter);
     if (!runtime) throw new AgentError(`Toil UI has no ${t.adapter} adapter.`, 'Choose claude, copilot or codex.');
-    if (t.workspace && !runtime.workspace) throw new AgentError(`${runtime.label} can't work in a folder through Toil UI: only Codex's own sandbox bounds its commands to one folder here.`, 'Choose Codex for implement mode.');
+    const refused = t.workspace ? sandboxProblem(runtime, this.o.platform ?? process.platform) : null;
+    if (refused) throw new AgentError(refused, 'Choose an agent the dialog offers for this step.');
     const model = modelOf(this.settings, runtime.name);
     const { text, usage } = await this.once({ ...t, runtime, turn: { id: t.chat, turn: 1 } });
     return { text, usage, model };
   }
 
-  /** The adapters, for the Assign dialog: whether each can run here, and whether it can work in a folder (implement mode). */
-  adapterChoices(): Array<{ name: AdapterName; label: string; model: string | null; problem: string | null; workspace: boolean }> {
+  /** The adapters, for the Assign dialog: whether each can run here, and why it can't work in a sandboxed folder (implement and verify), or null when it can. */
+  adapterChoices(): Array<{ name: AdapterName; label: string; model: string | null; problem: string | null; sandbox: string | null }> {
     return this.adapterOptions().options.map((a) => ({
       name: a.name as AdapterName,
       label: a.label,
       model: a.model,
       problem: a.problem,
-      workspace: this.runtimes.find((r) => r.name === a.name)?.workspace === true,
+      sandbox: sandboxProblem(this.runtimes.find((r) => r.name === a.name), this.o.platform ?? process.platform),
     }));
   }
 
@@ -703,9 +714,12 @@ export class AgentHost implements Agent {
         cli,
         workDir,
         workspace: s.workspace,
+        ...(s.resume ? { resume: s.resume } : {}),
+        ...(s.onSession ? { onSession: s.onSession } : {}),
         dataDir: this.o.dataDir,
-        // Only what this CLI needs: never toil's variables, GITHUB_TOKEN or CI tokens (env.ts).
-        env: agentEnv(env, runtime.name),
+        // Only what this CLI needs: never toil's variables, GITHUB_TOKEN or CI tokens (env.ts). A task in a sandbox keeps its
+        // temp files and tool caches in its own temp folder, the only place beside the worktree it may write.
+        env: { ...agentEnv(env, runtime.name), ...(s.workspace ? sandboxEnv(s.workspace.temp) : {}) },
         signal: stop.signal,
         onText: (text) => {
           alive();

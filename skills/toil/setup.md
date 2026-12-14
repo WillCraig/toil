@@ -16,7 +16,9 @@ in order, and say what you are about to do before each one that changes anything
   repeat it, and send them to the step that enters it themselves. Suggest they revoke
   it, because it is now in a transcript.
 - Create a connection only after the person says yes to its name, area and URL.
-- `writes` stays off. You never turn it on; the person does (step 7).
+- `writes` stays off on every connection you create. You never turn it on; the person
+  does (step 7). A connection the person makes themselves, in Toil UI or at their own
+  terminal, starts with writes on: tell them so, and how to make it read-only (step 7).
 
 ## 0. Is toil installed?
 
@@ -29,7 +31,9 @@ for other projects or agents, `toil skill install --allow-write` (`install.md`).
 Ask this before anything else, and let the person choose:
 
 > Do you want Toil UI? It is a local web dashboard on your toil projects, and its Settings
-> page is where you can type your credentials instead of in a terminal.
+> page is where you can type your credentials instead of in a terminal. From its board you
+> can also give a work item to an AI agent to plan, build and check, with every change
+> waiting for your press.
 
 Everything after this follows the answer. Toil UI is optional, and toil works the same
 without it.
@@ -84,7 +88,7 @@ toil connections add imagile-jira --area jira --set baseUrl=https://jira.imagile
 ```
 
 For Atlassian Cloud, also set `deployment=cloud`, `email=<their account email>` and the
-`<site>.atlassian.net` URL, as the table says. It asks nothing, stores no secret and leaves writes off. A secret key in `--set` is
+`<site>.atlassian.net` URL, as the table says. It asks nothing, stores no secret and leaves writes off, which is how every connection an agent creates starts. A secret key in `--set` is
 refused. A setting the person has to look up goes in the same way: Alation's `userId` is
 shown nowhere on its screens, only as the number in the address of their profile page
 (`102` in `…/user/102/`), so ask them to open their profile and read it off the address bar. The result lists the secrets this connection cannot work without. A secret the area
@@ -133,9 +137,13 @@ Run one read per connected area, small and read-only, for example
 `toil github pr list --limit 5` or `toil jira issue search --limit 5`, using the
 toil project's context. Report what each returned, what is connected, and what is left.
 
-Tell the person that every connection is read-only. If they ever want a write, they
+Tell the person which connections can write: run `toil connections list` and read each
+one's `writes`. Every connection you created is read-only. One they made themselves, in
+Toil UI or with `toil connections add` in their own terminal, started with writes on,
+and `toil connections writes <name> off`, or **Make read only** in Toil UI's Settings,
+makes it read-only at any time. If they ever want a write on a read-only connection, they
 turn it on themselves with `toil connections writes <name> on`, which asks them to
-type the connection's name, and every write call still needs `--allow-write`. Don't turn
+type the connection's name. Either way every write call still needs `--allow-write`. Don't turn
 it on for them, and make only writes they ask for.
 
 ## 8. MCP, if they want it

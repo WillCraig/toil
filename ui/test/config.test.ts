@@ -212,9 +212,10 @@ describe('connections, through toil', () => {
   it('adds, lists, tests, defaults, turns writes on and off, replaces the secret and removes, the secret never coming back', async () => {
     const { config } = await serve();
     const added = await config('connections add', { name: 'corp-jira', area: 'jira' }, { answers: jiraAnswers(), secrets: { apiToken: SECRET } });
-    expect(added).toMatchObject({ status: 200, envelope: { ok: true, data: { name: 'corp-jira', area: 'jira', secrets: { apiToken: 'store' } } } });
+    // A connection a person adds from the page starts with writes on (#697), and toil's answer says so.
+    expect(added).toMatchObject({ status: 200, envelope: { ok: true, data: { name: 'corp-jira', area: 'jira', secrets: { apiToken: 'store' }, writes: true } } });
     expect(secrets.entries.get('corp-jira.apiToken')).toBe(SECRET);
-    expect(JSON.parse(fileText()).connections['corp-jira']).toEqual({ area: 'jira', baseUrl: 'https://jira.imagile.dev', apiToken: 'keychain:corp-jira.apiToken' });
+    expect(JSON.parse(fileText()).connections['corp-jira']).toEqual({ area: 'jira', baseUrl: 'https://jira.imagile.dev', apiToken: 'keychain:corp-jira.apiToken', writes: true });
     await config('connections add', { name: 'other-jira', area: 'jira' }, { answers: jiraAnswers('https://jira2.imagile.dev'), secrets: { apiToken: SECOND } });
 
     const listed = await config('connections list');
@@ -236,7 +237,11 @@ describe('connections, through toil', () => {
 
     expectEnvelope(await config('connections default', { name: 'other-jira' }, { answers: {} })).toMatchObject({ ok: true, data: { previous: 'corp-jira' } });
 
-    // Writes on: the typed name is the command's own gate. A mismatch changes nothing.
+    // Read only is one call with nothing typed: what Make read only presses.
+    expectEnvelope(await config('connections writes', { name: 'corp-jira', state: 'off' })).toMatchObject({ ok: true, data: { writes: false, changed: true } });
+    // Off is the key's absence in the file, which is what a connection read as before #697 too.
+    expect(JSON.parse(fileText()).connections['corp-jira'].writes).toBeUndefined();
+    // Writes back on: the typed name is the command's own gate. A mismatch changes nothing.
     const mistyped = await config('connections writes', { name: 'corp-jira', state: 'on' }, { answers: { 'confirm-name': 'corp-jria' } });
     expect(mistyped.envelope).toMatchObject({ ok: false, error: { code: 'CANCELLED' } });
     const unanswered = await config('connections writes', { name: 'corp-jira', state: 'on' });
@@ -261,7 +266,7 @@ describe('connections, through toil', () => {
     expect(new Set(lines.map((l) => `${l.via} ${l.caller}`))).toEqual(new Set(['api toil-ui']));
     expect(lines.map((l) => l.command)).toEqual([
       'connections add', 'connections add', 'connections list', 'connections test', 'connections default',
-      'connections writes', 'connections writes', 'connections writes', 'connections writes', 'connections writes', 'connections login', 'connections remove',
+      'connections writes', 'connections writes', 'connections writes', 'connections writes', 'connections writes', 'connections writes', 'connections login', 'connections remove',
     ]);
     sweep();
   });
@@ -273,7 +278,7 @@ describe('connections, through toil', () => {
     const answers = { confirm: 'y', ...Object.fromEntries(fields.filter((f) => !f.secret).map((f) => [`setting:${f.name}`, f.name === 'baseUrl' ? 'https://openshift.imagile.dev' : ''])) };
     const added = await config('connections add', { name: 'ocp-lab', area: 'openshift' }, { answers, secrets: { token: '' } });
     expect(added.envelope).toMatchObject({ ok: true, data: { name: 'ocp-lab', area: 'openshift', secrets: {} } });
-    expect(JSON.parse(fileText()).connections['ocp-lab']).toEqual({ area: 'openshift', baseUrl: 'https://openshift.imagile.dev' });
+    expect(JSON.parse(fileText()).connections['ocp-lab']).toEqual({ area: 'openshift', baseUrl: 'https://openshift.imagile.dev', writes: true });
     expect(secrets.entries.size).toBe(0);
   });
 
@@ -304,7 +309,7 @@ describe('Toil projects, through toil', () => {
     expect(file).toMatchObject({ name: 'payments', jira: { connection: 'corp-jira', project: 'PAY', projects: ['FEES'], fields: { storyPoints: 'customfield_10002' } } });
 
     expect((await config('projects list')).envelope.data.toilProjects.map((d: { name: string }) => d.name)).toEqual(['payments']);
-    expectEnvelope(await config('projects show', { toilProject: 'payments' })).toMatchObject({ ok: true, data: { areas: { jira: { connection: { value: 'corp-jira' }, writes: false, inputs: { project: 'PAY' } } } } });
+    expectEnvelope(await config('projects show', { toilProject: 'payments' })).toMatchObject({ ok: true, data: { areas: { jira: { connection: { value: 'corp-jira' }, writes: true, inputs: { project: 'PAY' } } } } });
     expectEnvelope(await config('projects check', { toilProject: 'payments' })).toMatchObject({ ok: true, data: { ok: true } });
     sweep();
   });
@@ -345,15 +350,25 @@ describe('Toil projects, through toil', () => {
     sweep();
   });
 
-  it("refuses, from the page as over MCP, a link to a connection with writes on: that one is a person's, on the CLI", async () => {
+  it('links a connection with writes on from the page, where a person presses; the same call with no person is refused, as over MCP (#697)', async () => {
     const { config } = await serve();
     await config('connections add', { name: 'corp-jira', area: 'jira' }, { answers: jiraAnswers(), secrets: { apiToken: SECRET } });
+    // Not its area's main connection, and writes on since a person added it: the binding toil guards.
     await config('connections add', { name: 'admin-jira', area: 'jira' }, { answers: jiraAnswers('https://jira2.imagile.dev'), secrets: { apiToken: SECOND } });
-    await config('connections writes', { name: 'admin-jira', state: 'on' }, { answers: { 'confirm-name': 'admin-jira' } });
+    expect(JSON.parse(fileText()).connections['admin-jira'].writes).toBe(true);
     await config('projects init', { name: 'payments' });
-    const linked = await config('projects link', { toilProject: 'payments', area: 'jira', connection: 'admin-jira' });
-    expectEnvelope(linked).toMatchObject({ ok: false, error: { code: 'WRITE_DISABLED' } });
-    expect(JSON.parse(readFileSync(join(home, '.toil', 'projects', 'payments.json'), 'utf8')).jira).toBeUndefined();
+    const projectFile = () => JSON.parse(readFileSync(join(home, '.toil', 'projects', 'payments.json'), 'utf8'));
+    // toil's API with nobody answering for the call: refused, and nothing saved.
+    const alone = await execute('projects link', { toilProject: 'payments', area: 'jira', connection: 'admin-jira' }, { caller: 'toil-ui' });
+    expect(alone).toMatchObject({ ok: false, error: { code: 'WRITE_DISABLED', message: expect.stringContaining('over the API with no person answering') } });
+    expect(projectFile().jira).toBeUndefined();
+    // The page's call carries its person, so the link is theirs to make.
+    expectEnvelope(await config('projects link', { toilProject: 'payments', area: 'jira', connection: 'admin-jira' })).toMatchObject({ ok: true });
+    expect(projectFile().jira).toMatchObject({ connection: 'admin-jira' });
+    // Made read only in one call, the link stands and nothing can write through it.
+    expectEnvelope(await config('connections writes', { name: 'admin-jira', state: 'off' })).toMatchObject({ ok: true, data: { writes: false } });
+    expectEnvelope(await config('projects show', { toilProject: 'payments' })).toMatchObject({ ok: true, data: { areas: { jira: { connection: { value: 'admin-jira' }, writes: false } } } });
+    sweep();
   });
 
   it('runs the reads read-only: a change named as a read is still refused by toil', async () => {

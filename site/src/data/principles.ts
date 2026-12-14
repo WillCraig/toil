@@ -18,8 +18,8 @@ export const principles: Principle[] = [
   {
     n: '02',
     title: 'Safe by default when an agent is driving',
-    body: 'Reads are free. Anything that writes — to a database, a ticket, a pull request — needs your standing opt-in in config and an explicit flag on the call.',
-    forYou: 'An agent cannot discover a write tool you have not turned on.',
+    body: 'Reads are free. Anything that writes — to a database, a ticket, a pull request — needs writes on for the connection and an explicit flag on the call, or your press. A connection you create starts with writes on, and one command or one press makes it read-only; one an agent or CI sets up starts read-only.',
+    forYou: 'An agent never turns writes on, and no write happens without the flag or your press.',
   },
   {
     n: '03',

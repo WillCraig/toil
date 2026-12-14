@@ -5,8 +5,9 @@ description: Rules for toil's `db` area and its database providers (PostgreSQL, 
 
 # Databases
 
-- **Read-only by default**, per **Writes** in CLAUDE.md: `writes: true` on the
-  connection and `--allow-write` on the call.
+- **Reads stay reads; a write needs both halves of the gate**, per **Writes** in
+  CLAUDE.md: `writes: true` on the connection (which one a person creates starts with,
+  and an agent's, env-only or imported one doesn't) and `--allow-write` on the call.
 - Statements run in a read-only transaction or session where the engine supports it,
   then rolled back. Do not rely on parsing SQL to decide whether it writes.
 - Every query has a row cap (default 100) and a timeout, returns a cursor for paging,

@@ -60,15 +60,17 @@ interface ListedProject {
   name: string;
 }
 
-/** Toil refuses a link to a connection with writes on unless it is its tool's main one, so the wizard doesn't offer it. */
-const linkable = (c: ConnectionRow) => !c.writes || c.isDefault;
-
-/** The connection each area would use by default: its main one, else the first one a link may name. */
+/**
+ * The connection each area would use by default: its main one, else its first. Every connection may be linked
+ * from here, one that allows changes included (#697): a connection a person makes starts that way, its row says
+ * which kind it is, and toil takes the link because the person at this page is the one making it (the server
+ * passes them as the call's `person`).
+ */
 function defaultPicks(connections: ConnectionRow[]): string[] {
   const areas = [...new Set(connections.map((c) => c.area))];
   return areas.flatMap((a) => {
     const rows = connections.filter((c) => c.area === a);
-    const one = rows.find((r) => r.isDefault) ?? rows.find(linkable);
+    const one = rows.find((r) => r.isDefault) ?? rows[0];
     return one ? [one.name] : [];
   });
 }
@@ -274,7 +276,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
                       {connections.map((c) => (
                         <li key={c.name} className="setup__tool">
                           <label>
-                            <input type="checkbox" checked={chosen.includes(c.name) && !toolsLater} disabled={!linkable(c)} onChange={() => toggleTool(c)} data-new-project-tool={c.name} />
+                            <input type="checkbox" checked={chosen.includes(c.name) && !toolsLater} onChange={() => toggleTool(c)} data-new-project-tool={c.name} />
                             <span>
                               <strong>{toolName(c.area)}</strong>
                               <span className="note">
@@ -282,11 +284,6 @@ export function NewProject({ config, keep }: NewProjectProps) {
                                 {c.isDefault ? ', the main one' : ''}
                                 {c.writes ? ', changes allowed' : ', can only read'}
                               </span>
-                              {!linkable(c) && (
-                                <span className="tag" title="This link allows changes, so it can't be added from here. Link it yourself where you set up your tools.">
-                                  Can't link here
-                                </span>
-                              )}
                             </span>
                           </label>
                           {c.name === firstJira && <JiraKeyField value={jiraKey} onChange={setJiraKey} attr="data-new-project-jira-key" />}
@@ -309,7 +306,7 @@ export function NewProject({ config, keep }: NewProjectProps) {
                   <li>{toolLinks.length ? `Tools: ${toolLinks.map((l) => `${toolName(l.area)} through ${l.connection}${l.set?.length ? ` (${JIRA_KEY_LABEL} ${jiraKey.trim()})` : ''}`).join(', ')}.` : 'No tools linked yet.'}</li>
                 </ul>
                 <p className="note" data-new-project-writes="">
-                  Creating it saves one small file of your own on this computer. Nothing is saved in any folder or repository you list, and each link keeps its own rule on whether it may make changes.
+                  Creating it saves one small file of your own on this computer. Nothing is saved in any folder or repository you list. Each link keeps its own rule on whether it may make changes: where they are allowed, every change still waits for your press, and Make read only, on the connection in Settings, turns them off.
                 </p>
                 {running && (
                   <p role="status" className="note" data-new-project-progress="">

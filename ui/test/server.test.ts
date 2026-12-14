@@ -354,6 +354,24 @@ describe('the checks on the door', () => {
     expect((JSON.parse(res.body) as Envelope).ok).toBe(true);
   });
 
+  it('answers a path of slashes as a path of its own, never with a 500', async () => {
+    const { origin } = await start();
+    // `//` alone is no address at all to URL, and `//host/x` another host's: both are only paths here.
+    const at = new URL(origin);
+    const raw = (path: string) =>
+      new Promise<number>((resolve, reject) => {
+        // node:http's client sends the path as given, which fetch and URL would tidy first.
+        const req = request({ host: at.hostname, port: at.port, path, method: 'GET', headers: { host: at.host } }, (res) => (res.resume(), resolve(res.statusCode!)));
+        req.on('error', reject);
+        req.end();
+      });
+    for (const path of ['//', '//elsewhere.imagile.dev/api/info', '///']) {
+      const status = await raw(path);
+      expect(status, path).toBeGreaterThanOrEqual(400);
+      expect(status, path).toBeLessThan(500);
+    }
+  });
+
   it('never sends a CORS header, even when asked, and refuses the preflight', async () => {
     const { origin } = await start();
     const preflight = await send(origin, '/api/execute', { method: 'OPTIONS', headers: { origin: 'https://rebind.imagile.dev', 'access-control-request-method': 'POST', 'access-control-request-headers': 'content-type' } });

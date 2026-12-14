@@ -63,7 +63,7 @@ export function ServerStale({ load }: { load: (() => Promise<ServerStatus | null
   if (!status?.stale) return null;
   return (
     <p className="banner banner--stale" role="status" data-server-stale="">
-      <strong>Toil UI is out of date.</strong> {status.stale} Running chats and assignments started on the older one. Stop it with Ctrl+C where it runs, then start it again: <code className="any-break">{status.restart}</code>
+      <strong>Toil UI is out of date.</strong> {status.stale} Running chats and agent runs started on the older one. Stop it with Ctrl+C where it runs, then start it again: <code className="any-break">{status.restart}</code>
     </p>
   );
 }

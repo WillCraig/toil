@@ -74,8 +74,8 @@ export function checkAssignSettings(input: unknown): AssignSettings {
   const extra = Object.keys(o).filter((k) => k !== 'concurrent' && k !== 'timeLimitMinutes');
   if (extra.length) throw new AssignError(`The assignment settings have no ${extra.map((k) => JSON.stringify(k)).join(', ')}.`, shape);
   const whole = (v: unknown, max: number) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= max;
-  if (!whole(o.concurrent, MAX_CONCURRENT)) throw new AssignError(`concurrent is how many assignments run at once, a whole number from 1 to ${MAX_CONCURRENT}.`, shape);
-  if (!whole(o.timeLimitMinutes, MAX_TIME_LIMIT_MINUTES)) throw new AssignError(`timeLimitMinutes is how long one assignment may run, a whole number of minutes from 1 to ${MAX_TIME_LIMIT_MINUTES}.`, shape);
+  if (!whole(o.concurrent, MAX_CONCURRENT)) throw new AssignError(`concurrent is how many agent runs go at once, a whole number from 1 to ${MAX_CONCURRENT}.`, shape);
+  if (!whole(o.timeLimitMinutes, MAX_TIME_LIMIT_MINUTES)) throw new AssignError(`timeLimitMinutes is how long one agent run may take, a whole number of minutes from 1 to ${MAX_TIME_LIMIT_MINUTES}.`, shape);
   return { concurrent: o.concurrent as number, timeLimitMinutes: o.timeLimitMinutes as number };
 }
 
@@ -91,13 +91,13 @@ export function loadAssignSettings(dataDir: string): AssignSettings {
     text = readFileSync(file, 'utf8');
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { ...DEFAULT_ASSIGN_SETTINGS };
-    throw new AssignError(`Toil UI couldn't read ${file}: ${(e as Error).message}`, "Check the file's permissions; assignments won't start until their limits can be read.");
+    throw new AssignError(`Toil UI couldn't read ${file}: ${(e as Error).message}`, "Check the file's permissions; agent runs won't start until their limits can be read.");
   }
   try {
     return checkAssignSettings(JSON.parse(text));
   } catch (e) {
     const why = e instanceof AssignError ? e.message : "it isn't JSON";
-    throw new AssignError(`${file}: ${why}`, 'Save the limits again in the Agents lane, which rewrites it, or delete the file for one at a time and 20 minutes each.');
+    throw new AssignError(`${file}: ${why}`, 'Save the limits again under Limits in the AI agents panel, which rewrites it, or delete the file for one at a time and 20 minutes each.');
   }
 }
 

@@ -12,7 +12,10 @@
  * and the server hands them to toil as the call's `person`. A secret goes from
  * a password field to toil's login path, which keeps it in the OS credential
  * store. It is never kept by the page after the call, never logged, and never
- * sent back. Turning writes on needs the connection's name typed, exactly as
+ * sent back. A connection added here starts with writes on (the maintainer's
+ * call, 2026-12-14, #697), because the person at the page made it; Make read
+ * only is one call with nothing typed (`connections writes <name> off`), and
+ * turning writes back on needs the connection's name typed, exactly as
  * `toil connections writes <name> on` asks for it.
  *
  * The site preview passes a fixture (src/fixtures/config.ts) that reads sample

@@ -121,6 +121,9 @@ export async function openBrowser(executable, { gpu = false } = {}) {
     async close() {
       cdp.close();
       chrome.kill();
+      // Chrome's crash handler, and on some machines its updater, inherit this pipe and outlive Chrome: left open, it
+      // keeps the script from exiting after its last line. Our end is closed here; theirs is theirs.
+      chrome.stderr.destroy();
       // Chrome on Windows can hold its profile's files for a moment after it's killed.
       for (let attempt = 0; attempt < 10; attempt++) {
         await wait(300);

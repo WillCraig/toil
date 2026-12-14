@@ -1,8 +1,10 @@
 /* Agent assignments (#293): the Assign dialog, the Agents sidebar, and the
-   assignment page. Colours come from the active theme's tokens. */
+   agent drawer (#697), where the assignment page went. Colours come from the active theme's tokens. */
 
 .assign-form { display: grid; gap: 1rem; padding: 1.25rem; min-width: 0; }
 .assign-form h2 { font-size: 1.25rem; }
+/* The consent screen's heading takes focus when it replaces the form; a heading is no control, so it draws no ring. */
+.assign-form h2:focus { outline: none; }
 .assign-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; }
 
 .assign-state { display: inline-flex; align-items: center; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid currentColor; font-size: 0.75rem; font-weight: 600; background: var(--raised); white-space: nowrap; }
@@ -79,3 +81,58 @@
 .assign-kinds { display: grid; gap: 0.25rem; margin: 0; padding: 0; list-style: none; }
 .assign-kind > summary { min-height: 44px; flex-wrap: wrap; gap: 0.25rem 0.5rem; border-radius: var(--radius); }
 .assign-kind .rows { margin-top: 0.25rem; }
+
+/* The agent's row on a board card (#697): one line, the step and what it is doing now, the way into its drawer. */
+.card-agent { display: flex; align-items: baseline; justify-content: flex-start; gap: 0.35rem; width: 100%; min-width: 0; min-height: 1.75rem; margin-top: 0.15rem; padding: 0.15rem 0.4rem; border-radius: var(--radius); font-size: 0.8125rem; font-weight: 400; line-height: 1.3; text-align: start; text-decoration: none; color: var(--ink); background: var(--bg); -webkit-user-drag: none; }
+.card-agent .agent-mark { flex: none; align-self: center; }
+.card-agent__step { flex: none; font-weight: 600; color: var(--muted); }
+.card-agent__now { flex: 1 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.card-agent__now--failed { color: var(--danger); }
+
+/* The agent drawer (#697), on the item drawer's own frame (components/briefing.css): wider beside the view, since it holds a diff. */
+/* The view keeps room for a three-column board (52rem); the drawer takes what is left, between an item drawer's width and one a diff reads well in. */
+.toil-project-shell[data-side][data-agent] .toil-project-body { grid-template-columns: minmax(0, 1fr) clamp(22rem, calc(100% - 52rem), 40rem); }
+.toil-project-shell:not([data-wide-sidebar]) .agent-drawer { width: min(40rem, 100%); }
+.agent-drawer h3 { margin: 0; font-size: 1rem; }
+.agent-drawer .item-meta { margin: 0; overflow-wrap: anywhere; }
+/* A part of the header line and the dot that ends it wrap as one, so no line starts with a dot. */
+.agent-meta__part { white-space: nowrap; }
+.agent-drawer .assign-actions:empty, .agent-drawer .assign-actions:has(> .note:only-child:empty) { display: none; }
+.agent-part, .agent-summary, .agent-live, .agent-ask { display: grid; gap: 0.5rem; min-width: 0; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.agent-part p, .agent-summary p, .agent-ask p, .agent-live p { margin: 0; }
+.agent-outcome--done { color: var(--ok); }
+.agent-outcome--partial { color: var(--warn); }
+.agent-outcome--blocked { color: var(--danger); }
+.agent-check { margin: 0; font-size: 0.875rem; }
+.agent-drawer .assign-live { margin: 0; font-weight: 600; }
+/* The session's latest lines: a short window that follows the newest line unless the reader scrolled up. */
+.agent-stream { display: grid; gap: 0.25rem; max-height: 14rem; margin: 0; padding: 0.5rem 0.6rem; overflow-y: auto; list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.agent-stream:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.agent-stream__line--error { color: var(--danger); }
+.agent-ask__question { font-weight: 600; }
+.agent-ask__options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.agent-ask__options .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--tint-ok); }
+.agent-plan__text { max-height: 24rem; }
+.agent-next { padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.agent-push { display: grid; gap: 0.4rem; }
+/* What came of a press, beside the control that was pressed. */
+.agent-drawer .agent-said { margin: 0; }
+.agent-drawer .assign-record, .agent-drawer .assign-transcript, .agent-drawer .assign-run { margin-top: 0; }
+.agent-drawer .assign-run > summary { cursor: pointer; display: flex; align-items: center; }
+.agent-drawer .stale-block > .btn { margin-top: 0.5rem; }
+.agent-drawer .assign-run > .agent-where { margin-top: 0.25rem; }
+.agent-drawer .proposals { display: grid; gap: 0.5rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+
+/* What Toil UI found before the start, and the consent screen. */
+.assign-found { display: grid; gap: 0.4rem; }
+.assign-found h3 { margin: 0; font-size: 1rem; }
+.assign-findings { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.assign-finding { display: grid; gap: 0.2rem; padding: 0.5rem 0.75rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); overflow-wrap: anywhere; }
+.assign-finding--stop { border-color: var(--edge-danger); background: var(--tint-danger); }
+.assign-finding p { margin: 0; }
+.assign-consent { display: grid; gap: 0.6rem; margin: 0; padding-left: 1.25rem; }
+.assign-form .agent-notice .btn { margin-top: 0.25rem; }
+.agent-check-list { display: grid; gap: 0.25rem; margin: 0; padding-left: 1.25rem; }
+.agent-files { padding-left: 0; list-style: none; overflow-wrap: anywhere; }
+.agent-where { display: grid; gap: 0.25rem; }
+.agent-where p { margin: 0; }

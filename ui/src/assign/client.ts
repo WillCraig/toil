@@ -8,7 +8,7 @@
 
 import { AnswerError, type ServerInfo } from '../server-client.ts';
 import type { AnswerUsage } from '../model-usage.ts';
-import type { Assignment, AssignmentEvent, AssignmentList, AssignmentRecord, AssignmentsApi, AssignSettings } from './model.ts';
+import type { AssignAdapter, Assignment, AssignmentEvent, AssignmentList, AssignmentRecord, AssignmentsApi, AssignSettings, Finding, TaskSettings } from './model.ts';
 
 async function failure(res: Response, what: string): Promise<Error> {
   try {
@@ -21,7 +21,7 @@ async function failure(res: Response, what: string): Promise<Error> {
 }
 
 /** Why a server can't assign: a server that keeps no assignments. */
-export const NO_ASSIGNMENTS = 'This Toil UI assigns nothing: start toil-ui with its cache to assign items to an agent.';
+export const NO_ASSIGNMENTS = 'This Toil UI sends nothing to an agent: start toil-ui with its cache to send items to one.';
 
 export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
   const call = async <T,>(path: string, what: string, body?: unknown): Promise<T> => {
@@ -36,18 +36,23 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
   };
   return {
     disabled: info.assignments ? null : NO_ASSIGNMENTS,
-    list: (toilProject, o) => call<AssignmentList>(`assignments?toilProject=${encodeURIComponent(toilProject)}${o?.inbox === false ? '&inbox=0' : ''}`, 'Reading the assignments'),
-    get: (id) => call<AssignmentRecord>(`assignments/one?id=${encodeURIComponent(id)}`, 'Reading the assignment'),
-    assign: (request) => call<Assignment>('assignments', 'Assigning the item', request),
-    start: (id, adapter) => call<Assignment>('assignments/start', 'Starting the assignment', { id, ...(adapter ? { adapter } : {}) }),
-    cancel: (id) => call<Assignment>('assignments/cancel', 'Stopping the assignment', { id }),
+    list: (toilProject, o) => call<AssignmentList>(`assignments?toilProject=${encodeURIComponent(toilProject)}${o?.inbox === false ? '&inbox=0' : ''}`, 'Reading the agent runs'),
+    get: (id) => call<AssignmentRecord>(`assignments/one?id=${encodeURIComponent(id)}`, 'Reading the agent run'),
+    assign: (request) => call<Assignment>('assignments', 'Sending the item to an agent', request),
+    start: (id, adapter, consent, repo) => call<Assignment>('assignments/start', 'Starting the run', { id, ...(adapter ? { adapter } : {}), ...(consent ? { consent: true } : {}), ...(repo ? { repo } : {}) }),
+    findings: (request, except) => call<Finding[]>('assignments/findings', 'Checking before the start', { ...request, ...(except ? { except } : {}) }),
+    answer: (id, text) => call<Assignment>('assignments/answer', 'Sending your answer', { id, text }),
+    keepPlan: (id) => call<Assignment>('assignments/keep-plan', 'Keeping the plan', { id }),
+    commit: (id) => call<Assignment>('assignments/commit', 'Committing the change', { id }),
+    push: (id) => call<Assignment>('assignments/push', 'Pushing the branch', { id }),
+    cancel: (id) => call<Assignment>('assignments/cancel', 'Stopping the run', { id }),
     apply: (id, proposal) => call<Assignment>('assignments/apply', 'Applying the proposal', { id, proposal }),
     dismiss: (id, proposal) => call<Assignment>('assignments/dismiss', 'Dismissing the proposal', { id, proposal }),
     finish: (id) => call<Assignment>('assignments/finish', 'Marking it reviewed', { id }),
-    renew: (id) => call<Assignment>('assignments/renew', 'Renewing the assignment', { id }),
+    renew: (id) => call<Assignment>('assignments/renew', 'Renewing the run', { id }),
     async events(since, onEvent, signal) {
       const res = await fetch(`${base}api/assignments/events?since=${since}`, { credentials: 'same-origin', signal });
-      if (!res.ok || !res.body) throw await failure(res, 'Reading the assignment events');
+      if (!res.ok || !res.body) throw await failure(res, 'Reading what the agents are doing');
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
       let buffer = '';
@@ -68,6 +73,12 @@ export function httpAssignments(info: ServerInfo, base = './'): AssignmentsApi {
         }
       }
     },
-    ...(info.sample ? {} : { saveSettings: (settings: AssignSettings) => call<AssignSettings>('assignments/settings', 'Saving the limits', { concurrent: settings.concurrent, timeLimitMinutes: settings.timeLimitMinutes }) }),
+    ...(info.sample
+      ? {}
+      : {
+          saveSettings: (settings: AssignSettings) => call<AssignSettings>('assignments/settings', 'Saving the limits', { concurrent: settings.concurrent, timeLimitMinutes: settings.timeLimitMinutes }),
+          saveTask: (toilProject: string, settings: Partial<TaskSettings>) => call<TaskSettings>('assignments/task', 'Saving the Toil project\'s agent settings', { toilProject, ...settings }),
+          draftInstructions: (toilProject: string, adapter: AssignAdapter) => call<{ text: string; from: string[] }>('assignments/instructions/draft', 'Drafting the project instructions', { toilProject, adapter }),
+        }),
   };
 }

@@ -242,7 +242,10 @@ export interface ExecuteOptions {
    * connection's name, and a feedback report is sent only on their `yes` to
    * the `consent` question, which shows the report and the disclaimer. With
    * `readOnly` too, nothing is asked: `feedback` returns its preview and sends
-   * nothing. Without one, those commands are refused, as before.
+   * nothing. Without one, those commands are refused, as before. A connection
+   * they add starts with `writes` on (#697), and with one a `projects` change
+   * may make a toil project select a connection with writes on, since that
+   * binding is theirs to make; without one it is refused, as over MCP.
    */
   person?: ExecutePerson;
 }
@@ -405,7 +408,7 @@ export async function execute(command: string, input: Record<string, unknown> = 
       // A read-only call asks nothing: `feedback` then only previews, and the connections commands are refused anyway.
       ...(options.person && !options.readOnly && personByName.has(commandName(d)) ? { prompt: prompterFor(options.person) } : {}),
     });
-  return runCommand(def, input, context, VERSION, 'api', { targets: served }, { ...(options.readOnly ? { readOnly: true } : {}), ...(options.caller ? { caller: options.caller } : {}), ...(options.actor ? { actor: options.actor } : {}) });
+  return runCommand(def, input, context, VERSION, 'api', { targets: served }, { ...(options.readOnly ? { readOnly: true } : {}), ...(options.caller ? { caller: options.caller } : {}), ...(options.actor ? { actor: options.actor } : {}), ...(options.person && !options.readOnly ? { person: true } : {}) });
 }
 
 

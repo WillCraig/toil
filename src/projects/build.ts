@@ -527,10 +527,10 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     ],
     examples: [{ toilProject: 'payments', out: 'shared/payments.json' }, { toilProject: 'payments', repo: '.', replace: true }],
     run: async (input, ctx) => {
-      const { catalog, config, via } = access(ctx);
+      const { catalog, config, person } = access(ctx);
       if ((input.repo === undefined) === (input.out === undefined)) throw new ToilError('INVALID_INPUT', 'Pass exactly one of --repo and --out.', { fix: 'toil projects export <name> --repo <dir>, or --out <path>.' });
       const source = catalog.find(input.toilProject);
-      if (via !== 'cli') refuseWritesBindings(catalog, config, areas, source.toilProject, 'export');
+      if (!person) refuseWritesBindings(catalog, config, areas, source.toilProject, 'export');
       const { toilProject, hosts, droppedPaths } = forSharing(source.toilProject, config, areas);
       const target = input.repo !== undefined ? join(catalog.repoFolder(input.repo), `${toilProject.name}.json`) : catalog.pathFor(input.out!, 'The export file');
       const file = catalog.save(target, toilProject, input.replace ? 'replace' : 'create');
@@ -554,7 +554,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     options: [{ flags: '--name <name>', field: 'name', description: 'A new name for it (a single file only)' }, replaceOption],
     examples: [{ source: '.toil/projects/team.json' }, { source: '.toil/projects', name: undefined, replace: true }, { source: '.toil/projects/team.json', name: 'team-mine', replace: true }],
     run: async (input, ctx) => {
-      const { catalog, config, via } = access(ctx);
+      const { catalog, config, person } = access(ctx);
       // Bounded before it's looked at, so over MCP a folder outside them can't be probed (docs/bounds.md, projects.read).
       const { folder: isDir, files } = catalog.importFiles(input.source);
       if (isDir && input.name !== undefined) throw new ToilError('INVALID_INPUT', '--name renames one toil project, and a folder may hold several.', { fix: 'Import the one file with --name, or the folder without it.' });
@@ -574,7 +574,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
         if (f.source === 'user') throw new ToilError('INVALID_INPUT', `${forwardSlashes(f.file)} is already in your own folder.`, { fix: 'It is yours already; change it with toil projects link.' });
         const toilProject = { ...structuredClone(f.toilProject), ...(input.name !== undefined ? { name: input.name } : {}) };
         if (!CONNECTION_NAME.test(toilProject.name)) throw new ToilError('INVALID_INPUT', `"${toilProject.name}" isn't a valid toil project name.`, { fix: 'Use lowercase letters, digits and single hyphens, starting with a letter.' });
-        if (via !== 'cli') refuseWritesBindings(catalog, config, areas, toilProject, 'import');
+        if (!person) refuseWritesBindings(catalog, config, areas, toilProject, 'import');
         return { from: f.file, toilProject, target: catalog.userFile(toilProject.name) };
       });
       // Everything is checked before anything is written, so a refusal leaves your folder as it was.
@@ -789,13 +789,13 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     options: [{ flags: '--repo <dir>', field: 'repo', description: "A working tree's root (default: this folder)" }, replaceOption],
     examples: [{ toilProject: 'payments', repo: '.' }, { toilProject: 'payments', replace: true }],
     run: async (input, ctx) => {
-      const { catalog, config, via } = access(ctx);
+      const { catalog, config, person } = access(ctx);
       const source = catalog.find(input.toilProject);
       if (!source.toilProject.people.length) throw new ToilError('INVALID_INPUT', `Toil project ${source.toilProject.name} has no people to save.`, { fix: `Add some first: toil projects person ${source.toilProject.name} "Pat Example" --github pat-ex.` });
       const target = join(catalog.repoFolder(input.repo ?? '.'), `${source.toilProject.name}.json`);
       const names = (list: readonly ToilProjectPerson[]) => list.map((p) => p.name);
       if (!existsSync(target)) {
-        if (via !== 'cli') refuseWritesBindings(catalog, config, areas, source.toilProject, 'export');
+        if (!person) refuseWritesBindings(catalog, config, areas, source.toilProject, 'export');
         const { toilProject } = forSharing(source.toilProject, config, areas);
         const written = catalog.save(target, toilProject, 'create');
         return { name: toilProject.name, file: written, created: true, added: names(toilProject.people), updated: [], kept: [] };
@@ -828,7 +828,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
 
   /** link and env: one section's binding, context inputs and reference data. */
   async function changeSection(
-    { catalog, config, via, prompt }: Access,
+    { catalog, config, person, prompt }: Access,
     ctx: CommandContext<unknown>,
     area: AnyArea,
     envName: string | undefined,
@@ -899,7 +899,7 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
     if (envName === undefined) toilProject.sections[area.name] = section;
     else toilProject.environments[envName] = { ...(toilProject.environments[envName] ?? {}), [area.name]: section };
     if (makeDefault) toilProject.env = envName;
-    if (via !== 'cli') refuseNewWritesTarget(catalog, config, areas, before, toilProject);
+    if (!person) refuseNewWritesTarget(catalog, config, areas, before, toilProject);
     for (const w of hostWarnings(catalog, toilProject, area.name, envName)) ctx.warn(w);
     return saved(ctx, catalog, file, toilProject, JSON.stringify(toilProjectContent(before)) !== JSON.stringify(toilProjectContent(toilProject)), { area: area.name, env: envName ?? null, section });
   }
@@ -909,13 +909,30 @@ export interface Access {
   catalog: ToilProjectCatalog;
   config: ResolvedConfig;
   via: ConfigAccess['via'];
+  /**
+   * Whether the call is one a person makes: the CLI, or the API when its host passed `person` (Toil UI's
+   * Settings and setup do, for the person at the page). Never over MCP, and never over the API without one.
+   * Only such a call may make a toil project select a connection with writes on.
+   */
+  person: boolean;
   prompt: ConfigAccess['prompt'];
+}
+
+/**
+ * Whether a person is making this call, so a binding to a connection with writes on is theirs to make: the CLI,
+ * as it always was, or the API with the host's `person` (the maintainer's call, 2026-12-14, #697: a connection a
+ * person creates starts with writes on, so Toil UI's setup links exactly such a connection, on the person's
+ * press). MCP has no person, and neither has an API call made without one. The approval committee for bindings
+ * has one member, and this checks that the member showed up.
+ */
+export function personDecides(manage: Pick<ConfigAccess, 'via' | 'person'>): boolean {
+  return manage.via === 'cli' || manage.person;
 }
 
 export function access(ctx: CommandContext<unknown>): Access {
   if (!ctx.manage) throw new Error('A toil projects command ran without ctx.manage; define it with defineConfigCommand.');
   if (!ctx.manage.toilProjects) throw new ToilError('NOT_CONFIGURED', 'Toil projects are not available here.', { fix: 'Run toil projects from the CLI or toil mcp.' });
-  return { catalog: ctx.manage.toilProjects, config: ctx.manage.config, via: ctx.manage.via, prompt: ctx.manage.prompt };
+  return { catalog: ctx.manage.toilProjects, config: ctx.manage.config, via: ctx.manage.via, person: personDecides(ctx.manage), prompt: ctx.manage.prompt };
 }
 
 /**
@@ -1019,30 +1036,30 @@ function areasOf(areas: readonly AnyArea[], ...toilProjects: ToilProject[]): Any
 }
 
 /**
- * Over MCP, a change may not make a call select a connection with writes on
- * that it didn't select before: that's how a toil project would silently point a
- * write somewhere new (docs/projects.md). Judged by the call's own resolver,
- * so a `--default` environment that selects a connection is caught as surely
- * as a `connection`.
+ * Over MCP, or over the API with no person answering, a change may not make a
+ * call select a connection with writes on that it didn't select before: that's
+ * how a toil project would silently point a write somewhere new
+ * (docs/projects.md). Judged by the call's own resolver, so a `--default`
+ * environment that selects a connection is caught as surely as a `connection`.
  */
 function refuseNewWritesTarget(catalog: ToilProjectCatalog, config: ResolvedConfig, areas: readonly AnyArea[], before: ToilProject, after: ToilProject): void {
   for (const area of areasOf(areas, before, after)) {
     const was = choices(catalog, config, area, before);
     for (const [i, now] of choices(catalog, config, area, after).entries()) {
       if (now.chosen === undefined || !connectionWrites(config.connections[now.chosen]) || now.chosen === was[i]?.chosen) continue;
-      throw new ToilError('WRITE_DISABLED', `Outside the CLI (over MCP or the API), a toil project can't be made to select connection ${now.chosen}, which has writes on: that binding is a person's decision, made on the CLI.`, {
-        fix: `Ask the user to make this change with toil projects on the command line, or select a connection with writes off.`,
+      throw new ToilError('WRITE_DISABLED', `Over MCP, or over the API with no person answering, a toil project can't be made to select connection ${now.chosen}, which has writes on: that binding is a person's decision, made on the CLI or in Toil UI.`, {
+        fix: `Ask the user to make this change with toil projects on the command line or in Toil UI, or select a connection with writes off (toil connections writes ${now.chosen} off makes this one read-only, and is theirs to run).`,
       });
     }
   }
 }
 
-/** Over MCP, import and export refuse a toil project that chooses a connection with writes on, by any binding or selecting input. */
+/** Over MCP, or over the API with no person answering, import and export refuse a toil project that chooses a connection with writes on, by any binding or selecting input. */
 export function refuseWritesBindings(catalog: ToilProjectCatalog, config: ResolvedConfig, areas: readonly AnyArea[], toilProject: ToilProject, what: 'import' | 'export'): void {
   for (const area of areasOf(areas, toilProject)) {
     const hit = choices(catalog, config, area, toilProject).find((c) => c.byToilProject && c.chosen !== undefined && connectionWrites(config.connections[c.chosen]));
     if (hit) {
-      throw new ToilError('WRITE_DISABLED', `Outside the CLI (over MCP or the API), toil won't ${what} toil project ${toilProject.name}: it makes ${area.name} calls use connection ${hit.chosen}, which has writes on. That's a person's decision, made on the CLI.`, {
+      throw new ToilError('WRITE_DISABLED', `Over MCP, or over the API with no person answering, toil won't ${what} toil project ${toilProject.name}: it makes ${area.name} calls use connection ${hit.chosen}, which has writes on. That's a person's decision.`, {
         fix: `Ask the user to run toil projects ${what} on the command line.`,
       });
     }

@@ -30,11 +30,59 @@ export interface ServedTools {
 export type ServeTools = (tools: ToolSpec[]) => ServedTools;
 
 /**
- * Implement mode's folder (#293): the agent may write inside `root` and
- * nowhere else, with no network, as the adapter's own sandbox enforces.
+ * The folder a task works in (#293, #697): the task's git worktree. The
+ * adapter's own sandbox holds the agent's commands to it: they may write
+ * inside `root` and `temp` and nowhere else, may not read anything under
+ * `deny` (toil's and Toil UI's own files, the OS credential store, the agent
+ * CLIs' sign-ins, the browsers' profiles), and reach the network and local ports, so the project's
+ * own install, build and tests run. Every path is absolute and resolved
+ * through realpath, since a sandbox compares the paths the kernel sees.
  */
 export interface Workspace {
   root: string;
+  /** A second folder the agent may write in, beside the worktree: temp files and tool caches, so the worktree holds only the change. */
+  temp: string;
+  /** Paths no command of the agent's may read. */
+  deny: string[];
+  /** Paths under a denied one that stay readable. Toil UI gives none: a folder under a denied one can't run git or Node (sandbox.ts). */
+  allow: string[];
+}
+
+/**
+ * A sandboxed run's `TMPDIR`, inside the task's temp folder. It has to exist before the run starts: a sandbox opens its
+ * own socket there first, and one that finds no folder runs no command at all (found on a live run, #697).
+ */
+export const sandboxTmp = (temp: string): string => join(temp, 'tmp');
+
+/**
+ * Where a sandboxed run's tools keep their caches and temp files: all under
+ * the task's temp folder, since their usual homes are outside what the
+ * sandbox lets the agent write. One line per package manager that would
+ * otherwise fail on its first install; each reads its own variable.
+ */
+export function sandboxEnv(temp: string): Record<string, string> {
+  const at = (name: string) => join(temp, name);
+  return {
+    TMPDIR: sandboxTmp(temp),
+    TMP: sandboxTmp(temp),
+    TEMP: sandboxTmp(temp),
+    XDG_CACHE_HOME: at('cache'),
+    npm_config_cache: at('npm'),
+    YARN_CACHE_FOLDER: at('yarn'),
+    PNPM_HOME: at('pnpm'),
+    npm_config_store_dir: at('pnpm-store'),
+    PIP_CACHE_DIR: at('pip'),
+    UV_CACHE_DIR: at('uv'),
+    GOCACHE: at('go-build'),
+    GOMODCACHE: at('go-mod'),
+    CARGO_HOME: at('cargo'),
+    GRADLE_USER_HOME: at('gradle'),
+    NUGET_PACKAGES: at('nuget'),
+    DOTNET_CLI_HOME: at('dotnet'),
+    PLAYWRIGHT_BROWSERS_PATH: at('playwright'),
+    // Node's own fetch reads the proxy a sandbox routes the network through only when told to.
+    NODE_USE_ENV_PROXY: '1',
+  };
 }
 
 /** Something the agent did besides talking, for an assignment's transcript: a command it ran, a file it changed. */
@@ -53,8 +101,12 @@ export interface RunRequest {
   cli: string;
   /** An empty folder of Toil UI's own to run in, so the CLI picks up no project's files; implement mode's clone when there is a workspace. */
   workDir: string;
-  /** Implement mode's folder, or null: every other run is read-only. */
+  /** The task's folder for implement and verify, or null: every other run is read-only. */
   workspace: Workspace | null;
+  /** The adapter's own session id, as soon as it is known, where it can be picked up again later (Codex). */
+  onSession?(id: string): void;
+  /** A session of the adapter's own to pick up again after a person answered a question; an adapter that keeps none ignores it. */
+  resume?: string | null;
   /** What the agent did besides its text, where the SDK says. */
   onActivity?(activity: Activity): void;
   /** Toil UI's data folder, where an adapter may keep the CLI's own home (Codex, codex.ts). */
@@ -102,8 +154,11 @@ export interface Runtime {
   command: string;
   /** The CLI's own name, for messages. */
   cliLabel: string;
-  /** Its own sandbox can hold the agent's commands and writes to one folder with no network (Codex), so it can take implement mode. */
-  workspace?: boolean;
+  /**
+   * Whether its CLI's own sandbox can hold a `Workspace` on this OS (#697): null when it can, else why not, in words
+   * the Assign dialog shows. Absent, it can't anywhere, and the adapter never implements or verifies.
+   */
+  sandbox?(platform: NodeJS.Platform): string | null;
   /** Its SDK starts a `.js` CLI with Node (Copilot), so an npm shim on Windows resolves to the script it runs (#344). */
   scripts?: boolean;
   /** The npm package that holds the CLI and the script in it Node runs (Copilot): Install puts it beside Toil UI, and it is used when PATH has no usable CLI. */

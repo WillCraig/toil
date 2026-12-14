@@ -56,6 +56,7 @@ export const docsPath = [
     title: 'Toil UI',
     links: [
       { label: 'Toil UI', href: '/docs/ui/' },
+      { label: 'Agents on the board', href: '/docs/agents/' },
       { label: 'Themes', href: '/docs/themes/' },
       { label: 'Help and edit links', href: '/docs/ui-help/' },
     ],
@@ -101,7 +102,7 @@ export const startPaths = [
     steps: [
       { label: 'Connections from env vars', href: '/docs/core/#configuration' },
       { label: 'The JSON envelope', href: '/docs/core/#the-envelope-and-errors' },
-      { label: 'Read-only by default', href: '/docs/core/#writes' },
+      { label: 'Writes: on or off, and the flag', href: '/docs/core/#writes' },
     ],
   },
 ];

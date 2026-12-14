@@ -19,6 +19,7 @@ import { useData } from '../data.ts';
 import { analysesHref, analysisHref, boardHref, dateTime, shortKey } from '../format.ts';
 import { pending, renewRefusal, type Assignment } from './model.ts';
 import { InboxRow, Limits, RenewAll, StateChip, assignmentHref, useAssignments } from './views.tsx';
+import { stepLabel } from './card.ts';
 import './assign.css';
 import { AgentMark } from '../components/agent-mark.tsx';
 
@@ -38,12 +39,12 @@ export function groupOf(a: Assignment): Group {
 
 /**
  * What waits on a person, for the Agents button: the tracker's inbox, plus the proposals to approve (a proposal that
- * failed to apply is still waiting) and the questions to answer on assignments that need you, plus each assignment that
- * failed. A failure is counted because the panel starts closed: a button that stays quiet about one is a silent failure
+ * failed to apply is still waiting), the questions to answer on assignments that need you and the question a run
+ * stopped on (#697), plus each assignment that failed. A failure is counted because the panel starts closed: a button that stays quiet about one is a silent failure
  * (principle 4). A count of things to look at, so the number on the button is the number of things behind it.
  */
 export function waitingOnYou(assignments: Assignment[]): number {
-  return assignments.reduce((n, a) => n + (inInbox(a) ? 1 : a.state === 'failed' ? 1 : a.state === 'needs-you' ? a.proposals.filter(pending).length + a.questions.length : 0), 0);
+  return assignments.reduce((n, a) => n + (inInbox(a) ? 1 : a.state === 'failed' ? 1 : a.state === 'needs-you' ? a.proposals.filter(pending).length + a.questions.length + (a.ask && !a.ask.answer ? 1 : 0) : 0), 0);
 }
 
 /** How many things wait on a person, for the button that opens the panel. */
@@ -54,9 +55,9 @@ export function useAgentsSummary(): { needsYou: number } {
 }
 
 /**
- * One assignment, small (#657): its state, the item's title as the button into the assignment, and one muted line
- * ("SCRUM-32 · 1 question"). Out of date is a chip and a Run again button; what changed is in the chip's tooltip and on
- * the assignment's Run details, never on the card. The adapter, its run time and the mode are on the assignment's page.
+ * One assignment, small (#657): its state, the item's title as the button into the assignment's drawer, and one muted
+ * line ("SCRUM-32 · Plan · 1 question"). Out of date is a chip and a Run again button; what changed is in the chip's
+ * tooltip and in the drawer's Run details, never on the card. The adapter and its run time are in the drawer.
  */
 function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const { byId, assignments: api } = useData();
@@ -65,9 +66,12 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
   const noun = (n: number, one: string, many: string) => (n === 1 ? one : many);
   const pendingN = a.proposals.filter((p) => p.status === 'pending').length;
   const item = byId.get(a.item);
+  const plain = usePlain();
   const line = [
     // The tracker's key, never toil's own id (`jira:SCRUM-15`): an item this read doesn't hold still shows its key.
     item ? shortKey(item) : a.item.replace(/^[^:]+:/, ''),
+    stepLabel(a, plain.on),
+    a.state === 'needs-you' && a.ask && !a.ask.answer ? 'asked you a question' : '',
     a.state === 'needs-you' && pendingN ? `${pendingN} ${noun(pendingN, 'suggestion', 'suggestions')} to review` : '',
     a.state === 'needs-you' && a.questions.length ? `${a.questions.length} ${noun(a.questions.length, 'question', 'questions')}` : '',
   ].filter(Boolean);
@@ -77,7 +81,7 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       <p className="agent-card__top">
         <StateChip a={a} />
       </p>
-      <NavButton href={assignmentHref(a.toilProject, a.id)} kind="quiet" row className="agent-card__title">
+      <NavButton href={assignmentHref(a.toilProject, a.id)} kind="quiet" row className="agent-card__title" data-agent-open={a.id}>
         {a.itemTitle}
       </NavButton>
       <p className="note agent-card__line">{line.join(' · ')}</p>
@@ -118,7 +122,7 @@ function AgentCard({ a, onChanged }: { a: Assignment; onChanged: () => void }) {
       {a.renewedBy && (
         <p>
           <NavButton href={assignmentHref(a.toilProject, a.renewedBy)} kind="quiet" size="sm">
-            Renewed as a fresh assignment
+            Renewed as a fresh run
           </NavButton>
         </p>
       )}
@@ -192,7 +196,7 @@ export function AgentsSidebar() {
         </h2>
         <Help topic="assignments" {...(list ? { note: `${plain.on ? (list.settings.concurrent === 1 ? 'One works at a time' : `${list.settings.concurrent} work at once`) : list.settings.concurrent === 1 ? 'One runs at a time' : `${list.settings.concurrent} run at a time`}, for up to ${list.settings.timeLimitMinutes} minutes each.` } : {})} />
       </div>
-      {!api && <p className="note">{plain.text("Assigning work to an agent isn't available here.")}</p>}
+      {!api && <p className="note">{plain.text("Sending work to an agent isn't available here.")}</p>}
       {api?.disabled && <p className="note">{api.disabled}</p>}
       {error && <p className="failure">{error}</p>}
       {list?.settings.problem && <p className="failure">{list.settings.problem}</p>}
@@ -213,9 +217,9 @@ export function AgentsSidebar() {
       )}
       {list && !rest.length && (
         <p className="note">
-          Nothing assigned yet.{' '}
+          Nothing sent to an agent yet.{' '}
           <NavButton href={boardHref(toilProject.name)} size="sm">
-            Assign from the board
+            Send one from the board
           </NavButton>
         </p>
       )}

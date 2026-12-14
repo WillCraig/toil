@@ -1,0 +1,124 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import PageHero from '../../components/PageHero.astro';
+import DocsCrumb from '../../components/DocsCrumb.astro';
+import DocsPager from '../../components/DocsPager.astro';
+import { Content, frontmatter } from '../../../../ui/docs/agents.md';
+import { repoUrl } from '../../lib/url';
+
+// Agents on the board (#697): ui/docs/agents.md, rendered, like the themes and
+// help pages beside it. It is the picture of how a card reaches an agent and
+// comes back as a change; the detail stays in Toil UI's README (/docs/ui/). Its
+// two diagrams are site/src/figures/agents-*.html, placed by the file, and
+// their styles are here, so they load on this page only. An org chart for
+// software that reports to nobody, drawn without a single dotted line.
+---
+
+<Layout title="Agents on the board" description={frontmatter.description}>
+  <PageHero eyebrow="<b>Docs</b> · Toil UI" title="Agents on the board" lead={frontmatter.lead}>
+    <DocsCrumb name="Agents on the board" />
+  </PageHero>
+
+  <section class="section--tight">
+    <div class="container doc">
+      <article class="doc__body">
+        <div class="skill-doc">
+          <Content />
+        </div>
+        <p class="doc__source"><a href={`${repoUrl}/blob/main/ui/docs/agents.md`}><code>ui/docs/agents.md</code></a></p>
+        <DocsPager />
+      </article>
+    </div>
+  </section>
+</Layout>
+
+<style>
+  .doc { display: grid; gap: var(--space-lg); align-items: start; padding-block: var(--space-lg); }
+  .doc > * { min-width: 0; }
+  /* Prose keeps its measure; the two diagrams take the container's width. */
+  .doc__body { display: grid; gap: var(--space-lg); }
+  .doc__body > * { min-width: 0; }
+  .doc__body > :not(.skill-doc), :global(.skill-doc > :not(.ag)) { max-width: 72ch; }
+  .doc__source { margin-top: var(--space-sm); font-size: var(--text-xs); }
+  .doc__source a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-muted); }
+  .doc__source a:hover code { color: var(--color-accent); }
+
+  :global(.ag) {
+    margin-block: var(--space-md);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background:
+      linear-gradient(var(--color-grid) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
+      linear-gradient(90deg, var(--color-grid) 1px, transparent 1px) 0 0 / var(--grid-size) var(--grid-size),
+      var(--color-bg-deep);
+    padding: var(--space-xs);
+    min-width: 0;
+  }
+  @media (min-width: 760px) { :global(.ag) { padding: var(--space-sm); } }
+  :global(.ag figcaption) {
+    margin-top: var(--space-sm); padding-top: var(--space-xs);
+    border-top: 1px solid var(--color-line);
+    color: var(--color-muted); font-size: var(--text-sm);
+  }
+  :global(.ag code) { font-family: var(--font-mono); font-size: 0.92em; color: var(--color-highlight); overflow-wrap: anywhere; }
+  :global(.ag ol) { display: grid; gap: var(--space-md); list-style: none; padding: 0; margin: 0; }
+
+  /* (a) The pieces: a column on phones, a row of five where there is room. Each part is wired to the next. */
+  :global(.ag-part) {
+    position: relative; display: grid; gap: var(--space-3xs); align-content: start; min-width: 0;
+    border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm);
+    background: var(--color-surface); padding: var(--space-xs);
+  }
+  :global(.ag-part__k) { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-highlight); }
+  :global(.ag-part__t) { color: var(--color-ink); font-weight: 600; }
+  :global(.ag-part__w) { color: var(--color-muted); font-size: var(--text-sm); }
+  :global(.ag-part__p) { margin-top: var(--space-3xs); padding-top: var(--space-3xs); border-top: 1px solid var(--color-line); color: var(--color-ink); font-size: var(--text-sm); }
+  :global(.ag-part--you), :global(.ag-part--out) { border-color: var(--color-accent); }
+  :global(.ag-part--you .ag-part__k) { color: var(--color-accent); }
+  :global(.ag-part--box) { border-style: dashed; }
+  :global(.ag-part + .ag-part::before), :global(.ag-step + .ag-step::before) {
+    content: ''; position: absolute; left: 1.55rem; top: calc(-1 * var(--space-md)); width: 2px; height: calc(var(--space-md) - 6px);
+    background: var(--color-accent);
+  }
+  :global(.ag-part + .ag-part::after), :global(.ag-step + .ag-step::after) {
+    content: ''; position: absolute; left: calc(1.55rem - 5px); top: -7px;
+    border: 6px solid transparent; border-top-color: var(--color-accent); border-bottom-width: 0;
+  }
+  @media (min-width: 1040px) {
+    :global(.ag ol.ag-pieces__parts) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    :global(.ag-part + .ag-part::before) { left: calc(-1 * var(--space-md)); top: 1.5rem; width: calc(var(--space-md) - 6px); height: 2px; }
+    :global(.ag-part + .ag-part::after) { left: -7px; top: calc(1.55rem - 5px); border: 6px solid transparent; border-left-color: var(--color-accent); border-right-width: 0; }
+  }
+
+  /* (b) The workflow: numbered steps, a column on phones, three across, then six. Your steps wear the accent. */
+  :global(.ag-step) {
+    position: relative; display: grid; gap: var(--space-3xs); align-content: start; min-width: 0;
+    border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm);
+    background: var(--color-surface); padding: var(--space-xs) var(--space-xs) var(--space-xs) 3rem;
+  }
+  :global(.ag-step__n) {
+    position: absolute; left: var(--space-xs); top: var(--space-xs);
+    display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+    background: var(--color-surface-raised); color: var(--color-ink); border: 1px solid var(--color-line-strong);
+    font: 600 var(--text-sm) var(--font-action);
+  }
+  :global(.ag-step--you .ag-step__n) { background: var(--color-accent); color: var(--color-accent-ink); border-color: var(--color-accent); }
+  :global(.ag-step__who) { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-highlight); }
+  :global(.ag-step--you .ag-step__who) { color: var(--color-accent); }
+  :global(.ag-step__k) { color: var(--color-ink); font-weight: 600; }
+  :global(.ag-step__w) { color: var(--color-muted); font-size: var(--text-sm); }
+  :global(.ag-step--you) { border-color: var(--color-accent); }
+  :global(.ag-step--box) { border-style: dashed; }
+  @media (min-width: 760px) {
+    :global(.ag ol.ag-flow__steps) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    :global(.ag-step) { padding: 2.75rem var(--space-xs) var(--space-xs); }
+    :global(.ag-step + .ag-step::before) { left: calc(-1 * var(--space-md)); top: 1.5rem; width: calc(var(--space-md) - 6px); height: 2px; }
+    :global(.ag-step + .ag-step::after) { left: -7px; top: calc(1.55rem - 5px); border: 6px solid transparent; border-left-color: var(--color-accent); border-right-width: 0; }
+    /* The fourth step starts the second row: its arrow would point in from nowhere. */
+    :global(.ag-step:nth-child(4)::before), :global(.ag-step:nth-child(4)::after) { display: none; }
+  }
+  @media (min-width: 1240px) {
+    :global(.ag ol.ag-flow__steps) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    :global(.ag-step:nth-child(4)::before), :global(.ag-step:nth-child(4)::after) { display: block; }
+  }
+</style>

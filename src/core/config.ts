@@ -246,7 +246,7 @@ function envSetting(key: string, value: unknown): unknown {
   return envBoolean(value) ?? value;
 }
 
-/** `writes: true` on a connection, set by a human (or by CI through env). */
+/** `writes: true` on a connection: saved when a person created it (#697) or turned it on, or set by CI through env. Absent is off, so a connection saved before #697 keeps what it had. */
 export function connectionWrites(settings: Settings | undefined): boolean {
   const value = settings?.writes;
   return value === true || value === 'true';

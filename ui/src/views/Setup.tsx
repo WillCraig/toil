@@ -12,7 +12,10 @@
  * `projects link`, and the helper is the same Install dialog and Save the Agent
  * page has. The guide never sees a secret and runs nothing itself: a command it
  * suggests is run by a person pressing Run this, through the same allowlist.
- * Writes stay off, and the wizard says so. Progress lives in this
+ * A connection made here starts with writes on (the maintainer's call, 2026-12-14,
+ * #697): the wizard says so on its first page and before Save, and once the
+ * link is saved it shows what it may do beside Make read only, one press
+ * (`connections writes <name> off`). Progress lives in this
  * component's state only: close the tab and the choices go, the connections
  * already saved stay. The paperwork for a first day, minus the first day's paperwork.
  */
@@ -31,7 +34,7 @@ import { Card } from '../components/layout.tsx';
 import { Help } from '../components/help.tsx';
 import { Loader } from '../moments/Moments.tsx';
 import { deploymentOf, freeName, groupAreas, GUIDED_STEPS, locationKind, locationProblems, SETUP_STEPS, STEP_SHORT, STEP_TITLE, toolName, TOKEN_WORD, tokenStateOf, type SetupProgress, type SetupStep } from '../setup.ts';
-import { LoginForm, NewConnectionForm } from './settings/Connections.tsx';
+import { LoginForm, NewConnectionForm, ReadOnlySwitch } from './settings/Connections.tsx';
 import { FieldsStep } from './settings/FindFields.tsx';
 import { testSentence, type ConnectionTestData } from '../connection-test.ts';
 import { ChangeForm, ChoiceRadios, OutcomeLine, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './settings/parts.tsx';
@@ -208,12 +211,12 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
         {step === 'welcome' && <Welcome />}
         {step === 'tools' && (!config ? <NoConfig /> : !tools ? <Loader size="panel" message="Reading the tools toil knows about…" /> : <Tools tools={tools} connections={connections} picked={picked} onPick={(p) => (setPicked(p), p.length > 0 && later('tools', false))} later={skipped.includes('tools')} onLater={(on) => (later('tools', on), on && setPicked([]))} />)}
         {step === 'connect' && config && area && areas && (
-          <ConnectOne key={area} config={config} areas={areas} area={area} rows={connections.filter((c) => c.area === area)} known={listed !== false} allNames={connections.map((c) => c.name)} made={made[area] ?? null} onMade={async (name) => (setMade((m) => ({ ...m, [area]: name })), reload())} onDraft={setDraft} onDone={setPageDone} onBusy={setBusy} />
+          <ConnectOne key={area} config={config} areas={areas} area={area} rows={connections.filter((c) => c.area === area)} known={listed !== false} allNames={connections.map((c) => c.name)} made={made[area] ?? null} onMade={async (name) => (setMade((m) => ({ ...m, [area]: name })), reload())} reload={reload} onDraft={setDraft} onDone={setPageDone} onBusy={setBusy} />
         )}
         {step === 'project' && (config ? <ProjectStep config={config} projects={projects} made={made} existing={connections} picked={picked} chosen={project} onChosen={setProject} reload={reload} later={skipped.includes('project')} onLater={(on) => later('project', on)} onDone={setPageDone} onBusy={setBusy} /> : <NoConfig />)}
         {step === 'fields' && (config ? <FieldsStep onSaved={() => (setFieldsNamed(true), later('fields', false))} later={skipped.includes('fields')} onLater={(on) => later('fields', on)} onBusy={setBusy} config={config} made={made} existing={connections} project={project} projects={projects.map((p) => p.name)} /> : <NoConfig />)}
         {step === 'helper' && <HelperStep agent={agent} status={status} problem={statusProblem} onStatus={setStatus} refresh={readStatus} chosen={helperLabel} onChosen={setHelper} later={skipped.includes('helper')} onLater={(on) => later('helper', on)} onBusy={setBusy} />}
-        {step === 'done' && <Done made={made} project={project} helper={helperLabel}onSync={onSync} onLeave={() => keep?.save(null)} />}
+        {step === 'done' && <Done made={made} connections={connections} project={project} helper={helperLabel}onSync={onSync} onLeave={() => keep?.save(null)} />}
         <nav className="setup__nav" aria-label="Setup steps">
           {step !== 'welcome' && (
             <button type="button" className="btn" onClick={back} data-setup-back="">
@@ -251,7 +254,7 @@ function Welcome() {
         Rather see it first? <LookAround className="" />.
       </p>
       <p className="note" data-setup-promise="">
-        Nothing is changed in your tools without you. Every link starts read-only, the optional steps have a Not now choice, and you can come back to this page from the command palette or from Settings.
+        Nothing changes in your tools without your press: a link made here allows changes, and Make read only turns them off. The optional steps have a Not now choice, and you can come back to this page from the command palette or from Settings.
       </p>
     </>
   );
@@ -309,7 +312,7 @@ type Mode = 'use' | 'replace' | 'add';
  * `known` is false when the list could not be read, which is not the same as
  * there being none, so the screen says so.
  */
-function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, onDraft, onDone, onBusy }: { config: ConfigApi; areas: AreaInfo[]; area: string; rows: ConnectionRow[]; known: boolean; allNames: string[]; made: string | null; onMade: (name: string) => Promise<void>; onDraft: (settings: Record<string, string>) => void; onDone: (done: boolean) => void; onBusy: (busy: boolean) => void }) {
+function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, reload, onDraft, onDone, onBusy }: { config: ConfigApi; areas: AreaInfo[]; area: string; rows: ConnectionRow[]; known: boolean; allNames: string[]; made: string | null; onMade: (name: string) => Promise<void>; /** Reads the connections again, after one was made read only. */ reload: () => Promise<void>; onDraft: (settings: Record<string, string>) => void; onDone: (done: boolean) => void; onBusy: (busy: boolean) => void }) {
   const info = areas.find((a) => a.name === area);
   const secretFields = info?.connection.filter((f) => f.secret) ?? [];
   const states = rows.map((r) => ({ row: r, token: tokenStateOf(info, r) }));
@@ -320,6 +323,9 @@ function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, 
   const [testing, setTesting] = useState(false);
   const current = rows.find((r) => r.name === target) ?? rows[0];
   const name = made ?? (mode === 'use' ? (current?.name ?? null) : null);
+  /** Whether toil saved the link made here with writes on, from its own answer, until the list is read again. */
+  const [madeWrites, setMadeWrites] = useState<boolean | null>(null);
+  const linked = rows.find((r) => r.name === name);
   // Using a connection that is already set up is a complete answer; testing it is optional, but Next waits for a test that is running.
   const usable = name !== null;
   useEffect(() => {
@@ -391,9 +397,8 @@ function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, 
       {rows.length > 0 && !made && <ChoiceRadios label="What would you like to do?" field="existing-mode" selected={mode} onChange={(k) => (setMode(k as Mode), setTested(null))} options={modes} />}
       {(name && (mode === 'use' || made)) ? (
         <div data-setup-linked={name}>
-          <p>
-            {made ? <>Saved as {made}. <strong>It can only read.</strong></> : <><strong>It can only read</strong> unless you turned writes on.</>} Changes to {toolName(area)} stay off until you turn them on yourself in Settings.
-          </p>
+          {made && <p>Saved as {made}.</p>}
+          <ReadOnlySwitch key={name} name={name} area={area} writes={linked?.writes ?? (made ? madeWrites : null)} locked={linked ? envOnly(linked) : false} config={config} onChanged={reload} />
           <div className="setup__actions">
             <button type="button" className="btn" onClick={test} disabled={testing} data-setup-test="">
               {testing ? 'Testing…' : 'Test the link'}
@@ -429,10 +434,10 @@ function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, 
       ) : mode === 'add' ? (
         <>
           <p>
-            Fill in where {toolName(area)} lives and your login. The login is typed into a masked box and goes straight to this computer's secure store through toil; it is never kept by this page, never shown again, and never seen by the AI agent or its guide. Changes to {toolName(area)} start <strong>off</strong>.
+            Fill in where {toolName(area)} lives and your login. The login is typed into a masked box and goes straight to this computer's secure store through toil; it is never kept by this page, never shown again, and never seen by the AI agent or its guide. Changes to {toolName(area)} are <strong>allowed</strong> once the link is saved; each still waits for your press, and Make read only turns them off.
           </p>
           <h2 className="sr-only">Details for {toolName(area)}</h2>
-          <NewConnectionForm areas={areas} config={config} area={area} title={`Link ${toolName(area)}`} suggest={{ name: freeName(area, allNames) }} existingNames={allNames} onAdded={onMade} onDraft={onDraft} />
+          <NewConnectionForm areas={areas} config={config} area={area} title={`Link ${toolName(area)}`} suggest={{ name: freeName(area, allNames) }} existingNames={allNames} onAdded={async (saved) => (setMadeWrites(saved.writes), onMade(saved.name))} onDraft={onDraft} />
         </>
       ) : null}
     </>
@@ -758,16 +763,24 @@ function HelperStep({ agent, status, problem: statusProblem, onStatus, refresh, 
   );
 }
 
-function Done({ made, project, helper, onSync, onLeave }: { made: Record<string, string>; project: string | null; helper: Chosen; onSync: (() => void) | undefined; onLeave: () => void }) {
+function Done({ made, connections, project, helper, onSync, onLeave }: { made: Record<string, string>; /** Every connection as last read: what each link may do is read from here, never assumed. */ connections: ConnectionRow[]; project: string | null; helper: Chosen; onSync: (() => void) | undefined; onLeave: () => void }) {
   const names = Object.entries(made);
+  const writesOf = (n: string) => connections.find((c) => c.name === n)?.writes;
+  // Unknown is said as nothing rather than as read only: a link whose state wasn't read gets no word for it.
+  const may = (n: string) => (writesOf(n) === undefined ? '' : writesOf(n) ? ', changes allowed' : ', read only');
+  const anyWrites = names.some(([, n]) => writesOf(n) === true);
   return (
     <>
       <ul className="setup__summary" aria-label="What was set up">
-        <li>{names.length ? `Linked: ${names.map(([a, n]) => `${toolName(a)} (${n}), read-only`).join(', ')}.` : 'No new tool links this time.'}</li>
+        <li>{names.length ? `Linked: ${names.map(([a, n]) => `${toolName(a)} (${n})${may(n)}`).join(', ')}.` : 'No new tool links this time.'}</li>
         <li>{project ? `Toil project: ${project}.` : 'No Toil project chosen yet.'}</li>
         <li>{helper ? `AI agent: ${helper}.` : 'No AI agent, which is fine.'}</li>
       </ul>
-      <p className="note">Nothing in your tools was changed, and changes stay off until you turn them on.</p>
+      <p className="note" data-setup-done-writes="">
+        {anyWrites
+          ? 'Nothing in your tools was changed. Where changes are allowed, each one still waits for your press, and Make read only, on a connection in Settings, turns them off.'
+          : 'Nothing in your tools was changed.'}
+      </p>
       <div className="setup__actions">
         {onSync && (
           <button type="button" className="btn btn--accent" onClick={onSync} data-setup-sync="">

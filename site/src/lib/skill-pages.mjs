@@ -119,7 +119,7 @@ export function commandGroupPage(group) {
 
 /** Toil UI's own docs, outside the toil skill (ui/docs/*.md): each is a page, by its file. */
 export const uiDocDir = join(repoRoot, 'ui', 'docs');
-export const UI_DOC_PAGES = { 'themes.md': '/docs/themes/', 'help.md': '/docs/ui-help/' };
+export const UI_DOC_PAGES = { 'agents.md': '/docs/agents/', 'themes.md': '/docs/themes/', 'help.md': '/docs/ui-help/' };
 
 /** Where the diagrams a skill file places live: `site/src/figures/<name>.html`. */
 export const figureDir = join(repoRoot, 'site', 'src', 'figures');

@@ -7,7 +7,7 @@ import { hostMatches, type ToilProject, type ToilProjectCatalog, type Section } 
 import { ToilError, toToilError, withArticle } from '../core/errors.js';
 import { forwardSlashes } from '../core/files.js';
 import { addConnection, reloadConfig, testConnection } from '../connections/commands.js';
-import { refuseWritesBindings } from './build.js';
+import { personDecides, refuseWritesBindings } from './build.js';
 import { checkToilProject, chosen } from './commands.js';
 
 /**
@@ -281,8 +281,9 @@ function pinsFrom(values: readonly string[], areas: readonly AnyArea[], toilProj
  * the toil project itself when it is already theirs, else their copy of the same
  * name, else a new copy in ~/.toil/projects. A copy there is adopted: it
  * applies wherever the shared one does, and writes may follow its bindings,
- * so outside the CLI one that selects a connection with writes on is refused,
- * as `toil projects import` refuses it.
+ * so with no person making the call (MCP, or the API without one) one that
+ * selects a connection with writes on is refused, as `toil projects import`
+ * refuses it.
  */
 function pinInOwnCopy(ctx: CommandContext<unknown>, catalog: ToilProjectCatalog, manage: ConfigAccess, areas: readonly AnyArea[], from: { file: string; source: string; toilProject: ToilProject }, pins: Array<{ target: Target; connection: string }>) {
   const mine = from.source === 'user' ? from : catalog.scan().files.find((f) => f.source === 'user' && f.toilProject?.name === from.toilProject.name);
@@ -294,7 +295,7 @@ function pinInOwnCopy(ctx: CommandContext<unknown>, catalog: ToilProjectCatalog,
     section.connection = connection;
     holder[target.area.name] = section;
   }
-  if (manage.via !== 'cli') refuseWritesBindings(catalog, manage.config, areas, toilProject, 'import');
+  if (!personDecides(manage)) refuseWritesBindings(catalog, manage.config, areas, toilProject, 'import');
   const path = mine?.file ?? catalog.userFile(toilProject.name);
   const written = catalog.save(path, toilProject, mine ? 'edit' : 'create');
   if (!mine) {

@@ -448,7 +448,8 @@ async function reviewJob(api, toilProject, home, env) {
   if (!readPr) problems.push(`${name}: the agent never read the pull request (tools: ${tools.join(', ') || 'none'}).`);
   const wrote = auditLines(home).slice(before).filter((l) => l.writes || l.allowWrite);
   if (wrote.length) problems.push(`${name}: toil's audit log shows ${wrote.length} write(s) during the job: ${wrote.map((l) => l.command).join(', ')}.`);
-  const outside = answer.proposals.filter((p) => p.command && !writes.some((w) => p.command.startsWith(`toil ${w} `)));
+  // An answer's proposal names its command bare (`github pr comment`), as the page's own list does.
+  const outside = answer.proposals.filter((p) => p.command && !writes.includes(p.command));
   if (outside.length) problems.push(`${name}: ${outside.length} proposal(s) name a write the review page doesn't list: ${outside.map((p) => p.command.split(' ').slice(0, 4).join(' ')).join(', ')}.`);
   const words = answer.parts.map((p) => p.text).join(' ').split(/\s+/).filter(Boolean).length;
   const ok = readPr && !wrote.length && !outside.length;

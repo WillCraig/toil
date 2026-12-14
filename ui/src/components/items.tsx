@@ -228,6 +228,8 @@ function detailLines(item: WorkItem | undefined, pr: Change | undefined, theme?:
  */
 export function TicketChip({ id, detail = false }: { id: string; detail?: boolean }) {
   const { byId, prById, toilProject } = useData();
+  // Where a view says an item opens in its drawer (the agent's drawer, the briefing), a chip goes there too, as ItemLink does.
+  const hrefOf = useContext(ItemHrefContext);
   const item = byId.get(id);
   const pr = item ? undefined : prById?.get(id);
   if (!item && !pr) return <code className="missing">{id}</code>;
@@ -244,7 +246,7 @@ export function TicketChip({ id, detail = false }: { id: string; detail?: boolea
     </>
   );
   const label = `${key} ${title}, ${status}`;
-  const href = item ? itemHref(toilProject.name, id) : pr!.url;
+  const href = item ? (hrefOf ?? itemHref)(toilProject.name, id) : pr!.url;
   if (detail && href) {
     // In running text a citation reads as a link: a short source name, the key and a cut title. The status, the full
     // title and the source are in the tooltip (hover or focus) and in the name a screen reader reads.

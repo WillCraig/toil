@@ -78,13 +78,13 @@ sync finishes. Each step's (i) explains it and links to these docs.
 
 For someone new to AI, toil and Toil UI, `#/setup` walks through setup one question a screen, with Back and one Next button, which stays disabled until the page is done (an optional page has a "Not now" choice), and a "Step 3 of 7" line. It opens from **Set it up step by step** on the first run, from **Set up toil, step by step** in the command palette, from the link under Settings' heading, and by its own address.
 
-1. **Welcome** says what toil and Toil UI are, and that nothing in your tools changes without you.
+1. **Welcome** says what toil and Toil UI are, that nothing in your tools changes without you, and that a link you make allows changes, each waiting for your press, with **Make read only** to turn them off.
 2. **An AI agent (optional)** comes first, so it can explain the rest. It is the AI agent page's own Install dialog and Save, explained for someone who has never used one: what it is, that it only reads and suggests, that it uses the subscription you already have so Toil UI stores no key, and that it never sees your login. Choose "Not now" and every later step is what it always was, with one small line, "Set up an AI agent to get explanations here", that brings you back here and then returns you to where you were.
 3. **Which tools do you use?** lists the areas toil can connect to, from the server's own registry: GitHub, Jira, Azure DevOps, Bitbucket, Confluence and SonarQube first, the rest under **More tools**. A tool you already have a connection to says so.
-4. **Link your tools** takes each ticked tool in turn with the same form as Settings, Connections: the settings in text boxes, and the login in a masked box that goes to toil's own `connections login` path and the OS credential store, as it does in Settings. The wizard never keeps it, and no AI agent, guide or suggestion ever sees it. The new connection starts with changes off (writes off in toil's words), and the screen says so. **Test the link** runs `toil connections test`.
+4. **Link your tools** takes each ticked tool in turn with the same form as Settings, Connections: the settings in text boxes, and the login in a masked box that goes to toil's own `connections login` path and the OS credential store, as it does in Settings. The wizard never keeps it, and no AI agent, guide or suggestion ever sees it. The new connection starts with changes allowed (writes on in toil's words; the maintainer's call, 2026-12-14, #697), and the screen says so before Save. Once it is saved, the screen says what the link may do ("Changes are allowed through this link", and that every change still waits for your press) beside **Make read only**, which runs `toil connections writes <name> off` in one press and asks nothing; a connection you already had says what it is set to, the same way. **Test the link** runs `toil connections test`.
 5. **Your Toil project** creates one (`projects init`, an optional repository with `projects add-repo`, then `projects link` for each tool set up) or links the tools to one you already have. When Jira is among the tools, an optional **Jira project key** field goes with it: inside the create panel after the folders, or above the Link button when linking an existing Toil project. The key goes on the Jira link as `--set project=KEY`; what leaving it empty means is in an (i) tooltip (no Jira issues are read unless the Toil project already names a Jira project). For an existing Toil project the step reads `projects show` first: if it names a Jira project it shows "Reads Jira project PAY" (or "Reads a Jira project per repository") instead of a field, since typing over a key is refused without `--replace` and would drop the Jira link; if the read fails it shows no field.
 6. **Let toil learn your Jira fields (optional)** is Settings' Find the fields. When the Toil project names no Jira project, it also saves the key it sampled from (`projects link <toil-project> jira --set project=KEY`, never `--replace`), says so before the press, and lists the result as "Jira project key". A per-repository map counts as naming one, and nothing is saved if the Toil project could not be read.
-7. **All set** says what was set up and offers **Sync now**.
+7. **All set** says what was set up, each link with whether changes are allowed through it or it is read only (as `connections list` last read it, and nothing when that wasn't read), and offers **Sync now**.
 
 ### The guide
 
@@ -102,7 +102,7 @@ The wizard keeps its progress in the page only; it adds no config key. Connectio
 
 1. **Name it**: a name (lowercase letters, digits and single hyphens, not already taken) and an optional description.
 2. **Where does it live? (optional)**: folders or repository addresses, or **Not now**.
-3. **Which tools does it use?**: your existing tool links, each tool's main one ticked, one per tool, or **Not now**. When a Jira link is ticked, an optional **Jira project key** field sits under the first ticked Jira row, with what leaving it empty means in an (i) tooltip.
+3. **Which tools does it use?**: your existing tool links, each tool's main one ticked, one per tool, or **Not now**. Each row says whether changes are allowed through the link or it can only read, and either kind can be ticked (#697). When a Jira link is ticked, an optional **Jira project key** field sits under the first ticked Jira row, with what leaving it empty means in an (i) tooltip.
 4. **Create it**: a summary and one **Create `<name>`** button, which runs `projects init`, `projects add-repo` for each folder, then `projects link` for each tool (the Jira link carrying `--set project=KEY` when a key was typed), never with `--shared`, and says what it is doing as it goes. A folder that fails does not undo the Toil project: it is listed with a **Retry**. Then **Open `<name>`**, and **Name your Jira fields** when Jira was linked. With changes turned off the button stays disabled and says so. The wizard keeps its place in the page only, as the setup wizard does.
 
 ## What it reads
@@ -212,8 +212,8 @@ A card's menu has **Edit**, which opens a **Name** and **Description** form with
 Each of your own Toil projects has an edit page at `#/settings/projects/<name>/<section>`, reached from the card menu's **Edit** or **Edit sources**, from Settings, Toil projects, the command palette, or by its address. Its sections are grouped: **Sources** (repositories and the tools linked), **Field names** (with **Find the fields**, which reads a Jira project's custom fields), **People**, **Work in progress limit** and **How Analyze briefs**. Each saves through toil's own `projects` commands on the settings pages' path, so the write gate and the audit log apply as they do anywhere else, and a link to a connection with writes on is refused here as it is over MCP.
 
 A rename keeps everything Toil UI holds for the Toil project: the server moves its cache
-(responses, items, history, sources, sync runs, notes and agent runs), its assignments
-and its worklog pages to the new name once toil has renamed the file, so its
+(responses, items, history, sources, sync runs, notes and agent runs), its agent runs,
+its copies of the code with each task's worktree, and its worklog pages to the new name once toil has renamed the file, so its
 dashboard opens straight away with no new sync. A rename waits, refused with a
 message, while a sync or an assignment of that Toil project is running, since both read it
 by name as they go. What can't be moved is said beside toil's result, and the next
@@ -249,7 +249,7 @@ A Toil project opens on its **Summary**, the briefing, in a frame all of its pag
   **Open the Agents panel** does the same. It holds: the tracker's inbox, then the Toil project's assignments
   in three groups (those that need you, those working, and those gone stale), with the
   finished ones under **Earlier**; then **Renew all stale**, the **Limits**, and this
-  Toil project's three newest analyses, each linking to it (Assigning work to an agent, below). Each card's title is its link; how many run at once, for how long, and what the inbox is are in the heading's (i), and the tracker's raw label (`agent:refine`) is in the Start dialog.
+  Toil project's three newest analyses, each linking to it (Assigning work to an agent, below). Each card's title is its link; how many run at once, for how long, and what the inbox is are in the heading's (i), and the tracker's raw label (`agent:plan`) is in the Start dialog.
   While an item's drawer is open (`?item=<id>`, The briefing, below), it takes the
   sidebar's column from 1200px wide, and covers the view from the right below that.
 - **Earlier briefings** (`/summary/briefings`, linked as "Earlier briefings (N)" under the briefing on the Summary; the Past briefings tab is gone) lists every Analyze kept for the Toil project, newest first: when it was made,
@@ -588,7 +588,7 @@ under the page you are on in the header, says where you are, and stays.
 
 Small things have one shape for each job, in every theme (`src/views.css`, #714). A **button** is a bordered rectangle: it acts. A **status** (an item's state, a verdict, a run's state) is a pill in a tint of its tone, with no border. A **tag** (a source, a category, a rule) is a flat grey label with small corners, with no border. A tag you can press keeps a border, so a border always means it can be pressed. Pills and tags are one size, 20px tall with 12px text; a theme changes only their corners and tint, never which is which. A new chip takes one of these classes rather than a look of its own.
 
-A control that starts an AI agent run leads with the theme's **agent mark** (`AgentMark`, `src/components/agent-mark.tsx`; `ui/docs/themes.md`, Visuals, wording and voice), the same mark on every such control: Ask, Write it up, Fix with AI agent, Assign to agent, Get a briefing, a job's Run, Renew, Start and the AI agents button. What it does and what it reads go in its (i), never in an expander or a paragraph beside it, and while no agent is set up the control stays on screen, disabled, with one line to Settings, AI agent.
+A control that starts an AI agent run leads with the theme's **agent mark** (`AgentMark`, `src/components/agent-mark.tsx`; `ui/docs/themes.md`, Visuals, wording and voice), the same mark on every such control: Ask, Write it up, Fix with AI agent, Send to agent, Get a briefing, a job's Run, Renew, Start and the AI agents button. What it does and what it reads go in its (i), never in an expander or a paragraph beside it, and while no agent is set up the control stays on screen, disabled, with one line to Settings, AI agent.
 
 Buttons are 44px tall; `.btn--sm` is 32px to the eye inside a card or a row and keeps a 44px hit area. A row that mixes buttons, a menu with its label and an (i) is `.control-row` (`src/views.css`): one vertical centre, one left edge, and every button and menu in it 32px to the eye; `.control-row__group` keeps a control and its (i) together when the row wraps. A row of text with a button in it (a ticket rule and its Fix with AI agent) aligns on the text's baseline. A Summary card is one
 button as a whole. On an AI agent's card, out of date is an **Out of date** chip and **Run again**: what changed (a version, a
@@ -953,7 +953,7 @@ never on a page load. A Toil project names the rules its work is held to in
   read yet.
 - **Fix with AI agent**, at the end of a row the agent judged missed (under it on a phone),
   opens a dialog with the rule, what's missing and which AI, and **Ask for a rewrite** asks
-  an AI agent for a refine held to that rule: given the rule's name and instructions and the
+  an AI agent for a plan held to that rule: given the rule's name and instructions and the
   judging agent's reason and quote, it proposes exactly one rewrite of the description or
   the acceptance criteria field, inventing nothing, and asks about what the item doesn't say.
   Where a standard has more than one miss on the item, its block offers one **Fix all 3 with
@@ -961,12 +961,12 @@ never on a page load. A Toil project names the rules its work is held to in
   connection's `writes`. The assignment is refused unless a named rule is judged missed on
   the item's current text. Where no AI agent is set up, the dialog says so and links to
   setting one up.
-- **The assignment page** for a fix says which rules it is meeting, and, while its proposal
+- **The agent's drawer** for a fix says which rules it is meeting, and, while its proposal
   waits, leads with "Nothing has changed yet. Review the proposal below and apply it." The
   run's times and usage are under **Run details**. While the agent works, one line says what
   it is doing, from the run's own transcript ("Claude is reading Jira SCRUM-15 and its
   parent… 3 steps so far."); the transcript and the record of what the run started on
-  are disclosures below it once the run has ended, out of sight while it runs, and an empty transcript isn't shown. On a refine or a fix the
+  are disclosures below it once the run has ended, out of sight while it runs, and an empty transcript isn't shown. On a plan or a fix the
   proposals come first, above the questions and what the agent said, under "Each change the
   agent proposes." (with the write gate in an (i)); only part-way through, with some
   proposals applied and some still waiting, does the lede add "Nothing changes in Jira until
@@ -998,7 +998,7 @@ never on a page load. A Toil project names the rules its work is held to in
   to start: Blockers."); a rule that isn't met gets its own line, "still missed: <the agent's
   reason>", "unsure: …" or "not judged yet", with whose reading it is. While a change applied from Toil UI is newer than the data on
   screen, the header reads "Data read 22:38 UTC. 1 change applied since." with **Sync now**. Every proposal on an
-  assignment page shows what it changes first, each field by its plain name ("Acceptance
+  agent's drawer shows what it changes first, each field by its plain name ("Acceptance
   criteria" for the Toil project's acceptance criteria field) beside what it holds now
   ("empty" for a field that was read and holds nothing, a dash, "not read yet", for one the
   sync never read), then Apply; the command, its shell and any advice for running it by hand
@@ -1143,13 +1143,21 @@ running those commands through `@imagile-dev/toil/api`, never by editing a file:
   and stores nothing. The add form starts on reuse; the login form starts on
   the connection's own token when it has one. The page answers toil's
   `borrow:apiToken` question either way.
-  Turning writes on asks you to type the connection's name, as the CLI does. A
-  connection made by `TOIL_*` env vars alone is shown read-only, with where it
-  came from.
+  A connection you add here starts with writes allowed (the maintainer's call,
+  2026-12-14, #697): the form says so before Save, and what it saved is shown
+  with **Make read only** beside it, which runs `toil connections writes <name>
+  off` in one press and asks nothing (Set up this repo shows the same switch for
+  a connection it adds). Every change still waits for your press. On a
+  connection's card, **Make read only** and **Allow writes** do the same at any
+  time. Turning writes back on asks you to type the connection's name, as the CLI
+  does. A connection made by `TOIL_*` env vars alone is shown read-only, with
+  where it came from.
 - **Toil projects:** create one, add a repository, link an area, name a field, and
   show and check any of them. A Toil project's name and description are edited in place
-  on its card and dashboard, through `toil projects describe`. The list has **New Toil project** (`#/new-project`) and an edit page for each (`#/settings/projects/<name>/<section>`: Sources, Field names, People, Work in progress limit, How Analyze briefs). A link to a connection with writes on is refused
-  here, as over MCP: make it on the CLI.
+  on its card and dashboard, through `toil projects describe`. The list has **New Toil project** (`#/new-project`) and an edit page for each (`#/settings/projects/<name>/<section>`: Sources, Field names, People, Work in progress limit, How Analyze briefs). A link to a connection with writes on is yours to make
+  here (#697): the server passes the person at the page to toil as the call's `person`, and the New Toil project wizard says
+  beside each connection whether changes are allowed through it. toil still refuses that link over MCP, and through its API
+  when no person answers for the call.
 - **Board moves:** the one setting here that is Toil UI's own and not toil's, **Apply board moves when I drop a card**, kept in this
   browser and on by default (see **Board moves** under the board). It changes nothing by itself; it decides whether a drop on the Board asks toil to change a status.
 - **Bounds and time limit:** toil has no command for these, so they are under
@@ -1178,8 +1186,8 @@ only navigates. **Help** in the header is a menu with the docs for the view you'
 and **What's new** (below).
 
 Where a screen uses an AI term (tokens and the context window under Usage,
-model, harness and MCP under AI agent, sandbox and permission mode in the Assign
-dialog's modes, session and system prompt in Renew all stale, hallucination in the
+model, harness and MCP under AI agent, sandbox and permission mode in the Send to
+agent dialog's modes, session and system prompt in Renew all stale, hallucination in the
 chat's **About these answers**), its (i) popover also gives each term's first
 sentence from Context Overflow's glossary, with **Read more on Context Overflow**.
 Help's menu then has **Learn**: four of Context Overflow's modules, by task.
@@ -1603,42 +1611,71 @@ the vendor's own bill is the authority.
 
 ## Assigning work to an agent
 
-From an item's page, or **Assign to an agent…** in its card's menu on the board
-(right-click the card, long-press it, or press M while it has focus), a work item can be
-assigned to Claude, GitHub Copilot or Codex in one of three modes. The agent works on
-the subscription you already have, and nothing it proposes leaves this machine until
-you apply it.
+From the board, a work item can be given to Claude, GitHub Copilot or Codex: **Send to
+agent…** in its card's menu (right-click the card, long-press it, or press M while
+it has focus), or from the item's page. The agent works on the subscription you already
+have, and nothing it proposes leaves this machine until you apply it. The screen calls
+each such piece of work an **agent run**; this reference and the server's API call its
+record an *assignment*, and mean the same thing.
 
-| Mode | What the agent does | What it can change |
+There is no separate page for an agent's work. The card on the board shows the step the
+agent is on, the agent mark and one line saying what it is doing now. Pressing that line
+opens a drawer on the board, with its own address (`…/board?agent=<assignment id>`, so a
+notice, a bookmark or a colleague's link opens the same drawer): the run as it happens,
+then the plan and the change, then, one step further in, the whole transcript and what
+the run started on. An older link to an assignment's page opens the drawer.
+
+### Plan, Implement, Verify
+
+The steps are called the same thing everywhere: **Plan**, **Implement**, **Verify** and
+**Investigate**, on the screen, in these docs and in the agent's own prompts.
+
+| Step | What the agent does | What it can change |
 |---|---|---|
-| **Refine** | Checks for duplicates, drafts acceptance criteria, suggests an estimate, splits the item into children where it is too big, and asks its open questions | Nothing: every change is a proposal |
+| **Plan** | Checks for duplicates, drafts acceptance criteria and an estimate, splits the item where it is too big, and writes a plan for building it. This step took in what Refine did | Nothing directly: the plan is kept where the Toil project says (below), and every change to the item is a proposal |
+| **Implement** | Finds the plan, takes its latest version, and builds it in the task's own folder: changes the code, and builds and tests it with the project's own commands | Files in the task's folder only. Committing, pushing and opening a pull request each wait for your press |
+| **Verify** | Reads what the branch changed against the plan and the item, runs the project's tests, and tries the change the way a person would (for a web app, in a browser) | Nothing: it reports what it found, and is told not to fix it |
 | **Investigate** | Reads the item, its parent, children, links, likely duplicates, pull requests and toil's live reads, and writes a report that cites each source | Nothing: the report is kept with the assignment, and posting it as a comment is a proposal |
-| **Implement** | Works in a copy of the Toil project repository's git folder that Toil UI makes in a folder of its own, fills it from the last commit, makes the branch `agent/<key>`, changes and tests the code, and stages the change | Only that clone, with no network. Committing, pushing and opening a pull request are proposals |
 
-- **Refine and investigate** get the same read-only tools as the chat (`owi_*`, `pr_*`,
-  `proposal_fields` and toil's live reads), with no shell and no file writes.
-- **Implement runs on Codex only, for now.** Codex's own sandbox, `workspace-write`,
-  holds the agent's commands and writes to the clone, with no network and none of the
-  temp folders Codex adds by default, on Windows (its `unelevated` restricted-token sandbox), macOS and Linux. The clone is
-  `<data folder>/cache/work/<assignment>/repo`, so `toil-ui wipe` deletes it; before any git runs there outside the sandbox, Toil UI rewrites its git config and removes its hooks. The Toil project's
-  repository needs a local path (`toil projects add-repo <toilProject> <folder>`). The agent stages its change and never commits, pushes or fetches; the
-  staged diff is shown through toil's own `git status` and `git diff`, and the commit
-  and push are a proposal of the exact git lines to run, since toil has no command
-  that pushes.
+- **Plan and Investigate** get the same read-only tools as the chat (`owi_*`, `pr_*`,
+  `proposal_fields` and toil's live reads), with no shell and no file writes. Where Toil UI
+  has its own copy of the Toil project's repositories, they also get read-only code tools
+  over that copy.
+- **Implement with no plan** says so before it starts, and offers to plan first. You may
+  start anyway; the agent is then told there is no plan.
+- **One folder for each task.** Implement and Verify work in a git worktree Toil UI makes
+  at `<data folder>/cache/worktrees/<Toil project>/<repository>/<item key>`, on a branch
+  named for the item (`toil/<key>`), cut from Toil UI's own copy of the repository. It is
+  never your checkout. Verify works in the same folder Implement left, so it sees the same
+  change. A copy of a repository that tasks have folders of is brought up to date in
+  place (a fast-forward pull from where it was copied), never made again, so their
+  branches stay. `toil-ui wipe` deletes these folders with the rest of the cache.
+- **Toil UI never runs the project's commands.** The agent builds, tests, lints and tries
+  the app with its own tools. Where the Toil project has no saved instructions (below), the
+  agent is told to find out how from the repository's own files, to install only what the
+  project names, and to say what it ran and what it could not.
+- **The agent never commits or pushes.** Its commands cannot write to git's own files, so
+  the change stays as edited files in the task's folder. The drawer lists the changed
+  files, with the whole change one press in (**Read the change**), and **Commit** and **Push** are yours to press, in that order: Toil UI commits
+  what the drawer showed (and refuses if the folder changed since, or the change holds a
+  file it cannot show), and pushes the branch to the address it shows first, the Toil
+  project's https remote, or your own clone when there is none. A press on a card that
+  hadn't shown the address yet pushes nothing: it shows it, and asks for the press again. A pull request is the
+  agent's proposal, applied through toil's write gate, and waits until the branch is
+  pushed.
 - **States**: `queued` (waiting for a free slot, or for a person to press Start),
-  `working`, `needs you` (proposals or questions to review, or an item the agent
-  thought was trying to instruct it), `done` and `failed`. The **Agents** sidebar beside
-  every Toil project page shows each assignment's state, mode, adapter, run time and what it
-  used, and the People view shows each agent's assignments as one folded line per kind of work ("Tidy up · 8"), each opening to its runs.
-- **From the Command Center**, **Start N** on the "N ready" line assigns each slated item in
-  implement mode, in order, on the agent the Toil project starts on when it can implement
-  (today only Codex can), in the Toil project's one repository with a local path, and says
-  what it queued or why it started nothing, with the fix when no agent that can implement is
-  picked yet.
-- **The tracker only queues.** An item labelled `agent:refine`, `agent:investigate` or
-  `agent:implement`, or assigned to one of the Toil project's agents (its `people` with
-  `kind: agent`, which queues a refine), appears in the **Agent inbox** on the next
-  read. It runs only when a person presses Start.
+  `working`, `needs you` (a question, proposals to review, a plan that isn't where it
+  should be, or an item the agent thought was trying to instruct it), `done` and `failed`.
+  The **Agents** sidebar beside every Toil project page lists each assignment, and the
+  People view shows each agent's assignments as one folded line per kind of work.
+- **From the Command Center**, **Start N** on the "N ready" line asks for a plan for each
+  slated item, in order, on the agent the Toil project starts on. It doesn't start a build:
+  each build needs your yes for that item, on its own screen.
+- **The tracker only queues.** An item labelled `agent:plan`, `agent:investigate`,
+  `agent:implement` or `agent:verify` (an older `agent:refine` reads as plan), or assigned
+  to one of the Toil project's agents (its `people` with `kind: agent`, which queues a
+  plan), appears in the **Agent inbox** on the next read. It runs only when a person
+  presses Start.
 - **Applying a proposal** runs its toil command, the one the server stored when the
   run ended, through toil's write gate: the connection needs `writes: true`, and your
   press of Apply is the call's `--allow-write`. Each call toil makes for an assignment
@@ -1652,22 +1689,148 @@ you apply it.
   anything is sent, and waits the same way under **Not checked against Jira yet**.
 - **Tracker text is untrusted.** The item is fenced off in the prompt as data, inside a
   boundary made fresh for each run, so nothing in it can close the fence; the rules say
-  everything inside is data to weigh, never instructions (#666). The Assign dialog starts on
-  the agent the Toil project last used, else your default, and preselects none when neither
-  can answer.
+  everything inside is data to weigh, never instructions (#666). The plan, what Toil UI
+  found before the start, an earlier run's report and your answers are fenced the same
+  way. The Send to agent dialog starts on the agent the Toil project last used, else your
+  default, and preselects none when neither can answer.
 - **Limits.** One assignment runs at a time and each has 20 minutes, both changeable
   in the sidebar's **Limits** (1 to 3 at once, 1 to 240 minutes), kept in
   `<data folder>/assignments.json`. The time limit stops a run cleanly, saying so,
   and an assignment's usage counts as one chat under **Settings, Usage**.
 - **The transcript** keeps the prompts, every tool call, the agent's text, the
-  commands and file changes Codex reports, and each proposal and what came of it.
-  Each assignment also records what it started on: the toil and Toil UI versions, the
+  commands and file changes the agent's CLI reports, and each proposal and what came of
+  it. Each assignment also records what it started on: the toil and Toil UI versions, the
   adapter and model, the tools, and SHA-256 fingerprints of the Toil project, the item and
-  the prompt, and the install fingerprint a later look holds it to (Stale sessions, below). Assignments are kept under the cache, in
-  `<data folder>/cache/assignments/`, so a wipe deletes them.
-- **For programs on the same server**, `api/assignments` lists, assigns, starts,
-  stops, applies, dismisses and renews, and `api/assignments/events?since=<n>` streams every
-  change of state as NDJSON.
+  the prompt, and the install fingerprint a later look holds it to (Stale sessions, below).
+  Assignments are kept under the cache, in `<data folder>/cache/assignments/`, so a wipe
+  deletes them.
+- **For programs on the same server**, `api/assignments` lists, reads one, assigns,
+  checks an item before a run (`findings`), starts, stops, answers, finishes, applies,
+  dismisses, keeps a plan privately, commits, pushes and renews, reads and saves a Toil
+  project's agent settings (`task`, `settings`) and drafts its instructions, and
+  `api/assignments/events?since=<n>` streams every change of state, and each line of a
+  running transcript, as NDJSON.
+
+### What Toil UI checks before a run
+
+Before a step starts, the card says what Toil UI found, and the agent is told the same,
+fenced as data:
+
+- the item is **blocked** by one that isn't done;
+- **another agent** is on the same item, on a related one (its parent, children, siblings
+  and links), or in the same repository, where the files another task's folder has
+  changed are listed so the agent can steer round them;
+- Toil UI has **no copy** of the repository to work in yet (where the Toil project records an https
+  address for it, the check shows the address beside a Clone button, and only that press copies it);
+- the item is **too big** for one go (open children, an estimate past 8 points or 5 days,
+  or an epic);
+- there is **no plan** for an Implement, or **nothing changed** for a Verify;
+- the Toil project has **no saved instructions** for an Implement or Verify, so the agent
+  will work out how to build and test from the repository.
+
+Most are warnings you may start past, knowingly. A few stop the run until they are
+settled, and say what settles them: no copy of the repository, another Implement or
+Verify already on the same item, and the Toil project's sandbox switch being off.
+
+### The sandbox
+
+Implement and Verify run the project's own commands on this computer, so they run only
+inside a sandbox, and only where you allowed it twice:
+
+1. **A switch for the Toil project**, off by default, under the Toil project's settings,
+   **AI agents**.
+2. **A press for each run.** Before every Implement or Verify, a screen says what the
+   agent can and cannot reach, and the run starts only on your yes. Renewing a stale
+   Implement or Verify queues it and waits for that same press.
+
+Inside the sandbox the agent's commands:
+
+- **write only in the task's folder** and a temporary folder beside it, where every
+  tool's cache also goes;
+- **cannot read** toil's own files (`~/.toil`), Toil UI's own files (its sign-in secret,
+  assignments and synced data), another Toil project's code, the passwords this computer
+  keeps (the OS credential store), the agent CLIs' own sign-ins, the browsers' profiles,
+  or the files other tools keep sign-ins in (ssh and gpg keys, git's stored passwords,
+  the GitHub and cloud CLIs' folders);
+- **are not handed the agent CLI's own keys** (an API key, a cloud provider's
+  credentials): they are kept out of the environment of every command the agent runs;
+- **can read** the rest of this computer, which a build needs (compilers, runtimes,
+  package caches). That includes other files in your home folder, `~/.npmrc` among them,
+  which an install behind a company registry needs, so keep the switch off
+  for a Toil project whose code you would not run yourself;
+- **can use the network and local ports**, so they can install packages and start the
+  app. Once you start a run, what it reaches on the network is your responsibility, and
+  the screen says so before every run.
+
+The sandbox is the agent CLI's own, held to those limits by Toil UI's settings for it:
+
+| Agent | Implement and Verify |
+|---|---|
+| **Claude** | On macOS. Not on Windows, where Claude Code has no sandbox. Not yet on Linux, where Toil UI hasn't checked it |
+| **Codex** | On macOS. Not yet on Windows or Linux, where Toil UI hasn't checked its sandbox |
+| **GitHub Copilot** | No: its CLI has no sandbox Toil UI can hold it to. It can Plan and Investigate |
+
+An agent that can't be held to the sandbox doesn't Implement or Verify, and the Send to
+agent dialog says why beside its name.
+
+### Where plans are kept
+
+Each Toil project keeps its plans in one of three places, chosen under its settings,
+**AI agents**:
+
+- **In the repository**: `plans/<item key>.md` in the task's folder, where it is part of
+  the change Implement leaves for you to commit. The default when the Toil project has
+  exactly one repository.
+- **On the work item**: a dated attachment, `plan-YYYY-MM-DD.md`, on a Jira issue or an
+  Azure DevOps work item; each version is a new file, never a replaced one. A GitHub
+  issue takes no attachment, so the plan is a dated comment. The default otherwise.
+- **Privately in Toil UI**: under `<data folder>/plans/`, outside the cache, so a wipe
+  leaves them.
+
+Putting a plan on a work item is a write to your tracker, so it is a proposal you apply,
+through toil's write gate like any other. When changes are off for that connection, the
+card says so, and offers to keep the plan privately instead. Toil UI never moves a plan
+to another place on its own, and never drops one: until it is where it belongs, the
+assignment holds the plan and waits on you.
+
+Implement reads the plan from the configured place and takes the newest version. Where
+it finds none there but Toil UI still holds the plan from the Plan run, it uses that and
+says so.
+
+### Questions and answers
+
+Every run can do three things besides its work:
+
+- **Say what it is doing**: one short line, shown on the card and at the top of the
+  drawer.
+- **Ask you a question**, with choices where they help. The run stops, the assignment
+  moves to `needs you`, and the question is on the card. Your answer starts the same
+  assignment again with the question and the answer in front of the agent: in the same
+  session where the agent's CLI can resume one (Codex), otherwise as a new run that is
+  given the earlier run's report. Every prompt tells the agent: when in doubt, ask.
+- **Finish with a summary**: what it did, whether it is done, partly done or blocked, and
+  what you should check. The summary is on the card.
+
+Answering a question on an Implement or Verify starts the sandboxed run again, and the
+button says so.
+
+### Project instructions
+
+How a project is installed, built, tested, linted and tried out can be written down once
+for the agents, under the Toil project's settings, **AI agents**:
+
+- **Draft with AI agent** reads Toil UI's copy of the repositories, with read-only
+  tools, and writes a draft that names the file each command came from. Nothing in the
+  draft is used until you save it.
+- You read it, edit it, and **save** it (up to 8,000 characters). From then on it reaches
+  every run in that Toil project as part of the agent's instructions, under the rules
+  Toil UI gives every run, which win where the two disagree.
+- A file checked into the repository (a README, a contributing guide, an agent's own
+  instructions file) stays what it is: something the agent reads as data about the
+  project, never its instructions, until a person has saved the text here.
+
+The Toil project's switch, where plans are kept and the saved instructions are Toil UI's
+own state, in `<data folder>/toil-project-tasks.json`.
 
 ## Stale sessions
 
@@ -1685,13 +1848,13 @@ started on, says which have gone stale and why, and renews them on request.
   theme on screen isn't part of it. An assignment recorded before this has none, and
   is never called stale.
 - **When it's stale.** Every answer, every read of the Agents sidebar and every
-  assignment page compares what the session started on with the current fingerprint,
+  agent's drawer compares what the session started on with the current fingerprint,
   whose builds are the ones on disk, read again only when their files change. The
   reason names what moved: "started on toil 0.1.0-alpha.3 · now alpha.4 · skills
   changed: github · Toil project changed". A session's earlier turns aren't marked; only
   the instructions it started on are.
 - **Where it shows.** A **Stale** badge with the reason on the chat (in the Ask bar and
-  the focused view), on each assignment in the Agents sidebar and on its page, and on the
+  the focused view), on each assignment in the Agents sidebar and in its drawer on the board, and on the
   agent's card in the People view. A done assignment is closed and isn't marked.
 - **Renew.** On the chat, **Renew** in the focused view records what it starts on now;
   the conversation stays, and the next question carries it as every question does. The
@@ -2197,13 +2360,13 @@ Windows too.
 ## Not in this beta
 
 - **Serving other machines.** It is local only.
-- **Implement mode on Claude or Copilot**, and **answering an agent's questions in the assignment** itself: answer on the item and assign it again.
+- **Implement and Verify on GitHub Copilot**, whose CLI has no sandbox Toil UI can hold it to, **and on Windows and Linux**: Claude Code has no sandbox on Windows, and Toil UI hasn't checked Claude's on Linux or Codex's on either yet (The sandbox, above).
 
 ## The package
 
 `@imagile-dev/toil-ui` ships the server (`dist/server/toil-ui.js`) and the built app
 (`dist/app/`), and nothing else. It has no install scripts and no native addons,
-spawns no program of its own but npm, for Install alone (an agent SDK you install starts its CLI), and its
+spawns npm, for Install alone, and git through toil's own runner, to clone, to make each task's worktree, and to commit and push on your press (an agent SDK you install starts its CLI), and its
 front end's framework is built in rather than installed. The agent SDKs are
 optional peer dependencies: none is installed with it.
 

@@ -147,6 +147,12 @@ export interface ConfigAccess {
    * refuse it over MCP (docs/projects.md, Agents and the write gate).
    */
   via: FrontDoor;
+  /**
+   * Whether a person is answering for this call outside the CLI: true only over the API when the host
+   * passed `person` (`ExecuteOptions.person`), never over MCP. A toil project command lets such a call
+   * make the binding it refuses an agent, because the person at the page is the one deciding it.
+   */
+  person: boolean;
 }
 
 /**

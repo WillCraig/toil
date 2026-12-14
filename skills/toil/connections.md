@@ -36,4 +36,6 @@ credential the area accepts, and for each kind:
 toil never checks a token's scopes. A token short of one gets the service's own refusal,
 which toil reports as `AUTH` with the fix. Writes still need `writes: true` on the
 connection and `--allow-write`; a classic GitHub `repo` token cannot be read-only, and
-toil's own gate is what keeps it so until you turn writes on.
+toil's own gate is what keeps it so: `--allow-write` on every call, and `writes` on the
+connection, which starts on for a connection you create yourself and goes off with
+`toil connections writes <name> off`.

@@ -98,6 +98,22 @@ export const itemHref = (toilProject: string, id: string) => `${toilProjectHref(
 export const peekHref = (page: string, id: string) => withQuery(page, (q) => q.set('item', id));
 /** The page you're on with the item drawer closed, whatever else it holds (a filter, the list the item was opened from) left as it was. */
 export const unpeekHref = (page: string) => withQuery(page, (q) => q.delete('item'));
+/**
+ * The page you're on with an agent's work open in its drawer (#697): `agent=<assignment id>` in its query. An item drawer
+ * that was open closes, since the agent's drawer is what was asked for; an item opened from inside it sits over it, and
+ * closing that one comes back.
+ */
+export const agentHref = (page: string, id: string) =>
+  withQuery(page, (q) => {
+    q.set('agent', id);
+    q.delete('item');
+  });
+/** The page you're on with the agent drawer closed, and any item opened over it too; the filters stay. */
+export const unagentHref = (page: string) =>
+  withQuery(page, (q) => {
+    q.delete('agent');
+    q.delete('item');
+  });
 /** The architecture diagram (#582), one step in from the Summary: its first view, or the view named. */
 export const diagramHref = (toilProject: string, view?: string) => `${toilProjectHref(toilProject)}/summary/diagram${view ? `/${encodeURIComponent(view)}` : ''}`;
 export const prsHref = (toilProject: string) => `${toilProjectHref(toilProject)}/prs`;
@@ -126,7 +142,7 @@ export const standupHref = (toilProject: string, range?: { from: string; to: str
  * navigates; the settings page it opens lands on that connection, toil project
  * section or the Codex rates.
  */
-export type ToilProjectSection = 'sources' | 'repos' | 'fields' | 'find-fields' | 'people' | 'wip' | 'analyze';
+export type ToilProjectSection = 'sources' | 'repos' | 'fields' | 'find-fields' | 'people' | 'wip' | 'analyze' | 'agents';
 export const connectionEditHref = (name: string) => `#/settings/connections/${encodeURIComponent(name)}`;
 export const toilProjectEditHref = (toilProject: string, section: ToilProjectSection) => `#/settings/projects/${encodeURIComponent(toilProject)}/${section}`;
 export const AGENT_SETTINGS_HREF = '#/settings/agent';

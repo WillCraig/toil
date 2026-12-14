@@ -16,7 +16,10 @@
  *
  * `peek` (#494) is the item a `?item=` address names: its drawer takes the
  * Agents panel's place beside the view, or covers the view on a narrower
- * screen, and the view behind it stays where it was.
+ * screen, and the view behind it stays where it was. `agent` (#697) is the
+ * assignment an `?agent=` address names: one agent's work on an item, in the
+ * same place. An item opened from inside it sits over it, and closing that
+ * one comes back.
  *
  * A theme's moments (#419) play here: its toil project entrance as the toil project
  * opens, and its tab transition as a tab changes, each by transform and
@@ -36,6 +39,7 @@ import { NavButton } from '../components/nav-button.tsx';
 import { useAgentsPanelOpen } from '../assign/panel-choice.ts';
 import { AgentsSidebar, useAgentsSummary } from '../assign/sidebar.tsx';
 import { AssignModal } from '../assign/views.tsx';
+import { AgentDrawer } from '../assign/drawer.tsx';
 import { useUiCommand } from '../commands.ts';
 import { useData, useDerived } from '../data.ts';
 import { useStoredDiagram } from '../diagram-saved.ts';
@@ -86,7 +90,7 @@ export const PHONE_BAR = '(max-width: 599px)';
  * makes the toil project's name the page's h1, for the pages that have no heading of their own. `team` says which of Team's
  * pages is showing, and `back` is the one way back up from a drill-in ("Back to Summary").
  */
-export function ToilProjectShell({ tab, heading, team, back, peek = null, items = null, children }: { tab: ToilProjectTab | null; heading: boolean; team?: TeamPage; back?: { label: string; href: string } | null; peek?: string | null; items?: string | null; children: ReactNode }) {
+export function ToilProjectShell({ tab, heading, team, back, peek = null, items = null, agent = null, children }: { tab: ToilProjectTab | null; heading: boolean; team?: TeamPage; back?: { label: string; href: string } | null; peek?: string | null; items?: string | null; agent?: string | null; children: ReactNode }) {
   const { toilProject, config, described } = useData();
   const { health: h } = useDerived();
   const term = useTerm();
@@ -121,7 +125,7 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
     ...(t.id === 'tickets' ? { count: { n: blocked, label: 'blocked', why: inSentence(BLOCKED_WHY) } } : {}),
   }));
   return (
-    <div className="toil-project-shell" data-wide-sidebar={wide || undefined} data-side={(wide && (sideOpen || Boolean(peek) || Boolean(items))) || undefined} data-items={(Boolean(items) && !peek) || undefined} ref={shell}>
+    <div className="toil-project-shell" data-wide-sidebar={wide || undefined} data-side={(wide && (sideOpen || Boolean(peek) || Boolean(items) || Boolean(agent))) || undefined} data-items={(Boolean(items) && !peek && !agent) || undefined} data-agent={(Boolean(agent) && !peek) || undefined} ref={shell}>
       <div className="toil-project-bar">
         <div className="toil-project-bar__id">
           <div className="toil-project-bar__line">
@@ -213,6 +217,8 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
         </div>
         {peek ? (
           <ItemDrawer id={peek} />
+        ) : agent ? (
+          <AgentDrawer id={agent} />
         ) : items ? (
           <ItemsDrawer spec={items} />
         ) : (
@@ -245,7 +251,7 @@ function ReadBadge() {
   // A change applied since the read (#657) means the read no longer stands alone, so the badge drops "without changing anything"
   // rather than contradict the "N changes applied since" line beside it.
   const applied = useAppliedSince(now);
-  const full = `${preview ? 'Sample data' : 'Data'} read ${dateTime(now)}${applied > 0 ? '' : ` ${plain.pw('through toil, read-only', 'without changing anything')}`}`;
+  const full = `${preview ? 'Sample data' : 'Data'} read ${dateTime(now)}${applied > 0 ? '' : ` ${plain.pw('through toil, changing nothing', 'without changing anything')}`}`;
   if (preview) {
     return (
       <span className="read-badge" title={full} data-read-badge="">

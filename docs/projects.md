@@ -583,8 +583,8 @@ files directly:
     people into `<repo>/.toil/projects/<name>.json`, for any repository host. An existing
     file keeps what it has and gains or (with `--replace`) takes the people; a missing one
     is created as `projects export` would. A local write, never staged or committed, and
-    over MCP creating the file from a toil project that selects a connection with writes
-    on is refused, as for `export`.
+    over MCP, or through the API with no `person`, creating the file from a toil project
+    that selects a connection with writes on is refused, as for `export`.
   - `toil projects wip-limit <toil-project> <limit>` sets how many items one person may have
     in progress at once, which Toil UI's People view and `toil projects brief` count
     against. `--clear` removes it, on the CLI only.
@@ -738,7 +738,8 @@ exporting it into a repository for the team.
   (*principle 2*). No tool for those exists over MCP.
 - **A toil project never silently points a write somewhere new.** A write takes its
   connection and its target (owner, repo, project) only from a toil project you've adopted
-  (**Writes ask once**, above); `execute()` enforces that on every call. Over MCP, the toil project
+  (**Writes ask once**, above); `execute()` enforces that on every call. Over MCP, and
+  through the API when the call carries no `person`, the toil project
   commands refuse any change that would make a section select a connection with
   `writes: true` when it didn't before:
   - setting `connection` or `host` to one that selects such a connection
@@ -752,7 +753,12 @@ exporting it into a repository for the team.
   an environment the toil project's default is refused when that environment selects a
   writes-enabled connection, just as a `connection` would be.
 
-  Binding a toil project to a writes-enabled connection is done on the CLI, by a human.
+  Binding a toil project to a writes-enabled connection is done by a human: on the CLI, or
+  in Toil UI, whose server passes the person at the page as the API call's `person`
+  (`ExecuteOptions.person`, `skills/toil/core.md`). A connection a person creates starts
+  with `writes: true` (the maintainer's call, 2026-12-14, #697), so the connection Toil
+  UI's setup has just made is one of these, and linking it is that person's own press. An
+  API call with no `person` is refused exactly as an MCP call is, with `WRITE_DISABLED`.
   **Checked-in and listed-folder toil projects** follow the same rule when they're read: a
   section whose `connection` or `host` lands on a writes-enabled connection is
   reported by `toil projects check`, and a write through it fails until the user adopts the
@@ -764,12 +770,20 @@ exporting it into a repository for the team.
   for a blocked write offers both fixes: pass `--connection`, or `toil projects import`.
 
 **When write tools are registered:** an area's write tools are listed over MCP when
-**any** of that area's connections has `writes: true`. Listing grants nothing: every
-call still resolves its one connection, and the gate is checked against that
-connection (`writes: true` on it, plus `allowWrite` on the call). A write that
-resolves to a read-only connection fails with `WRITE_DISABLED`, naming the connection.
-Turning writes on for a connection is a human decision about that connection
-wherever it's used, including toil projects already bound to it.
+**any** of that area's connections has `writes: true`. A connection a person creates
+(`toil connections add` at a terminal, Toil UI's setup and Settings) starts with
+`writes: true`, so creating one shows that area's write tools to an MCP client from
+then on. Listing grants nothing: every call still resolves its one connection, and the
+gate is checked against that connection (`writes: true` on it, plus `allowWrite` on the
+call). A write that resolves to a read-only connection fails with `WRITE_DISABLED`,
+naming the connection. To keep an area read-only over MCP, make its connections
+read-only: `toil connections writes <name> off`, or Toil UI's **Make read only**, takes
+one press and asks nothing, and the area's write tools are no longer listed once none
+of its connections has writes on. A connection an agent set up (`connections add
+--set`), one made by env vars alone and one brought in by `connections import` start
+with writes off, and only a person turns them on. Whether writes are on for a
+connection is a human decision about that connection wherever it's used, including
+toil projects already bound to it.
 
 ## Security notes
 

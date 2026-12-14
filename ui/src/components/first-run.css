@@ -23,3 +23,4 @@
   .first-run__step { grid-template-columns: 2rem minmax(0, 1fr); }
   .first-run__action { grid-column: 2; }
 }
+.first-run__writes { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }

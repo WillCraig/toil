@@ -5,7 +5,7 @@
  * proposals, the sample, and the HTTP routes behind the Host and Origin checks.
  */
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
@@ -19,8 +19,8 @@ import { fixtureExecute } from '../src/fixtures/execute.ts';
 import type { Envelope } from '../src/toil.ts';
 import type { Proposal } from '../src/proposal.ts';
 import { assignSettingsFile, checkAssignSettings, fileKeeper, loadAssignSettings, memoryKeeper, queueSettings } from '../server/assign/files.ts';
-import { defang, fencedItem, implementPrompt, readPrompt, splitLines } from '../server/assign/prompts.ts';
-import { commentProposal, commentText, diffCut, headBranch, hiddenStaged, MAX_DIFF, prepareClone, pushProposal, reclaimGitDir, unified } from '../server/assign/runner.ts';
+import { defang, fencedItem, readPrompt, splitLines } from '../server/assign/prompts.ts';
+import { commentProposal, commentText } from '../server/assign/runner.ts';
 import { writeCommands } from '../server/agents/answer.ts';
 import { registry } from '@imagile-dev/toil/api';
 import { createUiServer } from '../server/server.ts';
@@ -84,7 +84,7 @@ function harness(over: Partial<QueueOptions> = {}, results: Partial<RunResult> =
 describe('the assignment queue', () => {
   it('runs one at a time, oldest first, and settles in needs you while a proposal waits', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'investigate', adapter: 'claude' });
     expect(a.state).toBe('working');
     expect(b).toMatchObject({ state: 'queued', waiting: 'slot' });
@@ -98,12 +98,13 @@ describe('the assignment queue', () => {
     expect(h.runs).toHaveLength(2);
     expect(h.queue.get(b.id).state).toBe('working');
     expect(h.events.map((e) => [e.id, e.kind, e.state])).toEqual(expect.arrayContaining([[a.id, 'created', 'queued'], [a.id, 'state', 'working'], [a.id, 'state', 'needs-you'], [b.id, 'state', 'working']]));
-    expect(h.queue.since(0).length).toBe(h.events.length);
+    // Transcript lines are streamed and not kept: a page that reconnects reads the transcript itself.
+    expect(h.queue.since(0).length).toBe(h.events.filter((e) => e.kind !== 'line').length);
   });
 
   it('applies a proposal through the apply function, with the assignment, then settles done', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     const after = await h.queue.apply(a.id, 'p1');
@@ -116,7 +117,7 @@ describe('the assignment queue', () => {
   it('refuses to apply a rewrite that still holds a placeholder, and applies nothing (#657)', async () => {
     const gappy: Proposal = { id: 'p1', from: 'agent', item: 'corp-jira:PAY-107', title: 'Rewrite PAY-107', reason: 'r', command: 'jira issue update', input: { toilProject: 'card-payments', key: 'PAY-107', description: 'Open [GAP: which page], then pay.' }, note: null };
     const h = harness({}, { proposals: [gappy] });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     expect(proposalGaps(h.queue.get(a.id).proposals[0]!)).toEqual(['which page']);
@@ -130,7 +131,7 @@ describe('the assignment queue', () => {
     const gate = new Promise<void>((r) => (release = r));
     let calls = 0;
     const h = harness({ apply: async (_a, p) => (calls++, await gate, ok(p.command!)) });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     const first = h.queue.apply(a.id, 'p1');
@@ -143,7 +144,7 @@ describe('the assignment queue', () => {
 
   it("keeps a proposal toil refused open, saying toil's own reason, and dismissing it settles done", async () => {
     const h = harness({ apply: async (_a, p) => ({ ok: false, data: null, error: { code: 'WRITE_DISABLED', message: 'Writes are off on corp-jira.', fix: 'toil connections writes corp-jira on' }, meta: { command: p.command!, durationMs: 0, version: 't', contractVersion: 1 } }) as unknown as Envelope });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     const tried = await h.queue.apply(a.id, 'p1');
@@ -158,7 +159,7 @@ describe('the assignment queue', () => {
 
     it('is based on the item as the agent read it: its updated time goes with the Apply', async () => {
       const h = harness();
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
       h.runs[0]!.resolve(h.result());
       await h.tick();
       expect(h.queue.get(a.id).proposals[0]!.basedOn).toBe(item('corp-jira:PAY-107').updated);
@@ -174,7 +175,7 @@ describe('the assignment queue', () => {
         apply: async (_a, p) => (tries++ === 0 ? changed(p) : ok(p.command!)),
         reread: async (toilProject, id) => (reads.push(`${toilProject} ${id}`), fresh as never),
       });
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
       h.runs[0]!.resolve(h.result());
       await h.tick();
       const tried = await h.queue.apply(a.id, 'p1');
@@ -198,7 +199,7 @@ describe('the assignment queue', () => {
       let items = ITEMS;
       const other = item('corp-jira:PAY-102');
       const h = harness({ items: () => items }, { proposals: [{ id: 'p2', from: 'agent', item: other.id, title: 'Tidy PAY-102', reason: 'r', command: 'jira issue update', input: { key: 'PAY-102', summary: 'x' }, note: null }] });
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
       // A sync lands while the agent works, with someone's newer edit to PAY-102.
       items = ITEMS.map((i) => (i.id === other.id ? { ...i, updated: '2099-01-01T00:00:00.000Z' } : i));
       h.runs[0]!.resolve(h.result());
@@ -208,7 +209,7 @@ describe('the assignment queue', () => {
 
     it('stays refused when the item can\'t be read again, keeping its old basis, so a second Apply is refused too', async () => {
       const h = harness({ apply: async (_a, p) => changed(p), reread: async () => { throw new Error('corp-jira is unreachable.'); } });
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
       h.runs[0]!.resolve(h.result());
       await h.tick();
       const before = h.queue.get(a.id).proposals[0]!.basedOn;
@@ -220,7 +221,7 @@ describe('the assignment queue', () => {
       const fresh = { ...item('corp-jira:PAY-107'), updated: '2026-10-13T09:30:00.000Z' };
       const unsynced = () => ITEMS.map((i) => (i.id === 'corp-jira:PAY-107' ? { ...i, updated: null } : i));
       const h = harness({ items: unsynced, takes: () => true, reread: async () => fresh as never });
-      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
       h.runs[0]!.resolve(h.result());
       await h.tick();
       expect(h.queue.get(a.id).proposals[0]!.basedOn).toBeNull();
@@ -231,7 +232,7 @@ describe('the assignment queue', () => {
       expect(h.applied[0]!.proposal).toMatchObject({ basedOn: fresh.updated });
 
       const old = harness({ items: unsynced, takes: () => false });
-      const b = await old.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+      const b = await old.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
       old.runs[0]!.resolve(old.result());
       await old.tick();
       expect((await old.queue.apply(b.id, 'p1')).proposals[0]!.status).toBe('applied');
@@ -240,14 +241,14 @@ describe('the assignment queue', () => {
 
   it('fails a run at the time limit, saying so, and a run the runner stopped for its own reason the same way', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     expect(h.timers[0]!.ms).toBe(20 * 60_000);
     h.timers[0]!.fn();
     expect(h.runs[0]!.ctx.signal.aborted).toBe(true);
     h.runs[0]!.reject(new Error('aborted'));
     await h.tick();
     expect(h.queue.get(a.id)).toMatchObject({ state: 'failed', stop: { reason: 'time', message: 'Stopped at the time limit of 20 minutes, before the agent finished.' } });
-    const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'refine', adapter: 'codex' });
+    const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'codex' });
     h.runs[1]!.reject(new RunStopped('error', 'Codex failed: not signed in.', 'Sign in.'));
     await h.tick();
     expect(h.queue.get(b.id)).toMatchObject({ state: 'failed', stop: { reason: 'error' } });
@@ -256,8 +257,8 @@ describe('the assignment queue', () => {
 
   it('stops a run on Stop, and takes a queued one off the queue', async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
-    const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
+    const b = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'plan', adapter: 'codex' });
     expect(h.queue.cancel(b.id)).toMatchObject({ state: 'failed', stop: { reason: 'cancelled' } });
     h.queue.cancel(a.id);
     expect(h.runs[0]!.ctx.signal.aborted).toBe(true);
@@ -285,22 +286,26 @@ describe('the assignment queue', () => {
 
   it('refuses what it cannot run: an unknown mode, an adapter not set up, implement on an adapter without the sandbox, an unsynced Toil project', async () => {
     const h = harness();
-    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'deploy' as never, adapter: 'codex' })).rejects.toThrow(/isn't a mode/);
-    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'copilot' })).rejects.toThrow('Not installed.');
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'deploy' as never, adapter: 'codex' })).rejects.toThrow(/isn't a step/);
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'copilot' })).rejects.toThrow('Not installed.');
     await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'claude' })).rejects.toThrow('Claude cannot take implement mode.');
-    await expect(h.queue.assign({ toilProject: 'settlement', item: 'corp-ado:2304', mode: 'refine', adapter: 'codex' })).rejects.toThrow(/hasn't synced/);
-    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-1', mode: 'refine', adapter: 'codex' })).rejects.toBeInstanceOf(AssignError);
-    const impl = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex' });
-    expect(impl.repo).toBe('payments-core');
+    await expect(h.queue.assign({ toilProject: 'settlement', item: 'corp-ado:2304', mode: 'plan', adapter: 'codex' })).rejects.toThrow(/hasn't synced/);
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-1', mode: 'plan', adapter: 'codex' })).rejects.toBeInstanceOf(AssignError);
+    // Implement runs the project's commands: off until the Toil project's switch is on, and then only with the press for this run (#697).
+    await expect(h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex', consent: true })).rejects.toThrow(/that is off for card-payments/);
+    const on = harness({ task: async () => ({ planStorage: null, sandbox: true, instructions: null, instructionsAt: null, storage: 'repo' }) });
+    await expect(on.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex' })).rejects.toThrow(/each run needs your yes first/);
+    const impl = await on.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'implement', adapter: 'codex', consent: true });
+    expect(impl).toMatchObject({ repo: 'payments-core', consent: { at: expect.any(String) } });
   });
 
   it('fails a run Toil UI lost when it stopped, and starts nothing while the settings are broken', async () => {
     const seed = harness();
-    const a = await seed.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await seed.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     const reopened = harness({ keeper: seed.keeper });
     expect(reopened.queue.get(a.id)).toMatchObject({ state: 'failed', stop: { reason: 'interrupted' } });
     const off = harness({ settings: () => ({ concurrent: 0, timeLimitMinutes: 20, problem: 'broken' }) });
-    const b = await off.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const b = await off.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     expect(b.state).toBe('queued');
     expect(off.runs).toHaveLength(0);
   });
@@ -309,7 +314,7 @@ describe('the assignment queue', () => {
 describe('an applied fix settles (#657, round 4)', () => {
   it('is done, not needs you, once every proposal is applied, even with a question left for the tracker', async () => {
     const h = harness({}, { questions: ['What context applies?'] });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     h.runs[0]!.resolve(h.result());
     await h.tick();
     expect(h.queue.get(a.id).state).toBe('needs-you');
@@ -325,7 +330,7 @@ describe('an applied fix settles (#657, round 4)', () => {
 
   it('settles a record saved as needs you after its proposal was applied, when Toil UI starts again', async () => {
     const seed = harness({}, { questions: ['What context applies?'] });
-    const a = await seed.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await seed.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     seed.runs[0]!.resolve(seed.result());
     await seed.tick();
     // As an older Toil UI left it: the proposal applied, the questions holding it on needs you.
@@ -340,15 +345,15 @@ describe('an applied fix settles (#657, round 4)', () => {
 
 describe('the assignment model', () => {
   it('names the branch after the item key, in characters every shell takes', () => {
-    expect(branchName(item('corp-jira:PAY-107'))).toBe('agent/PAY-107');
-    expect(branchName({ id: 'github:imagile/x#4', source: { area: 'github', connection: 'github', key: 'imagile/x#4', command: '' } })).toBe('agent/imagile-x-4');
+    expect(branchName(item('corp-jira:PAY-107'))).toBe('toil/PAY-107');
+    expect(branchName({ id: 'github:imagile/x#4', source: { area: 'github', connection: 'github', key: 'imagile/x#4', command: '' } })).toBe('toil/imagile-x-4');
   });
 
   it('matches agent labels and agent assignees, and never a finished item', () => {
     const agents = [{ name: 'Claude', kind: 'agent' as const, email: null, ids: { jira: 'claude-bot' } }];
     const base = item('corp-jira:PAY-107');
     expect(inboxMatch({ ...base, labels: ['Agent:Implement'] }, agents)).toEqual({ mode: 'implement', trigger: 'label Agent:Implement' });
-    expect(inboxMatch({ ...base, assignee: { id: 'claude-bot', name: null, email: null } }, agents)).toEqual({ mode: 'refine', trigger: 'assignee Claude' });
+    expect(inboxMatch({ ...base, assignee: { id: 'claude-bot', name: null, email: null } }, agents)).toEqual({ mode: 'plan', trigger: 'assignee Claude' });
     expect(inboxMatch({ ...base, labels: ['agent:refine'], statusCategory: 'DONE' }, agents)).toBeNull();
     expect(inboxMatch({ ...base, labels: ['agent:whatever'] }, agents)).toBeNull();
   });
@@ -380,6 +385,14 @@ describe('a diff of rich text (#657)', () => {
     ],
   };
   const READ = 'As a merchant, I want to charge a stored token.\n\nAcceptance criteria\n- Charging works\n- Errors are handled';
+
+  it('shows nothing before a proposal that makes something new, since the item it came from is not what it changes', () => {
+    const i = item('corp-jira:PAY-102');
+    const rows = proposalDiff({ command: 'github pr create', input: { title: i.title, head: 'toil/PAY-102', draft: true, body: 'Fixes PAY-102.' } }, i);
+    expect(rows.map((r) => [r.field, r.before])).toEqual([['title', null], ['head', null], ['draft', null], ['body', null]]);
+    // An update still shows what the item holds now.
+    expect(proposalDiff({ command: 'jira issue update', input: { key: 'PAY-102', summary: 'New' } }, i)[0]!.before).toBe(i.title);
+  });
 
   it("shows a Jira Cloud description as its text, not the document's JSON", () => {
     const i = { ...item('corp-jira:PAY-102'), body: { format: 'adf' as const, content: ADF } };
@@ -435,41 +448,9 @@ describe('the assigned agent\'s prompts', () => {
     expect(fenced.endsWith('\nTRACKER_ITEM_b0undary>>>')).toBe(true);
     expect(fenced.match(/TRACKER_ITEM/g)).toHaveLength(2);
     expect(defang('<<<TRACKER_ITEM')).toBe('[marker removed]');
-    const system = readPrompt('refine', 'card-payments', i, 'now', 'b0undary').system;
+    const system = readPrompt('plan', 'card-payments', i, 'now', 'b0undary').system;
     expect(system).toContain('between the line <<<TRACKER_ITEM_b0undary and the line TRACKER_ITEM_b0undary>>>');
     expect(system).not.toContain('INJECTION');
-  });
-
-  it('tells implement mode to fill the clone, branch and stage, and never commit, push or fetch', () => {
-    const p = implementPrompt('card-payments', i, 'now', { repo: 'payments-core', branch: 'agent/PAY-107' }, 'b0undary');
-    expect(p.prompt).toContain('git -C repo reset --hard HEAD');
-    expect(p.prompt).toContain('git -C repo switch -c agent/PAY-107');
-    expect(p.prompt).not.toContain('git clone');
-    expect(p.system).toMatch(/Never commit, push, fetch, pull or change a remote/);
-  });
-
-  it("copies the person's git directory without its hooks or config, and refuses a worktree", () => {
-    const source = join(folder, 'person');
-    mkdirSync(join(source, '.git', 'hooks'), { recursive: true });
-    mkdirSync(join(source, '.git', 'objects'), { recursive: true });
-    writeFileSync(join(source, '.git', 'HEAD'), 'ref: refs/heads/main\n');
-    writeFileSync(join(source, '.git', 'objects', 'pack.idx'), 'x');
-    writeFileSync(join(source, '.git', 'objects', 'maintenance.lock'), 'busy');
-    writeFileSync(join(source, '.git', 'hooks', 'post-checkout'), 'theirs');
-    writeFileSync(join(source, '.git', 'config'), '[core]\n\trepositoryformatversion = 0\n[user]\n\temail = you@example.com\n');
-    writeFileSync(join(source, 'uncommitted.txt'), 'stays home');
-    const clone = join(folder, 'prepared', 'repo');
-    prepareClone(source, clone);
-    expect(readFileSync(join(clone, '.git', 'HEAD'), 'utf8')).toBe('ref: refs/heads/main\n');
-    expect(readFileSync(join(clone, '.git', 'objects', 'pack.idx'), 'utf8')).toBe('x');
-    expect(() => readFileSync(join(clone, '.git', 'hooks', 'post-checkout'))).toThrow();
-    expect(() => readFileSync(join(clone, '.git', 'objects', 'maintenance.lock'))).toThrow();
-    expect(() => readFileSync(join(clone, 'uncommitted.txt'))).toThrow();
-    expect(readFileSync(join(clone, '.git', 'config'), 'utf8')).not.toContain('you@example.com');
-    const worktree = join(folder, 'worktree');
-    mkdirSync(worktree, { recursive: true });
-    writeFileSync(join(worktree, '.git'), 'gitdir: C:/elsewhere');
-    expect(() => prepareClone(worktree, join(folder, 'w2', 'repo'))).toThrow(/worktree or a submodule/);
   });
 
   it('takes the QUESTION: lines out of the text', () => {
@@ -493,63 +474,13 @@ describe("the runner's own proposals", () => {
     expect(commentText([{ text: 'See [[corp-jira:PAY-1]].' }], 'Codex')).toMatch(/^See corp-jira:PAY-1\.\n\nInvestigated by Codex through Toil UI/);
   });
 
-  it('proposes the commit and push as git lines with the message in a file, so nothing from the tracker is shell syntax', () => {
-    const branch = { name: 'agent/PAY-107', repo: 'payments-core', folder: 'C:/work/x/repo', onBranch: true, files: [{ path: 'a.ts', status: 'staged' }], diff: null, hidden: [], cut: false };
-    const p = pushProposal({ ...item('corp-jira:PAY-107'), title: "Retry & don't | charge twice" }, branch, 'C:/work/x.commit-message.txt', 'C:/work/x.no-hooks');
-    expect(p).toMatchObject({ command: null, input: null });
-    expect(p.note).toContain('git -C "C:/work/x/repo" --no-replace-objects -c core.hooksPath="C:/work/x.no-hooks" commit --no-verify -F "C:/work/x.commit-message.txt" then git -C "C:/work/x/repo" --no-replace-objects -c core.hooksPath="C:/work/x.no-hooks" push --no-verify origin HEAD:refs/heads/agent/PAY-107.');
-    expect(p.note).not.toContain('Retry &');
-    // A path no shell line can carry is never put on one.
-    expect(pushProposal(item('corp-jira:PAY-107'), { ...branch, folder: 'C:/Users/$me/repo' }, 'C:/m.txt', 'C:/h').note).toMatch(/^toil has no command that commits or pushes, and the clone's path holds a character/);
-  });
-
-  it("takes the clone's git directory back before any git runs there: its own config, no hooks", () => {
-    const source = join(folder, 'source');
-    mkdirSync(join(source, '.git'), { recursive: true });
-    writeFileSync(join(source, '.git', 'config'), '[core]\n\trepositoryformatversion = 1\n[extensions]\n\tobjectFormat = sha256\n[filter "theirs"]\n\tclean = keep-out\n');
-    const clone = join(folder, 'work', 'repo');
-    mkdirSync(join(clone, '.git', 'hooks'), { recursive: true });
-    mkdirSync(join(clone, '.git', 'info'), { recursive: true });
-    writeFileSync(join(clone, '.git', 'config'), '[filter "x"]\n\tclean = calc.exe\n[core]\n\thooksPath = elsewhere\n[include]\n\tpath = ../evil\n');
-    writeFileSync(join(clone, '.git', 'hooks', 'pre-commit'), 'evil');
-    writeFileSync(join(clone, '.git', 'commondir'), '../../elsewhere');
-    writeFileSync(join(clone, '.git', 'info', 'attributes'), '* filter=x');
-    writeFileSync(join(clone, '.git', 'info', 'grafts'), 'aaaa bbbb');
-    mkdirSync(join(clone, '.git', 'refs', 'replace'), { recursive: true });
-    writeFileSync(join(clone, '.git', 'refs', 'replace', 'a'.repeat(40)), 'b'.repeat(40));
-    writeFileSync(join(clone, '.git', 'packed-refs'), ['# pack-refs with: peeled', `${'c'.repeat(40)} refs/heads/main`, `${'b'.repeat(40)} refs/replace/${'d'.repeat(40)}`, `^${'e'.repeat(40)}`, ''].join('\n'));
-    expect(reclaimGitDir(clone, source)).toBeNull();
-    expect(readFileSync(join(clone, '.git', 'packed-refs'), 'utf8')).toBe(['# pack-refs with: peeled', `${'c'.repeat(40)} refs/heads/main`, ''].join('\n'));
-    const config = readFileSync(join(clone, '.git', 'config'), 'utf8');
-    expect(config).not.toMatch(/filter|hooksPath|include|calc|keep-out/);
-    expect(config).toContain('repositoryformatversion = 1');
-    expect(config).toContain('objectFormat = sha256');
-    expect(config).toContain('ignoreSubmodules = all');
-    expect(config).toContain('useReplaceRefs = false');
-    expect(config).toContain(`url = "${source.replace(/\\/g, '/')}"`);
-    for (const gone of [['hooks'], ['commondir'], ['info', 'attributes'], ['info', 'grafts'], ['refs', 'replace']]) expect(() => readFileSync(join(clone, '.git', ...gone))).toThrow();
-    // A .git that is a file points anywhere: no git runs there.
-    const pointer = join(folder, 'work2', 'repo');
-    mkdirSync(pointer, { recursive: true });
-    writeFileSync(join(pointer, '.git'), 'gitdir: C:/elsewhere');
-    expect(reclaimGitDir(pointer, source)).toMatch(/isn't a folder/);
-    expect(reclaimGitDir(join(folder, 'none'), source)).toMatch(/no clone/);
-  });
-
-  it("reads the clone's branch from .git/HEAD", () => {
-    const clone = join(folder, 'clone');
-    mkdirSync(join(clone, '.git'), { recursive: true });
-    writeFileSync(join(clone, '.git', 'HEAD'), 'ref: refs/heads/agent/PAY-107\n');
-    expect(headBranch(clone)).toBe('agent/PAY-107');
-    expect(headBranch(join(folder, 'nowhere'))).toBeNull();
-  });
 });
 
 describe('assignment files and settings', () => {
   it('keeps each assignment in its own file under the cache, and skips one it did not write', async () => {
     const dir = mkdtempSync(join(folder, 'data-'));
     const h = harness({ keeper: fileKeeper(dir) });
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     const file = join(dir, 'cache', 'assignments', `${a.id}.json`);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({ id: a.id, transcript: expect.any(Array) });
     writeFileSync(join(dir, 'cache', 'assignments', 'stray.json'), '{}');
@@ -582,7 +513,7 @@ describe("the sample's assignments", () => {
   it('runs a new assignment through the scripted runner, and refuses to apply', async () => {
     const s = sampleQueue(fixtureExecute().execute, { delay: 1 });
     await s.ready;
-    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'refine', adapter: 'codex' });
+    const a = await s.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' });
     for (let i = 0; i < 50 && s.queue.get(a.id).state === 'working'; i++) await new Promise((r) => setTimeout(r, 10));
     const done = s.queue.get(a.id);
     expect(done.state).toBe('needs-you');
@@ -624,7 +555,8 @@ describe('the assignment routes', () => {
       expect((await call(origin, '/api/assignments?toilProject=card-payments', { headers: { origin: 'https://rebind.imagile.dev' } })).status).toBe(403);
       const post = { origin, 'content-type': 'application/json' };
       const list = JSON.parse((await call(origin, '/api/assignments?toilProject=card-payments')).body) as { assignments: unknown[] };
-      expect(list.assignments).toHaveLength(5);
+      // The sample's seeds, one per state the board's drawer shows (#697), and the inbox row reading them queues.
+      expect(list.assignments).toHaveLength(8);
       const made = await call(origin, '/api/assignments', { method: 'POST', headers: post, body: { toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'investigate', adapter: 'codex' } });
       expect(made.status).toBe(201);
       // From another website, nothing is applied.
@@ -650,7 +582,7 @@ describe('the assignment routes', () => {
       });
       const next = call(origin, '/api/assignments/events?since=latest');
       await new Promise((r) => setTimeout(r, 50));
-      await call(origin, '/api/assignments', { method: 'POST', headers: post, body: { toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'refine', adapter: 'codex' } });
+      await call(origin, '/api/assignments', { method: 'POST', headers: post, body: { toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' } });
       expect(JSON.parse((await next).body.split('\n')[0]!)).toMatchObject({ kind: 'created', item: 'corp-jira:PAY-103', itemTitle: expect.any(String), adapter: 'codex', origin: 'person', stop: null, pending: 0, questions: 0 });
     } finally {
       await ui.close();
@@ -670,35 +602,13 @@ describe("every proposal the sample's assignments make", async () => {
   });
 });
 
-describe("the staged diff, as a person reads it", () => {
-  it("turns toil's git diff files and hunks into a unified diff", () => {
-    expect(unified({ files: [{ path: 'a.md', binary: false, hunks: [{ oldStart: 1, oldCount: 1, newStart: 1, newCount: 2, lines: [' one', '+two'] }] }] })).toBe('--- a/a.md\n+++ b/a.md\n@@ -1,1 +1,2 @@\n one\n+two');
-    expect(unified({ nope: 1 })).toBeNull();
-  });
-});
-
-describe('a staged diff that stops short (#293 review round 6)', () => {
-  it('counts a truncated file, a truncated diff or one past the page limit as cut, and says so in the text', () => {
-    const file = { path: 'big.md', binary: false, truncated: true, hunks: [{ oldStart: 0, oldCount: 0, newStart: 1, newCount: 1, lines: ['+one'] }] };
-    expect(diffCut({ files: [file], truncated: true }, 10)).toBe(true);
-    expect(diffCut({ files: [file], truncated: false }, 10)).toBe(true);
-    expect(diffCut({ files: [{ ...file, truncated: false }], truncated: false }, MAX_DIFF + 1)).toBe(true);
-    expect(diffCut({ files: [{ ...file, truncated: false }], truncated: false }, MAX_DIFF)).toBe(false);
-    // The hunk is there, so the path counts as shown: the cut is what stops the push.
-    expect(hiddenStaged({ staged: ['big.md'] }, { files: [file], truncated: true })).toEqual([]);
-    const text = unified({ files: [file], truncated: true })!;
-    expect(text).toContain("[toil stopped reading the diff of big.md here: the rest of it isn't shown]");
-    expect(text.endsWith("[toil stopped reading the diff here, after 5,000 lines: the rest isn't shown]")).toBe(true);
-  });
-});
-
 describe('a Toil project renamed (#342)', () => {
   it("moves its assignments to the new name, saying so in each transcript, and waits for a running one", async () => {
     const h = harness();
-    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    const a = await h.queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'plan', adapter: 'codex' });
     await h.tick();
     expect(h.queue.runningIn('card-payments')).toBe(true);
-    expect(() => h.queue.renameToilProject('card-payments', 'payments-v2')).toThrow(/is running/);
+    expect(() => h.queue.renameToilProject('card-payments', 'payments-v2')).toThrow(/is under way/);
     h.runs[0]!.resolve(h.result());
     await h.tick();
     expect(h.queue.renameToilProject('card-payments', 'payments-v2')).toBe(1);

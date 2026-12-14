@@ -208,11 +208,29 @@ to the read, so `--until` sees what it selected. Other global flags go before `w
 
 Reads are always allowed. A command that changes something, in a service, a database
 or a file on this machine outside toil's own config, needs both `writes: true` on the
-connection it uses, set by a person in their config or with a
-`TOIL_CONN_<NAME>_WRITES` / `TOIL_<AREA>_WRITES` env var, and `--allow-write` on the
-call (`allowWrite: true` over MCP). Without either it fails with `WRITE_DISABLED`,
-naming what's missing. Over MCP a write tool isn't listed until writes are on, and
-deletes are never tools. A command that is CLI only and has no connection yet
+connection it uses and `--allow-write` on the call (`allowWrite: true` over MCP).
+Without either it fails with `WRITE_DISABLED`, naming what's missing.
+
+**A connection a person creates starts with writes on**: one made with
+`toil connections add <name>` at a terminal (its last question says so before
+anything is saved), in the menu a bare `toil` opens, or in Toil UI's setup and
+Settings. **One command makes it read-only at any time**, and asks nothing:
+`toil connections writes <name> off` (or **Turn writes off** on the connection's
+screen in the menu, or Toil UI's read-only switch). Turning writes back on is
+`toil connections writes <name> on`, which asks the person to type the connection's name.
+A connection an agent sets up (`toil connections add --set`), one brought in by
+`toil connections import`, and one made by env vars alone start with writes off, and
+only a person turns them on: in their config, with that command, or with a
+`TOIL_CONN_<NAME>_WRITES` / `TOIL_<AREA>_WRITES` env var, which outranks the file either
+way. Connections already in a config file keep what they have. `connections add` says
+what it saved in `data.writes`, and where an env var decides instead of the file, the
+envelope carries an `OVERRIDDEN_BY_ENV` warning naming the variable.
+
+Over MCP an area's write tools are listed once one of its connections has writes on,
+so a connection a person created shows that area's write tools to the MCP client;
+each call still needs `allowWrite: true`, and `toil connections writes <name> off`
+takes the tools away again when no other connection to the area has writes on.
+Deletes are never tools. A command that is CLI only and has no connection yet
 (`toil skills marketplace add`) needs `--allow-write` alone. In an env var, `true` or `1` turns writes on and `false` or
 `0` says they are off (any case, spaces ignored); in the config file it is the JSON `true`
 or `false`. A value toil can't read as either (`yes`, `on`) leaves writes off and adds a
@@ -301,7 +319,9 @@ also says which, as `deployment` (`server` or `cloud`). `toil connections test
 <name>` checks one with a single authenticated read, failing with the `AUTH`,
 `NETWORK` or config error a real command would. Setting up a connection, signing
 in, turning writes on and choosing a default are for a person: a bare `toil` in a
-terminal opens a menu for them. An agent may create a connection on the person's yes with
+terminal opens a menu for them. A connection the person sets up that way starts with
+writes on, and `toil connections writes <name> off` makes it read-only (**Writes**,
+above). An agent may create a connection on the person's yes with
 `toil connections add <name> --area <area> --set key=value` (repeatable, non-secret
 settings only; a secret key is refused), which asks nothing and leaves writes off; the
 person then enters the secret with `toil connections login <name>` or in Toil UI.
@@ -473,10 +493,11 @@ workspace. Then:
   **Moving from dossiers**, lists the old names, and `upgrading.md` converts a setup.
 
 These are local writes and need no `--allow-write`. Each refuses a value that's already
-set unless `--replace`. Over MCP they refuse to make a toil project select a connection
-with writes on; the user does that on the command line, or under **Toil projects** in the
-menu bare `toil` opens, which runs these same commands and asks them to type the
-connection's name first.
+set unless `--replace`. Over MCP, and through the API without a `person`, they refuse to
+make a toil project select a connection with writes on, which a connection the person
+created has until they turn it off; the user does that on the command line, in Toil UI,
+or under **Toil projects** in the menu bare `toil` opens, which runs these same commands
+and asks them to type the connection's name first.
 
 ## The audit log
 
@@ -552,7 +573,9 @@ const envelope = await execute('jira issue search', { jql: 'project = PAY', limi
   `import`, `standards save` and `remove`, `projects standards set`, and `feedback`
   (`registry.personCommands`). Each question arrives as `{ id, text, secret,
   fallback }`, and `ask` returns what the person typed. The `id` is one of `area`,
-  `setting:<key>`, `secret:<key>`, `confirm` (`y` saves what they reviewed),
+  `setting:<key>`, `secret:<key>`, `confirm` (`y` saves what they reviewed; a
+  connection saved this way starts with writes on, which the question's text says, and
+  `connections writes` with `state: "off"` makes it read-only with no question),
   `confirm-name` (the connection's name, typed to turn writes on), `unwrap:<key>`
   (the secret is in quotes or starts with `Bearer ` or `token `: `y` stores it
   without them, `n` as typed; call `checkSecret` first to know whether it will be
@@ -569,7 +592,10 @@ const envelope = await execute('jira issue search', { jql: 'project = PAY', limi
   command saves or sends nothing (`CANCELLED`). A secret goes from the answer to the OS
   credential store: it is never in the input, the envelope or the audit log. The
   program must ask a person and pass on their answers. Nothing about this lets an
-  agent run these commands.
+  agent run these commands. A call with `person` may also make a toil project select a
+  connection with writes on (`projects link`, `env`, `import`, `export`, `people save`,
+  `onboard`), because the binding is that person's decision; without `person` those
+  commands refuse it with `WRITE_DISABLED`, as they do over MCP.
 - **`registry`** lists every command `execute()` serves: its name, MCP tool name,
   whether it writes to a service (`writes`) or on this machine (`writesLocal`), and
   its input's JSON Schema. It also lists the areas, each with `connection`: the

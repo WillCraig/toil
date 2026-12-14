@@ -256,7 +256,9 @@ describe('how deep the theme goes (#283)', () => {
     setTheme('starship');
     const { container } = await open('#/settings/agent');
     const card = screen.getByRole('region', { name: 'Instructions' });
-    expect(card.textContent).toContain("Instructions can't widen what the AI agent can do, since it can only read.");
+    expect(card.textContent).toContain("Instructions can't widen what the AI agent can do.");
+    // An agent can build in a sandboxed copy of the code since #697, so the card no longer says it only reads.
+    expect(card.textContent).not.toContain('can only read');
     expect(card.textContent).toContain('nothing is saved');
     expect(within(card).queryByRole('button', { name: 'Save' })).toBeNull();
     const general = within(card).getByRole('textbox', { name: 'General instructions' });

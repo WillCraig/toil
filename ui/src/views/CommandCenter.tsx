@@ -8,7 +8,7 @@
  * The plan is strict: only `ready` items not yet started (status category To
  * do) are slated, in the toil project's own order: one already in progress
  * has nothing left to start. Starting them is assign-to-agent's (#293): `startReady` on the
- * view's data (src/assign/start.ts) queues an implement assignment for each,
+ * view's data (src/assign/start.ts) asks an agent for a plan of each (#697),
  * and the view says what it queued, or why it started nothing. Where there
  * are no assignments the button stays disabled and says so. Mission control, minus the
  * missions until the paperwork for #293 clears.
@@ -341,7 +341,7 @@ export function CommandCenter() {
         {/* What Start does is in its (i) (principle 11, #657); only the state that it can't start stays on screen. */}
         {!startReady && (
           <p id="slate-note" className="note">
-            {plain.text('This view has no agent assignments, so it shows the plan it would start.')}
+            {plain.text('This view has no agent runs, so it shows the plan it would start.')}
           </p>
         )}
         <p className={started && !started.ok ? 'failure' : 'note'} role="status">

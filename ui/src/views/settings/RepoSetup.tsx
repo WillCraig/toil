@@ -16,7 +16,7 @@ import type { AreaInfo, ConfigApi } from '../../config.ts';
 import type { Envelope } from '../../toil.ts';
 import { Card, DataTable, Stack } from '../../components/layout.tsx';
 import { Help } from '../../components/help.tsx';
-import { NewConnectionForm } from './Connections.tsx';
+import { NewConnectionForm, ReadOnlySwitch, type AddedConnection } from './Connections.tsx';
 import { toolName } from '../../setup.ts';
 import { ChangeForm, OutcomeLine, SelectField, TextField, failedOutcome, type Outcome } from './parts.tsx';
 
@@ -117,6 +117,8 @@ function Plan({ loadedPlan, areas, config, rerun, onChanged }: { loadedPlan: Ext
     : { ok: false, message: `${plan.toilProject.name}: ${ready} of ${plan.areas.length} area${plan.areas.length === 1 ? '' : 's'} ready.`, fix: plan.check.ok ? null : 'Problems were found; they are listed below.' };
   const missing = plan.areas.filter((a) => a.status === 'missing');
   const ambiguous = plan.areas.filter((a) => a.status === 'ambiguous');
+  /** The connections added from this page: each starts with changes allowed (#697), so each keeps its read-only switch here. */
+  const [added, setAdded] = useState<AddedConnection[]>([]);
   return (
     <Stack gap="sm" className="shown">
       {plan.ownCopy && <p className="note">Your own copy of {plan.toilProject.name} applies.</p>}
@@ -160,13 +162,20 @@ function Plan({ loadedPlan, areas, config, rerun, onChanged }: { loadedPlan: Ext
             area={a.area}
             title={`Add a ${toolName(a.area)} connection${host ? ` on ${host}` : ''}`}
             suggest={{ ...(a.suggest?.name ? { name: a.suggest.name } : {}), ...(a.suggest?.baseUrl ? { values: { baseUrl: a.suggest.baseUrl } } : {}) }}
-            onAdded={async () => {
+            onAdded={async (made) => {
+              setAdded((all) => [...all.filter((c) => c.name !== made.name), made]);
               await rerun();
               await onChanged();
             }}
           />
         );
       })}
+      {added.map((c) => (
+        <div key={c.name} data-repo-setup-added={c.name}>
+          <p role="status">{c.name} was added.</p>
+          <ReadOnlySwitch name={c.name} area={c.area} writes={c.writes} config={config} onChanged={onChanged} />
+        </div>
+      ))}
       {ambiguous.map((a) => (
         <PinForm key={a.path} area={a} toilProject={plan.toilProject.name} config={config} pin={(connection) => rerun({ pin: [`${a.area}=${connection}`] })} />
       ))}

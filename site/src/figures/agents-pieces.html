@@ -1,0 +1,10 @@
+<figure class="ag ag-pieces" data-reveal aria-labelledby="ag-pieces-cap">
+<ol class="ag-pieces__parts">
+<li class="ag-part ag-part--you"><span class="ag-part__k">You</span><span class="ag-part__t">The board</span><span class="ag-part__w">A card shows the step and what the agent is doing now. Its drawer shows the run, the plan and the change.</span><span class="ag-part__p">Your presses: start, answer, apply, commit, push</span></li>
+<li class="ag-part ag-part--ui"><span class="ag-part__k">Toil UI</span><span class="ag-part__t">On this computer</span><span class="ag-part__w">Queues runs, checks the item first, fences the tracker's text off as data, keeps the plan, holds every change until you press.</span><span class="ag-part__p">Never runs the project's commands</span></li>
+<li class="ag-part"><span class="ag-part__k">The agent</span><span class="ag-part__t">Its own CLI</span><span class="ag-part__w">Claude, Codex or GitHub Copilot, on your subscription. Reads through Toil UI's tools; says what it is doing, asks, and finishes with a summary.</span><span class="ag-part__p">Proposes; never applies</span></li>
+<li class="ag-part ag-part--box"><span class="ag-part__k">The task's folder</span><span class="ag-part__t">A git worktree, in a sandbox</span><span class="ag-part__w">Implement and Verify build and test here, on the branch <code>toil/&lt;key&gt;</code>. Commands write only here, and can't read toil's files or your passwords.</span><span class="ag-part__p">Never your checkout</span></li>
+<li class="ag-part ag-part--out"><span class="ag-part__k">toil</span><span class="ag-part__t">The write gate</span><span class="ag-part__w">Every read of Jira, Azure DevOps or GitHub, and every change: the connection must allow changes, and your press is the call's <code>--allow-write</code>.</span><span class="ag-part__p">The tracker stays the record</span></li>
+</ol>
+<figcaption id="ag-pieces-cap">How the pieces fit: you press at the board, Toil UI runs the agent's own CLI, code work happens in the task's folder inside a sandbox, and every change to a tracker goes through toil's write gate.</figcaption>
+</figure>

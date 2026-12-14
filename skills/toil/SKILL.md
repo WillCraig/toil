@@ -9,7 +9,7 @@ toil is the token-efficient alternative to MCP: the same commands as a CLI, each
 returning one compact envelope, read a file at a time rather than every tool schema
 up front.
 
-If `toil version` doesn't print an envelope, toil isn't installed: `install.md` says how.
+If `toil version` prints no envelope, toil isn't installed: `install.md`.
 
 ## Every call
 
@@ -19,10 +19,10 @@ If `toil version` doesn't print an envelope, toil isn't installed: `install.md` 
   `meta.page.nextCursor` the next page.
 - **Two front doors, one command.** `toil <area> <command>`, or the MCP tool named
   for its path (`db_query`) from `toil mcp --areas <area>`: same inputs and output.
-- **Writes.** Reads are always allowed. A command that changes data needs
-  `writes: true` on the connection, set by a person, and `--allow-write` on the call
-  (`allowWrite: true` over MCP). Make only writes the user asked for. Four differ:
-  `core.md`, **Writes**.
+- **Writes.** Reads are always allowed. A change needs `writes: true` on the
+  connection and `--allow-write` (`allowWrite: true` over MCP). A connection a person
+  creates starts with writes on; `toil connections writes <name> off` makes it
+  read-only. Make only the writes asked for. Four differ: `core.md`, **Writes**.
 - **Connections.** Env vars always win over `~/.toil/config.json`. `--connection
   <name>` picks one when an area has several; `toil connections list` names them,
   never a secret. To set toil up for someone, follow `setup.md`: you create
@@ -37,8 +37,8 @@ If `toil version` doesn't print an envelope, toil isn't installed: `install.md` 
   `core.md`, **Feedback**.
 - **Less output.** `--select <expression>` keeps only the fields you name;
   `toil wait --until <expression> -- <read>` repeats a read until it's true. For a
-  long listing, `--summary-file <file>` (`summaryFile`) puts the full result in the
-  file and returns a sample; `--output-format toon` shrinks tables.
+  long listing, `--summary-file <file>` puts the full result in the file and
+  returns a sample; `--output-format toon` shrinks tables.
 
 ## By job
 
@@ -50,8 +50,6 @@ Read the job's page, and `workflows/README.md` once.
 - `workflows/classify.md`: categorize a backlog in its tracker
 
 ## Where to look
-
-Open only what you need.
 
 | File | When |
 |------|------|

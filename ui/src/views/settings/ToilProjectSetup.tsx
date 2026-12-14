@@ -5,8 +5,9 @@
  * forms create a toil project and add to one: a repository, an area's connection
  * and keys, a field alias, a person with the identity each system knows them
  * by, and the work-in-progress limit (#292). A toil project holds no secret and can't turn writes
- * on, and toil refuses, from here as over MCP, a link that would point a
- * toil project at a connection with writes on: a person makes that one on the CLI.
+ * on. A link that points a toil project at a connection with writes on is a person's to make, and
+ * the person at this page is one: the server passes them to toil as the call's `person` (#697).
+ * toil still refuses that link over MCP, and through its API when nobody answers for the call.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -14,6 +15,8 @@ import { pairs, type AreaInfo, type ConfigApi, type ConnectionsData } from '../.
 import type { Envelope } from '../../toil.ts';
 import { Card, CardGrid, Cluster, DataTable, Stack, Url } from '../../components/layout.tsx';
 import { RepoSetup } from './RepoSetup.tsx';
+import { AgentTaskSettings } from './AgentTask.tsx';
+import type { AssignmentsApi } from '../../assign/model.ts';
 import { FindFields } from './FindFields.tsx';
 import { ClassificationEditor } from './ClassificationEditor.tsx';
 import type { ClassifyApi } from '../../classify-api.ts';
@@ -56,10 +59,10 @@ const fromEnvelope = <T,>(e: Envelope): Loaded<T> => (e.ok ? { ok: true, value: 
 export type ToilProjectTarget = { toilProject: string; section: string | null };
 
 /** The form each section's edit link lands on, by its heading's id. */
-const SECTION_FORM: Record<string, string> = { sources: 'toil-project-form-sources', repos: 'toil-project-form-repos', fields: 'toil-project-form-fields', 'find-fields': 'toil-project-form-find-fields', people: 'toil-project-form-people', wip: 'toil-project-form-wip', analyze: 'toil-project-form-analyze', classification: 'toil-project-form-classification' };
+const SECTION_FORM: Record<string, string> = { sources: 'toil-project-form-sources', repos: 'toil-project-form-repos', fields: 'toil-project-form-fields', 'find-fields': 'toil-project-form-find-fields', people: 'toil-project-form-people', wip: 'toil-project-form-wip', analyze: 'toil-project-form-analyze', classification: 'toil-project-form-classification', agents: 'toil-project-form-agents' };
 
 /** `at`: a toil project's section to land on (#346); `toForm`: Create a toil project, which the first-run checklist opens (#416). */
-export function ToilProjectSetup({ config, at, toForm = false, classify, loadItems }: { config: ConfigApi; at?: ToilProjectTarget; toForm?: boolean; classify?: ClassifyApi | undefined; loadItems?: ((toilProject: string) => Promise<WorkItem[]>) | undefined }) {
+export function ToilProjectSetup({ config, at, toForm = false, classify, loadItems, assignments = null }: { config: ConfigApi; at?: ToilProjectTarget; toForm?: boolean; classify?: ClassifyApi | undefined; loadItems?: ((toilProject: string) => Promise<WorkItem[]>) | undefined; /** Where a toil project's agent settings are read and saved (#697). */ assignments?: AssignmentsApi | null }) {
   const [list, setList] = useState<Loaded<{ toilProjects: ListedToilProject[]; places: { user: string } }> | null>(null);
   // The archived ones (#561): null when they could not be read, which is not none and draws nothing.
   const [archived, setArchived] = useState<Array<{ name: string; description: string | null }> | null>(null);
@@ -115,7 +118,7 @@ export function ToilProjectSetup({ config, at, toForm = false, classify, loadIte
 
   // One Toil project's own page: its sources and everything else you can change about it (#561).
   if (at) {
-    return <EditToilProject config={config} name={at.toilProject} section={at.section} toilProjects={toilProjects} found={found} areas={areas} connections={connections} classify={classify} loadItems={loadItems} />;
+    return <EditToilProject config={config} name={at.toilProject} section={at.section} toilProjects={toilProjects} found={found} areas={areas} connections={connections} classify={classify} loadItems={loadItems} assignments={assignments} />;
   }
 
   return (
@@ -160,10 +163,12 @@ const GROUPS: Array<{ id: string; label: string; sections: string[] }> = [
   { id: 'wip', label: 'Work in progress limit', sections: ['wip'] },
   { id: 'analyze', label: 'How Analyze briefs', sections: ['analyze'] },
   { id: 'classification', label: 'Classification', sections: ['classification'] },
+  // What Toil UI itself keeps for agents working this toil project (#697): where plans go, the sandbox, the project instructions.
+  { id: 'agents', label: 'AI agents', sections: ['agents'] },
 ];
 
 /** The edit page for one Toil project: its sources first, every other change one section further in (principle 11). */
-function EditToilProject({ config, name, section, toilProjects, found, areas, connections, classify, loadItems }: { config: ConfigApi; name: string; section: string | null; toilProjects: ListedToilProject[]; found: boolean; areas: AreaInfo[]; connections: ConnectionsData['connections']; classify: ClassifyApi | undefined; loadItems: ((toilProject: string) => Promise<WorkItem[]>) | undefined }) {
+function EditToilProject({ config, name, section, toilProjects, found, areas, connections, classify, loadItems, assignments }: { config: ConfigApi; name: string; section: string | null; toilProjects: ListedToilProject[]; found: boolean; areas: AreaInfo[]; connections: ConnectionsData['connections']; classify: ClassifyApi | undefined; loadItems: ((toilProject: string) => Promise<WorkItem[]>) | undefined; assignments: AssignmentsApi | null }) {
   const { pw } = usePlain();
   const first = GROUPS.find((g) => section && g.sections.includes(section))?.id ?? 'sources';
   const [open, setOpen] = useState<string>(first);
@@ -211,6 +216,7 @@ function EditToilProject({ config, name, section, toilProjects, found, areas, co
               {open === g.id && g.id === 'wip' && <WipLimitForm config={config} toilProject={name} />}
               {open === g.id && g.id === 'analyze' && <AnalyzeForm config={config} toilProject={name} />}
               {open === g.id && g.id === 'classification' && <ClassificationEditor config={config} classify={classify} toilProject={name} loadItems={loadItems} />}
+              {open === g.id && g.id === 'agents' && <AgentTaskSettings key={name} assignments={assignments} toilProject={name} titleId="toil-project-form-agents" />}
             </details>
           ))
         )}

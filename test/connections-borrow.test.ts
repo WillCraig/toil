@@ -102,7 +102,7 @@ describe('connections add offers Jira Cloud\'s API token to Confluence Cloud on 
     // No secret question, and no plain apiTokenFrom question: the offer replaced both.
     expect(t.asked.map((a) => a.id)).not.toContain('secret:apiToken');
     expect(t.asked.map((a) => a.id)).not.toContain('setting:apiTokenFrom');
-    expect(readConfig().connections.wiki).toEqual({ area: 'confluence', baseUrl: SITE, deployment: 'cloud', email: 'you@example.com', apiTokenFrom: 'corp-jira' });
+    expect(readConfig().connections.wiki).toEqual({ area: 'confluence', baseUrl: SITE, deployment: 'cloud', email: 'you@example.com', apiTokenFrom: 'corp-jira', writes: true });
     expect([...store.entries.keys()]).toEqual(['corp-jira.apiToken']);
     expect(store.log.filter((l) => l.startsWith('set'))).toEqual([]);
     expect(out.stdout + out.stderr).not.toContain(JIRA_TOKEN);

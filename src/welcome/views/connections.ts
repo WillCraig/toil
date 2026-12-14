@@ -53,7 +53,8 @@ export const connectionView: View = {
       '',
       `${paint(caps, pal(caps).muted, 'Area      ')} ${conn.area}${isDefault ? paint(caps, pal(caps).faint, '  (its default)') : ''}`,
       `${paint(caps, pal(caps).muted, 'Host      ')} ${hostOf(conn.baseUrl) || hostOf(conn.host) || '-'}`,
-      `${paint(caps, pal(caps).muted, 'Writes    ')} ${connectionWrites(conn) ? ok(caps, false, 'on') : 'off (read only)'}`,
+      // On is how a connection a person adds starts, so the way back is said beside it, not left to be found.
+      `${paint(caps, pal(caps).muted, 'Writes    ')} ${connectionWrites(conn) ? `${ok(caps, false, 'on')}${paint(caps, pal(caps).faint, envOnly(cfg, name) ? '  (each write still needs --allow-write)' : '  (each write still needs --allow-write; Turn writes off makes it read only)')}` : 'off (read only)'}`,
       `${paint(caps, pal(caps).muted, 'Health    ')} ${healthWord(caps, health)}${area && !area.live ? paint(caps, pal(caps).faint, '  (no live check for this area; the test checks settings and secret)') : ''}`,
     ];
     if (health && !health.ok) {

@@ -114,7 +114,7 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
     <form className="agent-form" onSubmit={submit}>
     <Card as="section" className="panel" aria-labelledby="agent-settings">
       <h2 id="agent-settings">{plain.pw('Agent', 'Your AI agents')}</h2>
-      <p className="note">{plain.text('Each runs on the subscription you already have, through its own program on this machine. Toil UI stores no keys, and the agent can only read: a change it suggests comes back as a proposal for you to apply.')}</p>
+      <p className="note">{plain.text('Each runs on the subscription you already have, through its own program on this machine. Toil UI stores no keys, and the agent changes nothing in your tools: a change it suggests comes back as a proposal for you to apply.')}</p>
       {status?.problem && <p className="failure">{homeText(status.problem)}</p>}
       {problem && (
         <p role="alert" className="failure">
@@ -177,7 +177,7 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
             <summary><SummaryChevron />Advanced: models, program path and endpoint</summary>
             <fieldset className="agent-models">
               <legend>Models, each empty for its program's default</legend>
-              <p className="note">Each one runs with its own model, whether it answers by default, in a chat switched to it, or on an assignment.</p>
+              <p className="note">Each one runs with its own model, whether it answers by default, in a chat switched to it, or on a run you sent it.</p>
               {status.adapters.map((a) => (
                 <TextField key={a.name} className="field-text" value={modelFor(form, a.name) ?? ''} onChange={(v) => setModel(form, a.name, v)}>
                   <Label>{a.label}'s model</Label>
@@ -327,7 +327,7 @@ export function InstructionsCard({ value, onChange, saved, prompt, disabled, toi
     <Card as="section" className="panel instructions" aria-labelledby="agent-instructions">
       <h2 id="agent-instructions">Instructions</h2>
       <p className="note">
-        Your own words for every answer. They come after Toil's own rules, and the rules win where the two disagree: answers still cite their items, give figures as the data has them, and suggest changes only as proposals. Instructions can't widen what the AI agent can do, since it can only read.
+        Your own words for every answer. They come after Toil's own rules, and the rules win where the two disagree: answers still cite their items, give figures as the data has them, and suggest changes only as proposals. Instructions can't widen what the AI agent can do.
       </p>
       {disabled && <p className="config-off">{disabled}</p>}
       {problem && (

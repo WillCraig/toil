@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-<!-- Plain's agent mark: a four-point spark in a rounded tile. Drawn as a mask, so the control's own text colour fills it. -->
-<rect x="3" y="3" width="18" height="18" rx="5" fill="none" stroke="#000" stroke-width="2"/>
-<path d="M12 6.5C12.6 10.2 13.8 11.4 17.5 12 13.8 12.6 12.6 13.8 12 17.5 11.4 13.8 10.2 12.6 6.5 12 10.2 11.4 11.4 10.2 12 6.5Z" fill="#000"/>
+<!-- Plain's agent mark: a four-point spark and a smaller one, on a soft rounded tile. Drawn as a mask, so the control's own text colour fills it: full strength for the sparks, a third for the tile. -->
+<rect x="2" y="2" width="20" height="20" rx="6" fill="#000" fill-opacity="0.3"/>
+<path d="M10.5 6C11.2 10.6 12.9 12.3 17.5 13 12.9 13.7 11.2 15.4 10.5 20 9.8 15.4 8.1 13.7 3.5 13 8.1 12.3 9.8 10.6 10.5 6Z" fill="#000"/>
+<path d="M17.5 3.6C17.8 5.6 18.4 6.2 20.4 6.5 18.4 6.8 17.8 7.4 17.5 9.4 17.2 7.4 16.6 6.8 14.6 6.5 16.6 6.2 17.2 5.6 17.5 3.6Z" fill="#000"/>
 </svg>

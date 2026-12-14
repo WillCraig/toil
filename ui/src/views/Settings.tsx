@@ -35,6 +35,7 @@ import { ThemeSetting } from './settings/Theme.tsx';
 import { usePlain } from '../plain-words.ts';
 import { Usage } from './settings/Usage.tsx';
 import type { ModelUsageApi } from '../server-client.ts';
+import type { AssignmentsApi } from '../assign/model.ts';
 
 /**
  * Where a link lands on a page that isn't a named thing (#416): the add-connection form, or the
@@ -53,7 +54,7 @@ export const SETTINGS_PAGES: Array<{ page: SettingsPage; label: string; plain?: 
   { page: 'agent', label: 'AI agent', about: 'Which AI agent answers questions in the chat, and your own instructions for it.', topic: 'agent' },
 ];
 
-export function Settings({ page, at = [], config, agent, modelUsage = null, cache, classify, loadItems }: { page: SettingsPage; at?: string[]; config: ConfigApi | null; agent?: AgentSettingsPanelProps; modelUsage?: ModelUsageApi | null; cache?: CacheControl; classify?: ClassifyApi | undefined; loadItems?: ((toilProject: string) => Promise<WorkItem[]>) | undefined }) {
+export function Settings({ page, at = [], config, agent, modelUsage = null, cache, classify, loadItems, assignments = null }: { page: SettingsPage; at?: string[]; config: ConfigApi | null; agent?: AgentSettingsPanelProps; modelUsage?: ModelUsageApi | null; cache?: CacheControl; classify?: ClassifyApi | undefined; loadItems?: ((toilProject: string) => Promise<WorkItem[]>) | undefined; /** A toil project's agent settings (#697) are Toil UI's own, read and saved through the assignments API. */ assignments?: AssignmentsApi | null }) {
   const current = SETTINGS_PAGES.find((p) => p.page === page)!;
   const form = at[0] === '+add' || at[0] === '+new';
   const plain = usePlain();
@@ -117,7 +118,7 @@ export function Settings({ page, at = [], config, agent, modelUsage = null, cach
       ) : page === 'rules' ? (
         <TicketRules config={config} />
       ) : page === 'projects' ? (
-        <ToilProjectSetup config={config} classify={classify} loadItems={loadItems} {...(form ? { toForm: true } : at[0] ? { at: { toilProject: at[0], section: at[1] ?? null } } : {})} />
+        <ToilProjectSetup config={config} classify={classify} loadItems={loadItems} assignments={assignments} {...(form ? { toForm: true } : at[0] ? { at: { toilProject: at[0], section: at[1] ?? null } } : {})} />
       ) : null}
     </>
   );

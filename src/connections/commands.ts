@@ -50,7 +50,7 @@ export function connectionsCommands(areas: readonly AnyArea[]): AnyCommand[] {
 
   const add = defineConfigCommand({
     path: ['connections', 'add'],
-    description: 'Set up a connection, asking for its settings and secret on the terminal',
+    description: 'Set up a connection, asking for its settings and secret on the terminal; it starts with writes on, and toil connections writes <name> off makes it read-only',
     input: z.object({
       name: z.string().describe('Connection name, e.g. corp-jira'),
       area: z.string().optional().describe('The area it connects to; asked for when left out'),
@@ -62,7 +62,7 @@ export function connectionsCommands(areas: readonly AnyArea[]): AnyCommand[] {
     args: [{ name: 'name', field: 'name', description: 'Connection name, e.g. corp-jira' }],
     options: [
       { flags: '--area <area>', field: 'area', description: 'The area it connects to (asked for when left out)' },
-      { flags: '--set <key=value>', field: 'set', description: 'A non-secret setting, repeatable (--set baseUrl=https://jira.example.com). Needs --area; asks nothing and takes no secret, which a person then enters with toil connections login' },
+      { flags: '--set <key=value>', field: 'set', description: 'A non-secret setting, repeatable (--set baseUrl=https://jira.example.com). Needs --area; asks nothing, takes no secret, which a person then enters with toil connections login, and leaves writes off' },
     ],
     examples: [{ name: 'corp-jira', area: 'jira' }, { name: 'corp-jira', area: 'jira', set: ['baseUrl=https://jira.example.com'] }],
     run: async (input, ctx) => addConnection(ctx, areas, input),
@@ -481,7 +481,13 @@ export async function addConnection(ctx: CommandContext<unknown>, areas: readonl
     ...Object.entries(settings).map(([k, v]) => `${k} ${typeof v === 'object' && v !== null ? JSON.stringify(v) : String(v)}`),
     ...Object.keys(secretValues).map((k) => `${k} to the OS credential store`),
   ].join(', ');
-  const answer = await prompt.ask(`Save ${input.name} (${review})? y/n`, 'y', 'confirm');
+  // The standing half of the write gate is said before the yes, not found out after it: a person's own
+  // connection starts with writes on (the maintainer's call, 2026-12-14, #697), and the way back is one command.
+  const answer = await prompt.ask(
+    `Save ${input.name} (${review})? Writes will be on for it: a command can change data in ${area.name} through it, and only when the call also passes --allow-write. toil connections writes ${input.name} off makes it read-only at any time. y/n`,
+    'y',
+    'confirm',
+  );
   if (!/^y(es)?$/i.test(answer)) throw new ToilError('CANCELLED', 'Nothing was saved.', { fix: `Run toil connections add ${input.name} again.` });
 
   // The questions may have taken minutes, and another toil may have changed
@@ -489,18 +495,35 @@ export async function addConnection(ctx: CommandContext<unknown>, areas: readonl
   // and add to the file as it is now, not as it was read.
   if (readConfigForEdit(path).connections[input.name]) throw changedMeanwhile(path, input.name, 'add');
   const kept = await storeNew(secrets, input.name, secretValues, ctx.signal);
+  let saved: ReturnType<typeof saveNew>;
   try {
-    return { ...saveNew(path, input.name, area, settings, kept), borrowed };
+    saved = saveNew(path, input.name, area, settings, kept);
   } catch (err) {
     throw await withdrawStored(err, path, Object.values(kept).filter(isKeychainRef), secrets, ctx);
   }
+  // An env var outranks the file (Configuration Precedence), so say when what was saved won't be what applies.
+  // A config that won't reload leaves that unsaid rather than guessed at; the next command reports the file itself.
+  try {
+    if (reloadConfig(access(ctx), areas).sources[`${input.name}.writes`] === 'env') {
+      ctx.warn({ code: 'OVERRIDDEN_BY_ENV', message: `An env var sets writes for "${input.name}" and wins over the file; unset it (${connectionEnvName(input.name, 'writes')}, or ${area.envName('writes')} for the area's default connection) for the saved setting to apply.` });
+    }
+  } catch (err) {
+    if (ctx.signal.aborted) throw err;
+  }
+  return { ...saved, borrowed };
 }
 
-/** Adds connection `name` to the config file as it is at this moment, and makes it the area's default when it's the first. */
+/**
+ * Adds connection `name` to the config file as it is at this moment, and makes it the area's default when it's the first.
+ * Only the prompted flow comes here, so only a connection a person created (at a terminal, or in Toil UI through the
+ * API's `person`) is saved with `writes: true`: the standing half of the write gate, which the confirm question said
+ * first. Every write still needs `--allow-write` or the person's press, and `connections writes <name> off` takes it
+ * back. The form asking permission to grant permission was retired; the person filling it in was the permission.
+ */
 function saveNew(path: string, name: string, area: AnyArea, settings: Settings, kept: Settings) {
   const file = readConfigForEdit(path);
   if (file.connections[name]) throw changedMeanwhile(path, name, 'add');
-  file.connections[name] = { area: area.name, ...settings, ...kept };
+  file.connections[name] = { area: area.name, ...settings, ...kept, writes: true };
   // The first connection to an area becomes its default, so adding a
   // second one later doesn't leave the area with no default.
   const others = Object.keys(file.connections).filter((n) => n !== name && file.connections[n]!.area === area.name);
@@ -508,7 +531,7 @@ function saveNew(path: string, name: string, area: AnyArea, settings: Settings, 
     file.defaults[area.name] = { ...(file.defaults[area.name] ?? {}), connection: name };
   }
   writeConfigFile(path, file);
-  return { name, area: area.name, configFile: slashes(path), secrets: whereKept(kept) };
+  return { name, area: area.name, configFile: slashes(path), secrets: whereKept(kept), writes: true };
 }
 
 /**
@@ -516,7 +539,8 @@ function saveNew(path: string, name: string, area: AnyArea, settings: Settings, 
  * shell, which has no terminal, can create the connection on the person's yes.
  * It asks nothing and takes no secret: a secret key in `--set` is refused, and the
  * result names `connections login`, where only the person types it. Writes stay
- * off, as for any new connection. Like the prompted flow, the first connection to
+ * off: only a connection a person creates starts with them on, and only a person
+ * turns them on for this one. Like the prompted flow, the first connection to
  * an area becomes its default. Nobody has ever approved a change ticket for a
  * flag that does less than the form it replaces.
  */

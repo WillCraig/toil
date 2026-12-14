@@ -1,9 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-<!-- Realm's agent mark: an owl familiar, tufted ears up, round eyes open, a small beak. Drawn as a mask. -->
-<path d="M5 9 6.8 3 10 6H14L17.2 3 19 9V14.5A7 7 0 0 1 5 14.5Z" fill="none" stroke="#000" stroke-width="2" stroke-linejoin="round"/>
-<circle cx="9" cy="11" r="2.4" fill="none" stroke="#000" stroke-width="1.6"/>
-<circle cx="15" cy="11" r="2.4" fill="none" stroke="#000" stroke-width="1.6"/>
-<circle cx="9" cy="11" r="1" fill="#000"/>
-<circle cx="15" cy="11" r="1" fill="#000"/>
-<path d="M10.8 14.2H13.2L12 16.6Z" fill="#000"/>
+<!-- Realm's agent mark: an owl familiar, tufted ears up, round eyes wide, a small beak. Drawn as a mask: full strength for the eyes, beak and outline, a third for the feathers. -->
+<path d="M5 9.4 6.6 3.2 10 6.2H14L17.4 3.2 19 9.4V14.4A7 7 0 0 1 5 14.4Z" fill="#000" fill-opacity="0.3"/>
+<path d="M5 9.4 6.6 3.2 10 6.2H14L17.4 3.2 19 9.4V14.4A7 7 0 0 1 5 14.4Z" fill="none" stroke="#000" stroke-width="1.8" stroke-linejoin="round"/>
+<path fill-rule="evenodd" d="M9 8.5A2.8 2.8 0 1 0 9 14.1 2.8 2.8 0 0 0 9 8.5ZM9 10.2A1.1 1.1 0 1 1 9 12.4 1.1 1.1 0 0 1 9 10.2ZM15 8.5A2.8 2.8 0 1 0 15 14.1 2.8 2.8 0 0 0 15 8.5ZM15 10.2A1.1 1.1 0 1 1 15 12.4 1.1 1.1 0 0 1 15 10.2Z" fill="#000"/>
+<path d="M10.7 15H13.3L12 17.6Z" fill="#000" stroke="#000" stroke-width="0.6" stroke-linejoin="round"/>
 </svg>

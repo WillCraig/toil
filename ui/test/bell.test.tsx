@@ -13,7 +13,7 @@ import type { SyncStatus } from '../src/server-client.ts';
 
 /** The notification history behind the header's bell (#417). */
 
-const entry = (n: number): Omit<HistoryEntry, 'seq'> => ({ id: `assignment:a${n}:done`, at: `2026-10-13T08:${String(n % 60).padStart(2, '0')}:00.000Z`, kind: 'done', title: `Codex finished ${n}`, line: `PAY-${n}: finished`, href: `#/project/card-payments/assignment/a${n}` });
+const entry = (n: number): Omit<HistoryEntry, 'seq'> => ({ id: `assignment:a${n}:done`, at: `2026-10-13T08:${String(n % 60).padStart(2, '0')}:00.000Z`, kind: 'done', title: `Codex finished ${n}`, line: `PAY-${n}: finished`, href: `#/project/card-payments/board?agent=a${n}` });
 
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.useRealTimers());
@@ -85,7 +85,7 @@ describe('the bell', () => {
     await userEvent.click(bell);
     const list = await screen.findByRole('dialog', { name: /^Notifications/ });
     const links = within(list).getAllByRole('link', { name: /Codex finished/ });
-    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/project/card-payments/assignment/a2', '#/project/card-payments/assignment/a1']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['#/project/card-payments/board?agent=a2', '#/project/card-payments/board?agent=a1']);
     expect(links[0]!.textContent).toMatch(/^Unread: /);
     await userEvent.click(within(list).getByRole('button', { name: 'Mark all read' }));
     expect(screen.getByRole('button', { name: 'Notifications', hidden: true })).toBeTruthy();

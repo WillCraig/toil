@@ -94,6 +94,23 @@ ${b.slice(0, 7)}`, b.slice(7)];
   });
 });
 
+describe('starting a queued run, as the page asks the server', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('sends the repository the Start form holds, and leaves it out where there is none', async () => {
+    const { httpAssignments } = await import('../src/assign/client.ts');
+    const sent: unknown[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: { body: string }) => {
+      sent.push(JSON.parse(init.body));
+      return new Response('{}', { status: 200, headers: { 'content-type': 'application/json' } });
+    });
+    const api = httpAssignments({ assignments: true } as never, '/');
+    await api.start('a1', 'codex', true, 'ledger-api');
+    await api.start('a2', 'claude');
+    expect(sent).toEqual([{ id: 'a1', adapter: 'codex', consent: true, repo: 'ledger-api' }, { id: 'a2', adapter: 'claude' }]);
+  });
+});
+
 describe('the window', () => {
   function window(settings: NotifySettings = DEFAULT_NOTIFY) {
     const out: Transition[][] = [];
@@ -150,7 +167,7 @@ describe('in the page', () => {
     await new Promise((r) => setTimeout(r, 50));
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.title = 'Toil UI';
-    await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'refine', adapter: 'codex' });
+    await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' });
     await within(notices).findByText('Codex needs you', { selector: 'strong' }, { timeout: WINDOW_MS + 5000 });
     expect(within(notices).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^Jira PAY-103 Charge a stored token: asked a question, 1 proposal to review$/)]);
     expect(document.title).toBe('(1) Toil UI');

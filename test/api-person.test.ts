@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,12 +93,15 @@ describe('execute() with a person', () => {
   it('adds a connection: the questions by id, the secret to the store only, and the audit line naming the caller', async () => {
     const p = person(jira);
     const added = await execute('connections add', { name: 'corp-jira', area: 'jira' }, { person: p, caller: 'toil-ui' });
-    expect(added).toMatchObject({ ok: true, data: { name: 'corp-jira', area: 'jira', secrets: { apiToken: 'store' } } });
+    // The person at the host's page created it, so it starts with writes on (#697), and the envelope says so.
+    expect(added).toMatchObject({ ok: true, data: { name: 'corp-jira', area: 'jira', secrets: { apiToken: 'store' }, writes: true } });
     expect(p.asked.map((q) => q.id)).toEqual(['setting:baseUrl', 'setting:deployment', 'setting:email', 'setting:customFields', 'setting:project', 'setting:issueType', 'setting:priority', 'secret:apiToken', 'confirm']);
     expect(p.asked.find((q) => q.id === 'secret:apiToken')).toMatchObject({ secret: true, fallback: null });
     expect(p.asked.find((q) => q.id === 'confirm')).toMatchObject({ secret: false, fallback: 'y' });
+    expect(p.asked.find((q) => q.id === 'confirm')!.text).toContain('Writes will be on for it');
+    expect(p.asked.find((q) => q.id === 'confirm')!.text).toContain('toil connections writes corp-jira off makes it read-only at any time.');
     expect(sharedStore.entries.get('corp-jira.apiToken')).toBe(SECRET);
-    expect(config().connections['corp-jira']).toEqual({ area: 'jira', baseUrl: 'https://jira.imagile.dev', apiToken: 'keychain:corp-jira.apiToken' });
+    expect(config().connections['corp-jira']).toEqual({ area: 'jira', baseUrl: 'https://jira.imagile.dev', apiToken: 'keychain:corp-jira.apiToken', writes: true });
     expect(config().defaults.jira).toEqual({ connection: 'corp-jira' });
     expect(JSON.stringify(added)).not.toContain(SECRET);
     expect(auditText()).not.toContain(SECRET);
@@ -122,6 +125,12 @@ describe('execute() with a person', () => {
     expect(login).toMatchObject({ ok: true, data: { secrets: { apiToken: 'store' } } });
     expect(sharedStore.entries.get('corp-jira.apiToken')).toBe(`${SECRET}-2`);
 
+    // It started with writes on; one call, with nothing typed, makes it read-only.
+    const quiet = person({});
+    expect(await execute('connections writes', { name: 'corp-jira', state: 'off' }, { person: quiet })).toMatchObject({ ok: true, data: { writes: false, changed: true } });
+    expect(quiet.asked).toEqual([]);
+    expect(config().connections['corp-jira']!.writes).toBeUndefined();
+    // Back on is the question it always was: the name, typed.
     const mistyped = await execute('connections writes', { name: 'corp-jira', state: 'on' }, { person: person({ 'confirm-name': 'corp-jria' }) });
     expect(mistyped).toMatchObject({ ok: false, error: { code: 'CANCELLED' } });
     expect(config().connections['corp-jira']!.writes).toBeUndefined();
@@ -180,6 +189,54 @@ describe('execute() with a person', () => {
     const plan = await execute('projects onboard', { toilProject: 'team', plan: true }, { person: someone });
     expect(someone.asked).toEqual([]);
     expect(plan).toMatchObject({ ok: true, data: { plan: true, ok: false, areas: [{ area: 'github', status: 'missing', selects: { host: 'github.com' }, suggest: { name: 'github', baseUrl: 'https://api.github.com' } }] } });
+  });
+
+  it('lets only a call with a person bind a toil project to a connection with writes on; without one it is refused, as over MCP (#697)', async () => {
+    // The person's own connection starts with writes on, so this is the link Toil UI's setup makes right after creating it.
+    // quiet-jira is the area's default and read-only, so linking corp-jira would point the toil project's calls, and writes, somewhere new.
+    await execute('connections add', { name: 'quiet-jira', area: 'jira' }, { person: person({ ...jira, 'setting:baseUrl': 'https://jira2.imagile.dev' }) });
+    await execute('connections writes', { name: 'quiet-jira', state: 'off' }, { person: person({}) });
+    await execute('connections add', { name: 'corp-jira', area: 'jira' }, { person: person(jira) });
+    expect(config().connections['corp-jira']!.writes).toBe(true);
+    expect(await execute('projects init', { name: 'payments' })).toMatchObject({ ok: true });
+    const project = () => JSON.parse(readFileSync(join(home, '.toil', 'projects', 'payments.json'), 'utf8')) as Record<string, unknown>;
+
+    // No person: a program or an agent behind the API can't point the toil project at a connection that can write.
+    const refused = await execute('projects link', { toilProject: 'payments', area: 'jira', connection: 'corp-jira' }, { caller: 'toil-ui' });
+    expect(refused).toMatchObject({
+      ok: false,
+      error: {
+        code: 'WRITE_DISABLED',
+        message: "Over MCP, or over the API with no person answering, a toil project can't be made to select connection corp-jira, which has writes on: that binding is a person's decision, made on the CLI or in Toil UI.",
+        fix: 'Ask the user to make this change with toil projects on the command line or in Toil UI, or select a connection with writes off (toil connections writes corp-jira off makes this one read-only, and is theirs to run).',
+      },
+    });
+    expect(project().jira).toBeUndefined();
+    // A read-only call is refused whoever is there, before the binding is even looked at.
+    expect(await execute('projects link', { toilProject: 'payments', area: 'jira', connection: 'corp-jira' }, { person: person({}), readOnly: true })).toMatchObject({ ok: false, error: { code: 'WRITE_DISABLED' } });
+    expect(project().jira).toBeUndefined();
+    // One with writes off needs no person, as before.
+    expect(await execute('projects link', { toilProject: 'payments', area: 'jira', connection: 'quiet-jira' })).toMatchObject({ ok: true });
+    expect(project().jira).toMatchObject({ connection: 'quiet-jira' });
+
+    // With the person, the binding is theirs: it asks them nothing more, and is saved.
+    const someone = person({});
+    const linked = await execute('projects link', { toilProject: 'payments', area: 'jira', connection: 'corp-jira', replace: true, set: ['project=PAY'] }, { person: someone, caller: 'toil-ui' });
+    expect(linked, JSON.stringify(linked.error)).toMatchObject({ ok: true });
+    expect(someone.asked).toEqual([]);
+    expect(project().jira).toMatchObject({ connection: 'corp-jira', project: 'PAY' });
+    expect(await execute('projects show', { toilProject: 'payments' }, { readOnly: true })).toMatchObject({ ok: true, data: { areas: { jira: { connection: { value: 'corp-jira' }, writes: true } } } });
+
+    // Sharing it is the same decision: exporting a toil project that selects that connection is refused without a person, and theirs with one.
+    // The repository's root is named as git names it: macOS's temp folder is a link (/var to /private/var).
+    const repo = join(realpathSync(home), 'repo');
+    mkdirSync(join(repo, '.git'), { recursive: true });
+    writeFileSync(join(repo, '.git', 'HEAD'), 'ref: refs/heads/main\n');
+    await execute('projects person', { toilProject: 'payments', name: 'Pat Example', github: 'pat-ex' });
+    const unshared = await execute('projects people save', { toilProject: 'payments', repo }, { workspace: home });
+    expect(unshared).toMatchObject({ ok: false, error: { code: 'WRITE_DISABLED', message: expect.stringContaining("Over MCP, or over the API with no person answering, toil won't export toil project payments") } });
+    const shared = await execute('projects people save', { toilProject: 'payments', repo }, { workspace: home, person: person({}) });
+    expect(shared, JSON.stringify(shared.error)).toMatchObject({ ok: true, data: { created: true } });
   });
 
   it("chooses a toil project's ticket rules only for a person, who may also clear them (#657)", async () => {

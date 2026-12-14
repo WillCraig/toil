@@ -15,7 +15,8 @@ const actions = [
   { action: 'Add a connection', cmd: 'toil connections add <name> --area <area>', then: 'then toil connections test <name>' },
   { action: 'Test a connection, or all of them', cmd: 'toil connections test <name>', then: 'once per connection' },
   { action: 'Sign in again', cmd: 'toil connections login <name>', then: 'then toil connections test <name>' },
-  { action: 'Turn writes on or off', cmd: 'toil connections writes <name> on', then: 'asks you to type the name' },
+  { action: 'Turn writes off (read only)', cmd: 'toil connections writes <name> off', then: 'asks nothing' },
+  { action: 'Turn writes back on', cmd: 'toil connections writes <name> on', then: 'asks you to type the name' },
   { action: "Make a connection its area's default", cmd: 'toil connections default <name>', then: '' },
   { action: 'Remove a connection', cmd: 'toil connections remove <name>', then: 'after you type the name' },
 ];
@@ -84,7 +85,8 @@ const keys = [
           <p>
             The menu opens only when you run <code>toil</code> with no arguments and both stdin and stdout are a terminal, outside CI. Anything else,
             an agent, a script, a pipe or <code>toil mcp</code>, gets the plain JSON CLI: one envelope on stdout. The menu can change your
-            connections and turn writes on, which agents over MCP never can.
+            connections and turn writes on, which agents over MCP never can. A connection you add in the menu starts with writes on, and its own
+            screen has <b>Turn writes off</b> to make it read only.
           </p>
         </section>
 
@@ -146,9 +148,10 @@ const keys = [
         </section>
 
         <section data-reveal>
-          <h2>Writes need the name typed</h2>
+          <h2>Writes start on, and turning them back on needs the name typed</h2>
           <p>
-            Turning writes on for a connection asks you to type its name. There is no flag that skips the question, and without a terminal the command
+            A connection you add starts with writes on, and the last question before it is saved says so. <b>Turn writes off</b> on its screen, or
+            <code>toil connections writes &lt;name&gt; off</code>, makes it read only and asks nothing. Turning writes back on asks you to type its name. There is no flag that skips the question, and without a terminal the command
             refuses and tells you to set <code>"writes": true</code> yourself. Removing a connection asks for the name too. Even with writes on, every
             write still needs <code>--allow-write</code> on the call. <a href={url('/about/how-it-works/#safety')}>How writes are gated</a>.
           </p>
