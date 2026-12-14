@@ -14,7 +14,7 @@
 
 const PAGES = import.meta.glob('../../../skills/toil/workflows/*.md', { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 
-export type JobId = 'review' | 'ship' | 'map-codebase' | 'classify';
+export type JobId = 'review' | 'ship' | 'map-codebase' | 'classify' | 'release-notes';
 
 export interface JobInput {
   name: string;
@@ -59,6 +59,7 @@ export const FACE: Record<JobId, Face> = {
   ship: { label: 'Ship', plain: 'Answer the review', on: 'pull request', segment: 'ship', short: 'Drafts replies to the review of your code change.', gist: "Reads the review and the build on your own code review, then drafts the replies. Editing and pushing stay in your terminal." },
   'map-codebase': { label: 'Diagram', plain: 'Draw the architecture', on: 'repository', segment: 'diagram', short: 'Draws the repository as a system diagram.', gist: "Models the repository's containers and draws them as a system diagram, saying how each part is known." },
   classify: { label: 'Sort', plain: 'Sort', on: 'toil project', segment: 'classify', short: 'Sorts the work into categories.', gist: "Settles each item's category with the rules, asks the AI agent only about the rest, and drafts the labels as changes you can approve." },
+  'release-notes': { label: 'Write release notes', plain: 'Write the release notes', on: 'toil project', segment: 'release-notes', short: 'Drafts release notes from merged pull requests.', gist: 'Reads the merged pull requests since a tag or a date and drafts release notes grouped by type, ready to publish on your yes.' },
 };
 
 export const isJobId = (id: string): id is JobId => id in FACE;

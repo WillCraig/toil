@@ -16,7 +16,7 @@ const real = new Map(registry.commands.map((c) => [c.name, c]));
 
 describe('the jobs are the skill workflow pages', () => {
   it('offers exactly the pages that have a face, in the issue order, with frontmatter read as the page wrote it', () => {
-    expect(JOBS.map((j) => j.id)).toEqual(['review', 'ship', 'map-codebase', 'classify']);
+    expect(JOBS.map((j) => j.id)).toEqual(['review', 'ship', 'map-codebase', 'classify', 'release-notes']);
     // The steps (Refine, Plan, Implement, Verify, and Refine over a backlog) run from the board and the Backlog, not as job pages of their own.
     const steps = ['refine.md', 'refine-backlog.md', 'plan.md', 'implement.md', 'verify.md'];
     const pageFiles = readdirSync(pages).filter((f) => f.endsWith('.md') && f !== 'README.md' && !steps.includes(f));
@@ -89,7 +89,7 @@ describe('a job prompt and address', () => {
     expect(jobForSegment('diagram')).toBe('map-codebase');
     expect(jobForSegment('review')).toBe('review');
     expect(jobForSegment('nope')).toBeNull();
-    expect(Object.values(FACE).map((f) => f.segment)).toEqual(['review', 'ship', 'diagram', 'classify']);
+    expect(Object.values(FACE).map((f) => f.segment)).toEqual(['review', 'ship', 'diagram', 'classify', 'release-notes']);
   });
 });
 

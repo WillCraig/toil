@@ -37,6 +37,7 @@ const HERE = [
 ];
 
 function target(job: Job, id: JobId, subject: string, toilProject: string): string {
+  if (id === 'release-notes') return `The release is the Toil project "${toilProject}"'s merged pull requests. Read them with the pr list tools you have over each repository the toil project names; the page says which state means merged on each host, and which writes it may propose, each only on the person's yes. Ask the person for the release name and its base (a tag or a date) if the page needs them.`;
   if (FACE[id].on === 'toil project') return `The backlog is the Toil project "${toilProject}"'s work items. Read them with projects_show and the tracker read tools you have; the page says which scheme sorts them and which writes it may propose.`;
   if (FACE[id].on === 'pull request') return `The pull request is ${subject}: cite it as [[${subject}]]. pr_get gives it from the cache; its code host's own read tools take the repository and number inside that id.`;
   return [

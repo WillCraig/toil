@@ -140,6 +140,7 @@ export const ROUTES = [
   '#/project/card-payments/job/review?target=github%3Aimagile%2Fpayments-web%2343',
   '#/project/card-payments/job/ship',
   '#/project/card-payments/job/diagram',
+  '#/project/card-payments/job/release-notes',
   // The saved architecture diagram (#582), one step in from the Summary: its first view, and the containers view, drawn with a box opened for what it was read from.
   '#/project/card-payments/summary/diagram',
   '#/project/card-payments/summary/diagram/containers',

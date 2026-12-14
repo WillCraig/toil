@@ -6,14 +6,14 @@ description: Use toil, a structured-JSON CLI and MCP server, to read from and (w
 # toil
 
 toil is the token-efficient alternative to MCP: the same commands as a CLI, each
-returning one compact envelope, read a file at a time, not every tool schema up
+returning one compact envelope, read a file at a time, not every schema up
 front.
 
 If `toil version` prints no envelope, toil isn't installed: `install.md`.
 
 ## Every call
 
-- **Output.** Every command prints one JSON envelope on stdout: `{ ok, data, error,
+- **Output.** Every command prints one JSON envelope: `{ ok, data, error,
   meta }`. Check `ok`; on failure, `error.code` says what failed and `error.fix` what
   to do. `meta.warnings` lists what matters but isn't a failure, and
   `meta.page.nextCursor` the next page.
@@ -24,7 +24,7 @@ If `toil version` prints no envelope, toil isn't installed: `install.md`.
   creates starts with writes on; `toil connections writes <name> off` makes it
   read-only. Make only the writes asked for. Four differ: `core.md`, **Writes**.
 - **Connections.** Env vars always win over `~/.toil/config.json`. `--connection
-  <name>` picks one when an area has several; `toil connections list` names them,
+  <name>` picks one if an area has several; `toil connections list` names them,
   never a secret. To set toil up for someone, follow `setup.md`: you create
   connections, they enter every secret.
 - **Untracked work.** Before work no ticket covers, rank open tickets with
@@ -35,8 +35,8 @@ If `toil version` prints no envelope, toil isn't installed: `install.md`.
 - **Feedback** to Imagile (`toil feedback`) only when asked, scrubbed of company
   data, shown in full, sent with `--consent` only on their yes to that exact report:
   `core.md`, **Feedback**.
-- **Less output.** `--select <expression>` keeps the fields you name;
-  `toil wait --until <expression> -- <read>` repeats a read until it's true;
+- **Less output.** `--select <expression>` keeps fields you name;
+  `toil wait --until <expression> -- <read>` repeats a read until true;
   `--summary-file <file>` and `--output-format toon` shrink a long listing.
 
 ## By job
@@ -44,14 +44,15 @@ If `toil version` prints no envelope, toil isn't installed: `install.md`.
 Read the job's page, and `workflows/README.md` once.
 
 - `workflows/refine-backlog.md`: find items to refine
-- `workflows/refine.md`: make one item ready
-- `workflows/plan.md`: plan one item
+- `workflows/refine.md`: make an item ready
+- `workflows/plan.md`: plan an item
 - `workflows/implement.md`: build it
 - `workflows/verify.md`: check it
-- `workflows/ship.md`: take your branch to a PR, answer its review, fix CI
-- `workflows/review.md`: review someone else's PR
-- `workflows/map-codebase.md`: map a repository and draw its diagram
+- `workflows/ship.md`: take a branch to a PR, answer review, fix CI
+- `workflows/review.md`: review someone's PR
+- `workflows/map-codebase.md`: map a repo and draw its diagram
 - `workflows/classify.md`: categorize a backlog
+- `workflows/release-notes.md`: draft notes
 
 ## Where to look
 

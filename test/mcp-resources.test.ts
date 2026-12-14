@@ -110,6 +110,7 @@ describe('MCP resources', () => {
       'toil://skill/workflows/plan',
       'toil://skill/workflows/refine',
       'toil://skill/workflows/refine-backlog',
+      'toil://skill/workflows/release-notes',
       'toil://skill/workflows/review',
       'toil://skill/workflows/ship',
       'toil://skill/workflows/verify',

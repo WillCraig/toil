@@ -444,6 +444,10 @@ export function scriptedJob(prompt: string, toilProject?: string): Answer | null
       `Sorting ${target || 'the Toil project'}'s work into categories, as the scripted preview would: the scheme's rules settle what they can (a label, a type, the parent), and the AI agent is asked only about the items left unsure.`,
       'Nothing was read here, so no category below is checked. Each label is drafted as a change you approve, one at a time; Toil UI applies none of them.',
     ],
+    'release-notes': [
+      `Drafting release notes for ${target || 'the Toil project'}, as the scripted preview would: read the merged pull requests since the last release, group them by type, and cite the pull request behind every line, ready to publish on your yes.`,
+      'Nothing was read here, so no entry below is checked. Publishing stays a draft you approve; Toil UI applies none of it.',
+    ],
     'map-codebase': [
       `Architecture of ${target || 'the Toil project'}, as the scripted preview would answer it: containers from the Toil project's repositories, each marked observed (read from a file or a command) or inferred (with the reason), and what was left out on purpose.`,
       sample
