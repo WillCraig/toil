@@ -382,9 +382,21 @@ function copilotStub(script: Script) {
     async createSession(config: Record<string, unknown>) {
       seen.session = config;
       const handlers = new Map<string, Array<(e: { data: Record<string, unknown> }) => void>>();
-      const emit = (name: string, data: Record<string, unknown>) => (handlers.get(name) ?? []).forEach((h) => h({ data }));
+      const wildcards: Array<(e: { type: string; data: Record<string, unknown> }) => void> = [];
+      const emit = (name: string, data: Record<string, unknown>) => {
+        (handlers.get(name) ?? []).forEach((h) => h({ data }));
+        wildcards.forEach((h) => h({ type: name, data }));
+      };
       return {
-        on: (name: string, h: (e: { data: Record<string, unknown> }) => void) => (handlers.set(name, [...(handlers.get(name) ?? []), h]), () => {}),
+        // Both of the SDK's subscriptions (session.js at 1.0.16): a name, or every event.
+        on: (nameOrHandler: string | ((e: { type: string; data: Record<string, unknown> }) => void), h?: (e: { data: Record<string, unknown> }) => void) => {
+          if (typeof nameOrHandler === 'function') {
+            wildcards.push(nameOrHandler);
+            return () => {};
+          }
+          handlers.set(nameOrHandler, [...(handlers.get(nameOrHandler) ?? []), h!]);
+          return () => {};
+        },
         async sendAndWait() {
           const tools = config.tools as Array<{ name: string; handler: (a: Record<string, unknown>) => Promise<unknown> }>;
           for (const c of script.calls) await tools.find((t) => t.name === c.name)?.handler(c.input);
@@ -589,6 +601,62 @@ describe('the Copilot adapter, on a stubbed SDK', () => {
     expect((s.systemMessage as { mode: string }).mode).toBe('replace');
     expect((s.onPermissionRequest as () => { kind: string })().kind).toBe('reject');
     expect(stub.seen.stopped).toBe(true);
+  });
+
+  it('reports every session event as a sign of life, so a Copilot run reasoning past the quiet limit is not stopped (#708)', async () => {
+    // What a live run sent while it reasoned, before any text (checked live, #708): turn_start, usage_info and
+    // model.call_start, then reasoning_delta paired with streaming_delta — no message_start, message_delta or usage
+    // until the reasoning ended. Spaced here past the quiet limit, those events alone must keep the run alive.
+    const reasoning: Array<[string, Record<string, unknown>]> = [
+      ['assistant.turn_start', {}],
+      ['session.usage_info', {}],
+      ['model.model_call_started', {}],
+      ['assistant.reasoning_delta', { deltaContent: 'weighing it…' }],
+      ['assistant.streaming_delta', { totalResponseSizeBytes: 42 }],
+      ['assistant.reasoning_delta', { deltaContent: 'still weighing…' }],
+      ['assistant.streaming_delta', { totalResponseSizeBytes: 84 }],
+      ['assistant.reasoning_delta', { deltaContent: 'settled.' }],
+    ];
+    class CopilotClient {
+      async start() {}
+      async stop() {
+        return [];
+      }
+      async createSession() {
+        const handlers = new Map<string, Array<(e: { data: Record<string, unknown> }) => void>>();
+        const wildcards: Array<(e: { type: string; data: Record<string, unknown> }) => void> = [];
+        const emit = (name: string, data: Record<string, unknown>) => {
+          (handlers.get(name) ?? []).forEach((h) => h({ data }));
+          wildcards.forEach((h) => h({ type: name, data }));
+        };
+        return {
+          on: (nameOrHandler: string | ((e: { type: string; data: Record<string, unknown> }) => void), h?: (e: { data: Record<string, unknown> }) => void) => {
+            if (typeof nameOrHandler === 'function') {
+              wildcards.push(nameOrHandler);
+              return () => {};
+            }
+            handlers.set(nameOrHandler, [...(handlers.get(nameOrHandler) ?? []), h!]);
+            return () => {};
+          },
+          async sendAndWait() {
+            for (const [name, data] of reasoning) {
+              emit(name, data);
+              await new Promise((r2) => setTimeout(r2, 60));
+            }
+            emit('assistant.message_start', {});
+            emit('assistant.message_delta', { deltaContent: 'Still here.' });
+            return { data: { content: 'Still here.' } };
+          },
+          abort: async () => {},
+          disconnect: async () => {},
+        };
+      }
+    }
+    const module = { CopilotClient, RuntimeConnection: { forStdio: (o: { path: string }) => ({ kind: 'stdio', ...o }) }, defineTool: (name: string, c: Record<string, unknown>) => ({ name, ...c }) };
+    const { host } = hostFor('copilot', module, { quietMs: 150 });
+    let final;
+    for await (const a of host.stream(ctx(), 'card-payments', 'q')) final = a;
+    expect(final!.parts.map((p) => p.text).join('')).toContain('Still here.');
   });
 });
 
