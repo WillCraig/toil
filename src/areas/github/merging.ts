@@ -233,11 +233,13 @@ export const prStatusCommand = githubArea.command({
     // Only the first 100 contexts, with no warning (suspected bug, #72 item 2).
     const nodes = pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? [];
     const details = nodes.map((n) => (n.__typename === 'CheckRun' ? { name: n.name, status: n.status, conclusion: n.conclusion } : { name: n.context, status: n.state, conclusion: null }));
-    // Lowercase comparisons against GraphQL's uppercase enums, so real checks
-    // all land in `other` (suspected bug, #72 item 1).
-    const passed = details.filter((d) => d.conclusion === 'success' || d.status === 'success').length;
-    const failed = details.filter((d) => d.conclusion === 'failure' || d.conclusion === 'timed_out' || d.conclusion === 'action_required' || d.status === 'failure' || d.status === 'error').length;
-    const pending = details.filter((d) => d.status === 'queued' || d.status === 'in_progress' || d.status === 'pending').length;
+    // GraphQL spells its enums uppercase — SUCCESS, TIMED_OUT, IN_PROGRESS —
+    // so compare them as written, or every real check lands in `other` and
+    // the counts report a permanently spotless rollup (#72 item 1; the
+    // bucket sets are the predecessor's, unchanged but for the casing).
+    const passed = details.filter((d) => d.conclusion === 'SUCCESS' || d.status === 'SUCCESS').length;
+    const failed = details.filter((d) => d.conclusion === 'FAILURE' || d.conclusion === 'TIMED_OUT' || d.conclusion === 'ACTION_REQUIRED' || d.status === 'FAILURE' || d.status === 'ERROR').length;
+    const pending = details.filter((d) => d.status === 'QUEUED' || d.status === 'IN_PROGRESS' || d.status === 'PENDING').length;
     const other = details.length - passed - failed - pending;
     return {
       number: pr.number,

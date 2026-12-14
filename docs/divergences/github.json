@@ -69,6 +69,13 @@
       "toil": "data is GitHub's answer passed through unchanged, as the contract specifies. GitHub answers a reviewer request with the pull request, which has url and requested_reviewers but no users or teams",
       "why": "Nothing changes; the recorded fields come from a declared type, not from what GitHub returns, and a fixture shaped like the real API can't carry them.",
       "principle": "The command contract"
+    },
+    {
+      "allows": [],
+      "old": "github pr status comparing GraphQL check conclusions and statuses against lowercase strings ('success', 'failure', 'timed_out', 'action_required', 'queued', 'in_progress', 'pending', 'error'), so every check a real server reported landed in checks.other and checks.passed, failed and pending were always 0 (#72 item 1)",
+      "toil": "It compares against GraphQL's uppercase enums as the schema spells them: SUCCESS; FAILURE, TIMED_OUT and ACTION_REQUIRED conclusions and FAILURE and ERROR status states; QUEUED, IN_PROGRESS and PENDING. checks.details passes status and conclusion through unchanged, so they stay uppercase. Values the bucket sets do not name (the NEUTRAL, SKIPPED, CANCELLED, STALE and STARTUP_FAILURE conclusions, COMPLETED, REQUESTED and WAITING statuses, and the EXPECTED state) stay in checks.other, as their lowercase spellings would have",
+      "why": "GitHub's GraphQL schema defines CheckConclusionState, CheckStatusState and StatusState in uppercase, so a lowercase comparison can never match a conforming server and the counts could only ever claim every check was other. Checked against the documented schema and uppercase fixtures; the live check #72 item 1 asks for has not been run, and the github area stays at verification level unit",
+      "principle": "4"
     }
   ]
 }
