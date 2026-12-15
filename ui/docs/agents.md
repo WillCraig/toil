@@ -42,7 +42,7 @@ Three steps take an item from an idea to a change you can review. Each is its ow
 
 ## What the sandbox does and does not do
 
-Inside the sandbox an agent's commands can change files only in the task's folder, and cannot read toil's or Toil UI's own files, the passwords this computer keeps, the agent CLIs' sign-ins or the browsers' profiles. They can read the rest of this computer, and they can use the network and local ports, because a build has to install packages and start the app. Once you start a run, what it reaches on the network is your responsibility; the screen that starts the run says so.
+Inside the sandbox an agent's commands can change files only in the task's folder, and cannot read toil's or Toil UI's own files, the passwords this computer keeps, the agent CLIs' sign-ins or the browsers' profiles. Codex's home folder is refused whole, but for the folder its own installer keeps the Codex program in, which Codex has to run inside its sandbox. They can read the rest of this computer, and they can use the network and local ports, because a build has to install packages and start the app. Once you start a run, what it reaches on the network is your responsibility; the screen that starts the run says so.
 
 ## Teaching the agents your project
 

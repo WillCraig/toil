@@ -44,7 +44,7 @@ export interface Workspace {
   temp: string;
   /** Paths no command of the agent's may read. */
   deny: string[];
-  /** Paths under a denied one that stay readable. Toil UI gives none: a folder under a denied one can't run git or Node (sandbox.ts). */
+  /** Paths under a denied one that stay readable. Toil UI gives one at most: the entry of a refused folder that holds the CLI the run starts (sandbox.ts, `programEntry`). */
   allow: string[];
 }
 

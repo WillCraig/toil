@@ -51,7 +51,7 @@ import { draftInstructionsPrompt, draftedInstructions, modePromptText, newBounda
 import { workspaceFor } from './sandbox.ts';
 
 export interface HostRunnerOptions {
-  host: Pick<AgentHost, 'task' | 'adapterChoices' | 'chosen'>;
+  host: Pick<AgentHost, 'task' | 'adapterChoices' | 'chosen' | 'cliPath'>;
   dataDir: string;
   registry: readonly ReadCommand[];
   execute: Execute;
@@ -259,7 +259,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       // What the folder already held when a Check starts (an Implement step's work, not yet committed): only what differs afterwards is Verify's doing.
       const before = a.mode === 'verify' && tree && o.git ? await o.git.change(tree) : null;
       let workspace: Workspace | null = null;
-      if (code && tree) workspace = workspaceFor({ worktree: tree.folder, dataDir: o.dataDir, toilProject: a.toilProject });
+      if (code && tree) workspace = workspaceFor({ worktree: tree.folder, dataDir: o.dataDir, toilProject: a.toilProject, program: o.host.cliPath(adapter) });
 
       // The steps that only read get Toil UI's own copy of the code to read, where it has one.
       const clones = !code && o.code && !a.rules?.length ? (await o.code.ownClones(a.toilProject).catch(() => ({ clones: [], notes: [] }))).clones : [];
@@ -321,7 +321,7 @@ export function hostRunner(o: HostRunnerOptions): Runner {
       ctx.started?.(startedOn);
       ctx.record({ kind: 'prompt', title: 'System prompt', detail: modePrompt.system });
       ctx.record({ kind: 'prompt', title: 'Task', detail: modePrompt.prompt });
-      if (workspace) ctx.record({ kind: 'note', title: 'The sandbox for this run', detail: [`Writes: ${workspace.root} and ${workspace.temp}`, `No reading under: ${workspace.deny.join(', ')}`, 'Network and local ports: open'].join('\n') });
+      if (workspace) ctx.record({ kind: 'note', title: 'The sandbox for this run', detail: [`Writes: ${workspace.root} and ${workspace.temp}`, `No reading under: ${workspace.deny.join(', ')}`, ...(workspace.allow.length ? [`Readable there all the same, so the agent's own program can run: ${workspace.allow.join(', ')}`] : []), 'Network and local ports: open'].join('\n') });
 
       let text: string;
       let latest = '';

@@ -8,7 +8,7 @@
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registry } from '@imagile-dev/toil/api';
 import { findingsFor, tooBig } from '../src/assign/checks.ts';
@@ -24,7 +24,7 @@ import { memoryKeeper } from '../server/assign/files.ts';
 import { taskActions } from '../server/assign/runner.ts';
 import { findPlan, keepPrivately, latestPrivate, planWorkspace, plansDir, readRepoPlan, storePlan, writeRepoPlan, writesOn } from '../server/assign/plans.ts';
 import { defang, draftInstructionsPrompt, draftedInstructions, modePromptText, readPrompt, splitPlan, withContext, workPrompt } from '../server/assign/prompts.ts';
-import { browserProfiles, credentialStores, ownFiles, signInFiles, workspaceFor } from '../server/assign/sandbox.ts';
+import { browserProfiles, credentialStores, ownFiles, programEntry, signInFiles, workspaceFor } from '../server/assign/sandbox.ts';
 import { CLAUDE_TASK_ENV } from '../server/agents/claude.ts';
 import { CODEX_SHELL_ENV_EXCLUDE, codexProfile } from '../server/agents/codex.ts';
 import { TaskSettingsStore, taskSettingsFile } from '../server/assign/task-settings.ts';
@@ -394,6 +394,46 @@ describe("a run's sandbox", () => {
     expect(denied).toEqual(expect.arrayContaining(['/Users/you/.ssh', '/Users/you/.git-credentials', '/Users/you/.config/gh', '/Users/you/.netrc', '/Users/you/.aws', '/Users/you/.kube', '/Users/you/.docker/config.json']));
     expect(denied).not.toContain('/Users/you/.npmrc');
     expect(signInFiles('win32', 'C:\\Users\\you', { APPDATA: 'C:\\Users\\you\\AppData\\Roaming' }).some((p) => p.includes('GitHub CLI'))).toBe(true);
+  });
+
+  it("refuses a Codex home whole, and leaves readable only the entry that holds the CLI the run starts", () => {
+    const dataDir = mkdtempSync(join(folder, 'sbx-codex-'));
+    const worktree = worktreeFolder(dataDir, 'card-payments', 'payments-core', 'PAY-107');
+    mkdirSync(worktree, { recursive: true });
+    // Codex's own installer: the CLI is a release inside the home, reached through two links, one of them on the PATH.
+    const person = realpathSync(mkdtempSync(join(folder, 'person-')));
+    const home = join(person, '.codex');
+    const release = join(home, 'packages', 'standalone', 'releases', '1.0.0', 'bin');
+    mkdirSync(release, { recursive: true });
+    mkdirSync(join(person, 'bin'));
+    for (const file of [join(release, 'codex'), join(home, 'auth.json'), join(home, 'config.toml')]) writeFileSync(file, '');
+    let cli = join(release, 'codex');
+    try {
+      symlinkSync(join(home, 'packages', 'standalone', 'releases', '1.0.0'), join(home, 'packages', 'standalone', 'current'), 'dir');
+      symlinkSync(join(home, 'packages', 'standalone', 'current', 'bin', 'codex'), join(person, 'bin', 'codex'));
+      cli = join(person, 'bin', 'codex');
+    } catch {
+      // No right to make a link (Windows without developer mode): the release's own path stands in for the link to it.
+    }
+    const other = realpathSync(mkdtempSync(join(folder, 'codex-home-')));
+    const input = { worktree, dataDir, toilProject: 'card-payments', platform: 'darwin' as const, home: person, env: { CODEX_HOME: other } };
+    const codex = workspaceFor({ ...input, program: cli });
+    // Both homes are refused whole, so a file first made in one while a run is under way is refused with the rest.
+    expect(codex.deny).toEqual(expect.arrayContaining([home, other]));
+    expect(codex.deny.filter((p) => p.startsWith(home + sep) || p.startsWith(other + sep))).toEqual([]);
+    expect(codex.allow).toEqual([join(home, 'packages')]);
+    // A CLI kept anywhere else opens nothing: a Claude run, a Codex from npm, a run with no CLI found.
+    for (const program of [join(person, 'bin', 'claude'), join(person, '.codexx', 'codex'), null, undefined]) expect(workspaceFor({ ...input, program }).allow).toEqual([]);
+    // Nor does a refused path that is the program itself, or a folder that merely starts with a refused one's name.
+    expect(programEntry([join(person, 'tool')], join(person, 'tool'))).toEqual([]);
+    expect(programEntry([join(person, 'to')], join(person, 'tool', 'bin'))).toEqual([]);
+    expect(programEntry([join(person, 'tool')], join(person, 'tool', 'bin'))).toEqual([join(person, 'tool', 'bin')]);
+    // An entry whose name merely starts with two dots is inside, not above.
+    expect(programEntry([join(person, 'tool')], join(person, 'tool', '..bin', 'codex'))).toEqual([join(person, 'tool', '..bin')]);
+    // Codex is told so in its profile, after the refusal, and Claude in its sandbox's own list.
+    const profile = codexProfile(codex).join('\n');
+    const quoted = (p: string) => JSON.stringify(p);
+    expect(profile.indexOf(`${quoted(join(home, 'packages'))}="read"`)).toBeGreaterThan(profile.indexOf(`${quoted(home)}="none"`));
   });
 
   it("keeps each CLI's own credentials out of the commands a task runs", () => {

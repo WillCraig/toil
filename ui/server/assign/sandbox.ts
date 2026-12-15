@@ -36,7 +36,7 @@
 
 import { mkdirSync, readdirSync, realpathSync } from 'node:fs';
 import { homedir, userInfo } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join, relative, sep } from 'node:path';
 import { sandboxTmp, type Workspace } from '../agents/runtime.ts';
 import { safeName, worktreeTemp } from '../git.ts';
 
@@ -125,6 +125,27 @@ export function ownFiles(dataDir: string, toilProject?: string): string[] {
   ];
 }
 
+/**
+ * The one entry of a refused folder that stays readable: the one that holds the CLI this run starts. Codex's own
+ * installer keeps the CLI inside its home (`~/.codex/packages`, with a link to it on the PATH), and Codex starts its
+ * sandbox by running that same program inside it; with the home refused and nothing left open the run died before its
+ * first command ("execvp() ... Operation not permitted", seen live). The home is still refused whole, so a sign-in, a
+ * config or a history file first made while a run is under way is refused too, and only the entry the program is in
+ * can be read (seen live: the program ran from there, and the config beside it could not be read). A CLI kept anywhere
+ * else opens nothing, which is every Claude run and a Codex installed through npm.
+ * The form asks that the applicant not read their own file; the applicant's legs are kept in the same drawer.
+ */
+export function programEntry(deny: readonly string[], program: string | null | undefined): string[] {
+  if (!program) return [];
+  const file = real(program);
+  for (const folder of deny) {
+    const rest = relative(folder, file);
+    const first = rest.split(sep)[0]!;
+    if (rest && first !== '..' && !isAbsolute(rest)) return [join(folder, first)];
+  }
+  return [];
+}
+
 export interface WorkspaceInput {
   /** The task's worktree. */
   worktree: string;
@@ -134,6 +155,8 @@ export interface WorkspaceInput {
   platform?: NodeJS.Platform;
   home?: string;
   env?: Record<string, string | undefined>;
+  /** The CLI this run starts, as the host found it: the entry of a refused folder that holds it stays readable (`programEntry`). */
+  program?: string | null;
 }
 
 /**
@@ -179,5 +202,6 @@ export function workspaceFor(o: WorkspaceInput): Workspace {
   ];
   const root = real(o.worktree);
   const tempReal = real(temp);
-  return { root, temp: tempReal, deny: [...new Set(deny.map(real))], allow: [] };
+  const denied = [...new Set(deny.map(real))];
+  return { root, temp: tempReal, deny: denied, allow: programEntry(denied, o.program) };
 }

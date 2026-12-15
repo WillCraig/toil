@@ -774,6 +774,17 @@ export class AgentHost implements Agent {
     return { text: final, usage: used };
   }
 
+  /** The CLI a run on this adapter would start, or null where there is none to find (the run then fails saying why). A task's sandbox is built around it. */
+  cliPath(adapter: string): string | null {
+    const runtime = this.runtimes.find((r) => r.name === adapter);
+    if (!runtime) return null;
+    try {
+      return cliFor(runtime, cliPathOf(this.settings, runtime.name), this.o.env ?? process.env, this.o.platform ?? process.platform, this.o.isFile, this.o.cwd, this.o.readText);
+    } catch {
+      return null;
+    }
+  }
+
   /** The adapters on this machine and the saved choice, for the Settings page. */
   status(): AgentStatus {
     const installed = this.o.installed ?? defaultInstalled;
