@@ -39,6 +39,13 @@ const WILDCARD_TENANT = /\b[a-z0-9-]+\.(?:atlassian\.net|live\.dynatrace\.com|ap
 const BINARY = /\.(?:png|jpe?g|webp|avif|gif|ico|woff2?)$/i;
 
 /**
+ * A whole GitHub token, real or made up. Scanners can't tell a fake of the right
+ * shape from a real one, so a test's fake is joined from pieces
+ * (`test/harness/fake-tokens.ts`) and never written whole.
+ */
+const GITHUB_TOKEN = /\b(?:gh[pousr]_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{82})\b/;
+
+/**
  * A scripted edit that hands String.replace a replacement holding `$` followed by a
  * backtick or a quote expands it into the text before or after the match, and a
  * document quietly gains a second copy of itself (#205 did, to CLAUDE.md). These
@@ -86,6 +93,23 @@ describe.skipIf(!tracked)('tracked files', () => {
     });
     expect(found).toEqual([]);
   }, 30_000);
+
+  it('has no whole GitHub token, made up or not, for a secret scanner to flag', () => {
+    const found = tracked!.filter((f) => !BINARY.test(f) && !f.startsWith('dist/')).flatMap((f) => {
+      try {
+        return readFileSync(join(root, f), 'utf8').split('\n').flatMap((line, i) => (GITHUB_TOKEN.test(line) ? [`${f}:${i + 1}`] : []));
+      } catch {
+        return [];
+      }
+    });
+    expect(found).toEqual([]);
+  }, 30_000);
+
+  it('the GitHub token check catches a whole token and passes one built from pieces', () => {
+    expect(GITHUB_TOKEN.test(`token ${['ghp', '_', 'a'.repeat(36)].join('')}`)).toBe(true);
+    expect(GITHUB_TOKEN.test(`x=${['github', '_pat_', 'A'.repeat(82)].join('')}`)).toBe(true);
+    expect(GITHUB_TOKEN.test("['ghp', '_', '0'.repeat(34), 'AB'].join('')")).toBe(false);
+  });
 
   it('the wildcard-tenant check catches a real-looking tenant and passes a placeholder (it reads tracked files, so a new file counts once added)', () => {
     expect(WILDCARD_TENANT.test(`baseUrl=https://imagile.${'atlassian'}.net`)).toBe(true);

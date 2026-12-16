@@ -15,6 +15,7 @@ import { outlineCode } from './size/code.js';
 import { outlineMarkdown, scanJsonKeys, scanYamlKeys } from './size/data.js';
 import { lex, OutlineError } from './size/lexer.js';
 import { buildTree, checkKeys, OUTLINE_MAX_BYTES, verifyOutline, verifyTree, type FileEntry, type FileSize, type FolderSize, type OutlineSymbol } from './size/measure.js';
+import { FAKE_GITHUB_TOKEN } from '../../../test/harness/fake-tokens.js';
 
 /**
  * `util size` on real files, one per language it outlines (sources in
@@ -200,9 +201,9 @@ describe('util size: the self-checks catch a broken result', () => {
 
   it('redacts a secret-shaped line it quotes in a failure', async () => {
     const { verifier } = v();
-    const secretLine = 'const token = "ghp_abcdefghijklmnopqrstuvwxyz0123456789";';
+    const secretLine = `const token = "${FAKE_GITHUB_TOKEN}";`;
     await verifyOutline([{ name: 'missing', kind: 'variable', startLine: 1, endLine: 1, container: null }], { linesAt: async () => new Map([[1, secretLine]]) }, 1, verifier);
-    expect(JSON.stringify(verifier.done())).not.toContain('ghp_abcdefghijklmnopqrstuvwxyz0123456789');
+    expect(JSON.stringify(verifier.done())).not.toContain(FAKE_GITHUB_TOKEN);
   });
 
   it('catches scanned keys that disagree with the parser', () => {

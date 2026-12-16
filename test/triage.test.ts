@@ -12,6 +12,7 @@ import { areas, labels } from '../scripts/triage/labels.mjs';
 import { MAX_LENGTH, MAX_TITLE, parseTerms, redact, redactTitle, tokenShaped } from '../scripts/triage/redact.mjs';
 import { redactText } from '../src/core/secret-shapes.js';
 import { TOKEN_SHAPES } from '../src/core/token-shapes.mjs';
+import { FAKE_GITHUB_TOKEN } from './harness/fake-tokens.js';
 
 /**
  * The scripts .github/workflows/triage.yml runs around the triage agent:
@@ -55,7 +56,7 @@ describe('redact', () => {
   });
 
   it.each([
-    ['token ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'token [redacted-secret]'],
+    [`token ${FAKE_GITHUB_TOKEN}`, 'token [redacted-secret]'],
     ['github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyz', '[redacted-secret]'],
     ['Authorization: Bearer abc.def.ghi-jkl_mno', 'Authorization: Bearer [redacted-secret]'],
     ['TOIL_JIRA_TOKEN=ATATT3xFfGF0abcdefghijklmnopqrstuvwxyz', 'TOIL_JIRA_TOKEN=[redacted-secret]'],
@@ -116,7 +117,7 @@ describe('redact', () => {
   });
 
   it('is idempotent', () => {
-    const once = redact('ghp_abcdefghijklmnopqrstuvwxyz0123456789 jane@acmebank.example https://jira.acme-int.example 10.0.0.1 AcmeBank password=hunter22', terms);
+    const once = redact(`${FAKE_GITHUB_TOKEN} jane@acmebank.example https://jira.acme-int.example 10.0.0.1 AcmeBank password=hunter22`, terms);
     expect(redact(once, terms)).toBe(once);
   });
 

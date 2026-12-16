@@ -15,6 +15,7 @@ import { enableAutoMergeCommand, enqueuePrCommand, prStatusCommand } from './mer
 import { createPrCommand, diffCommand, getPrCommand, listPrsCommand, mergePrCommand } from './prs.js';
 import { listReviewThreadsCommand, removeReviewersCommand, resolveThreadCommand } from './reviews.js';
 import { getStatusCommand, listChecksCommand } from './status.js';
+import { FAKE_GITHUB_ZERO_TOKEN } from '../../../test/harness/fake-tokens.js';
 
 /**
  * The exact requests toil sends to GitHub and what it makes of the answers,
@@ -61,7 +62,7 @@ describe('requests', () => {
 
   // Both kinds of personal access token are sent the same way, and nothing in toil refuses either shape (#561).
   it.each([
-    ['a classic token', 'ghp_0000000000000000000000000000000000AB'],
+    ['a classic token', FAKE_GITHUB_ZERO_TOKEN],
     ['a fine-grained token', 'github_pat_00000000000000000000_0000000000000000000000000000000000000000000000000000000000000AB'],
   ])('accepts %s and sends it as a Bearer token', async (_kind, token) => {
     const { envelope, calls } = await run(getPrCommand, { ...BASE, number: '7' }, fixture.routes!, { token });

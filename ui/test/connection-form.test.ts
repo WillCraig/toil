@@ -11,6 +11,10 @@ import { checkSecret } from '../../src/core/secret-input.ts';
  * The rules are pure functions, so none of this needs a page.
  */
 
+/** Made-up tokens, joined from pieces so no whole one is written here for a secret scanner to flag. */
+const FAKE_GITHUB_OAUTH_TOKEN = ['gho', '_', '0'.repeat(34), 'AB'].join('');
+const FAKE_GITHUB_ZERO_TOKEN = ['ghp', '_', '0'.repeat(34), 'AB'].join('');
+
 /** Assembled so the repo-hygiene tenant check sees a placeholder, not a host. */
 const ATL = 'atlassian';
 
@@ -61,7 +65,7 @@ describe('the required radio', () => {
   }
   it('github has no required radio: GitHub.com is selected, and its address is fixed', () => {
     const a = area('github');
-    const r = run(a, withText(emptyState('example'), {}, { token: 'ghp_0000000000000000000000000000000000AB' }));
+    const r = run(a, withText(emptyState('example'), {}, { token: FAKE_GITHUB_ZERO_TOKEN }));
     expect(r.settings.baseUrl).toBe('https://api.github.com');
     expect(r.blockers).toEqual([]);
   });
@@ -176,36 +180,36 @@ describe('GitHub', () => {
   const base = (token: string, kind: string | null, text: Record<string, string> = {}, pick = 0): FormState => ({ ...emptyState('example'), picks: { baseUrl: pick }, text, secrets: { token }, tokenKind: kind });
   const messages = (s: FormState) => (run(gh, s).problems.token ?? []).map((p) => p.message);
   it('tells the kinds of token apart by prefix, against the chosen type, and offers the switch', () => {
-    expect(messages(base('ghp_0000000000000000000000000000000000AB', 'classic'))).toEqual([]);
+    expect(messages(base(FAKE_GITHUB_ZERO_TOKEN, 'classic'))).toEqual([]);
     expect(messages(base('github_pat_0000000000000000_00000000000000000000000000000000000000000000000000000000000AB', 'fine-grained'))).toEqual([]);
     const m = run(gh, base('github_pat_000000000000000000000000000000000000AB', 'classic')).problems.token![0]!;
     expect(m.message).toBe('That starts with github_pat_, which is a fine-grained token, and you chose classic token.');
     expect(m.switchToken).toBe('fine-grained');
-    expect(messages(base('gho_0000000000000000000000000000000000AB', 'classic'))[0]).toBe('That starts with gho_, which is an OAuth token.');
+    expect(messages(base(FAKE_GITHUB_OAUTH_TOKEN, 'classic'))[0]).toBe('That starts with gho_, which is an OAuth token.');
   });
   it('sees through a pasted env assignment, quotes and Bearer, asking before removing them', () => {
     for (const [paste, what] of [
-      ['GITHUB_TOKEN=ghp_0000000000000000000000000000000000AB', '"GITHUB_TOKEN="'],
-      ['export GITHUB_TOKEN="ghp_0000000000000000000000000000000000AB"', 'the quotes and "GITHUB_TOKEN="'],
-      ['Bearer ghp_0000000000000000000000000000000000AB', '"bearer "'],
+      [`GITHUB_TOKEN=${FAKE_GITHUB_ZERO_TOKEN}`, '"GITHUB_TOKEN="'],
+      [`export GITHUB_TOKEN="${FAKE_GITHUB_ZERO_TOKEN}"`, 'the quotes and "GITHUB_TOKEN="'],
+      [`Bearer ${FAKE_GITHUB_ZERO_TOKEN}`, '"bearer "'],
     ] as const) {
       const c = checkSecret(paste, { empty: 'skip' });
       expect(c.status).toBe('ok');
       if (c.status === 'ok') {
-        expect(c.wrapper?.without).toBe('ghp_0000000000000000000000000000000000AB');
+        expect(c.wrapper?.without).toBe(FAKE_GITHUB_ZERO_TOKEN);
         expect(c.wrapper?.what.toLowerCase()).toBe(what.toLowerCase());
       }
     }
   });
   it('GitHub.com has a fixed address; Enterprise Server asks for one and checks it ends in /api/v3', () => {
-    expect(run(gh, base('ghp_0000000000000000000000000000000000AB', 'classic')).settings.baseUrl).toBe('https://api.github.com');
-    const ghes = run(gh, base('ghp_0000000000000000000000000000000000AB', 'classic', { baseUrl: 'https://ghe.imagile.dev' }, 1));
+    expect(run(gh, base(FAKE_GITHUB_ZERO_TOKEN, 'classic')).settings.baseUrl).toBe('https://api.github.com');
+    const ghes = run(gh, base(FAKE_GITHUB_ZERO_TOKEN, 'classic', { baseUrl: 'https://ghe.imagile.dev' }, 1));
     expect(ghes.problems.baseUrl![0]!.message).toBe('The REST address usually ends in /api/v3.');
     expect(ghes.settings.baseUrl).toBe('https://ghe.imagile.dev');
-    const good = run(gh, base('ghp_0000000000000000000000000000000000AB', 'classic', { baseUrl: 'https://ghe.imagile.dev/api/v3/' }, 1));
+    const good = run(gh, base(FAKE_GITHUB_ZERO_TOKEN, 'classic', { baseUrl: 'https://ghe.imagile.dev/api/v3/' }, 1));
     expect(good.problems.baseUrl!.map((p) => p.level)).toEqual(['note']);
     expect(good.settings.baseUrl).toBe('https://ghe.imagile.dev/api/v3');
-    const wrong = run(gh, base('ghp_0000000000000000000000000000000000AB', 'classic', { baseUrl: 'https://api.github.com' }, 1));
+    const wrong = run(gh, base(FAKE_GITHUB_ZERO_TOKEN, 'classic', { baseUrl: 'https://api.github.com' }, 1));
     expect(wrong.problems.baseUrl!.some((p) => p.switchTo && p.message.includes('GitHub.com'))).toBe(true);
   });
 });

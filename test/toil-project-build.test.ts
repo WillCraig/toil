@@ -22,6 +22,7 @@ import { testContext } from './harness/context.js';
 import { toilProjectDisk, type ToilProjectDisk } from './harness/toil-projects.js';
 import type { Route } from './harness/fake-fetch.js';
 import { connectMcp, type McpSession } from './harness/mcp.js';
+import { FAKE_GITHUB_TOKEN } from './harness/fake-tokens.js';
 
 /**
  * Building and sharing toil projects end to end, on real files: the issue's own
@@ -503,7 +504,7 @@ describe('people and the work-in-progress limit', () => {
     expect(conflict.envelope.error).toMatchObject({ code: 'INVALID_INPUT', message: "Pat Example's team is already Checkout (toil project pay).", fix: 'Pass --replace to change it.' });
     ok(await cli(d, ['projects', 'person', 'pay', 'Pat Example', '--team', 'Billing', '--replace']));
     expect((file(d).people as Array<{ team: string }>)[0]!.team).toBe('Billing');
-    expect((await cli(d, ['projects', 'person', 'pay', 'Pat Example', '--team', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', '--replace'])).envelope.error?.message).toBe("--team isn't a team name (toil project pay).");
+    expect((await cli(d, ['projects', 'person', 'pay', 'Pat Example', '--team', FAKE_GITHUB_TOKEN, '--replace'])).envelope.error?.message).toBe("--team isn't a team name (toil project pay).");
   });
 
   it("gives one account to one person, refuses an area toil hasn't got, a token-shaped identity, and a bad email", async () => {
@@ -513,12 +514,12 @@ describe('people and the work-in-progress limit', () => {
     expect(twice.envelope.error?.message).toBe("The github identity Pat-Ex is already Pat's (toil project pay).");
     expect(twice.envelope.error?.fix).toBe('One account can only be one person\'s. Remove it from them first: toil projects person pay "Pat" --id github=Pat-Ex --remove.');
     expect((await cli(d, ['projects', 'person', 'pay', 'Sam', '--id', 'nonesuch=sam'])).envelope.error?.message).toBe('toil has no area named "nonesuch".');
-    const token = await cli(d, ['projects', 'person', 'pay', 'Sam', '--id', 'github=ghp_abcdefghijklmnopqrstuvwxyz0123456789']);
+    const token = await cli(d, ['projects', 'person', 'pay', 'Sam', '--id', `github=${FAKE_GITHUB_TOKEN}`]);
     expect(token.envelope.error?.message).toContain("The github identity can't be used: it's shaped like a credential");
     expect(JSON.stringify(token.envelope)).not.toContain('ghp_');
     expect((await cli(d, ['projects', 'person', 'pay', 'Sam', '--email', 'sam'])).envelope.error?.message).toBe("--email isn't an email address (toil project pay).");
     // A token pasted anywhere is refused and never repeated: as an --id with no area, as an email, as a name.
-    const TOKEN = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
+    const TOKEN = FAKE_GITHUB_TOKEN;
     for (const argv of [['Sam', '--id', TOKEN], ['Sam', '--id', `${TOKEN}==`], ['Sam', '--email', TOKEN], ['Sam', '--email', `x@${TOKEN}`], [TOKEN]]) {
       const run = await cli(d, ['projects', 'person', 'pay', ...argv]);
       expect(run.envelope.error?.code, argv.join(' ')).toBe('INVALID_INPUT');
@@ -697,7 +698,7 @@ describe('mapping identities for any work-tracking area, and saving the people i
     expect(file(d).people).toEqual([{ name: 'Pat Example', ids: { github: 'pat-ex', jira: 'pat', ado: 'you@example.com', bitbucket: 'pexample' } }]);
     const twice = await cli(d, ['projects', 'person', 'pay', 'Sam', '--github', 'Pat-Ex']);
     expect(twice.envelope.error?.message).toBe("The github identity Pat-Ex is already Pat Example's (toil project pay).");
-    const token = await cli(d, ['projects', 'person', 'pay', 'Sam', '--github', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789']);
+    const token = await cli(d, ['projects', 'person', 'pay', 'Sam', '--github', FAKE_GITHUB_TOKEN]);
     expect(token.envelope.error?.message).toContain("The github identity can't be used");
     expect(JSON.stringify(token.envelope)).not.toContain('ghp_');
   });

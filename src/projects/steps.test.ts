@@ -10,6 +10,7 @@ import { testContext } from '../../test/harness/context.js';
 import { connectMcp, type McpSession } from '../../test/harness/mcp.js';
 import { toilProjectDisk, type ToilProjectDisk } from '../../test/harness/toil-projects.js';
 import { stepsProjectCommands } from './steps.js';
+import { FAKE_GITHUB_TOKEN } from '../../test/harness/fake-tokens.js';
 
 const commands = stepsProjectCommands();
 const toilProjectAreas = areas.map((a) => ({ name: a.name, context: Object.keys(a.context) }));
@@ -87,7 +88,7 @@ describe('projects steps set', () => {
       ['projects', 'steps', 'set', 'bare', '--refine-label', 'to refine'],
       ['projects', 'steps', 'set', 'bare', '--plan-storage', 'wiki'],
       ['projects', 'steps', 'set', 'bare', '--refine-guide', '--text', 'x'.repeat(4001)],
-      ['projects', 'steps', 'set', 'bare', '--instructions', '--text', 'Push with ghp_abcdefghijklmnopqrstuvwxyz0123456789.'],
+      ['projects', 'steps', 'set', 'bare', '--instructions', '--text', `Push with ${FAKE_GITHUB_TOKEN}.`],
     ];
     for (const argv of refused) expect((await cli(d, argv)).error, argv.join(' ')).toMatchObject({ code: 'INVALID_INPUT' });
     expect(fileOf(d, 'bare')).toEqual({ name: 'bare' });

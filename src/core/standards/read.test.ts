@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ToilError } from '../errors.js';
 import { BUILTIN_STANDARDS, BUILTIN_STANDARD_NAMES, builtinStandard } from './builtin.js';
 import { readStandard, standardContent } from './read.js';
+import { FAKE_GITHUB_TOKEN } from '../../../test/harness/fake-tokens.js';
 
 const rule = (extra: Record<string, unknown> = {}) => ({ id: 'scenarios', name: 'Given/When/Then', text: 'Write the criteria as scenarios.', ...extra });
 const standard = (extra: Record<string, unknown> = {}) => ({ name: 'team', rules: [rule()], ...extra });
@@ -46,7 +47,7 @@ describe('readStandard', () => {
     expect(refusal(standard({ rules: [rule({ name: 'one\ntwo' })] })).message).toContain('rules[0].name: "name" must be one line');
     expect(refusal(standard({ rules: [rule({ text: 'x'.repeat(2001) })] })).message).toContain('the most is 2000');
     expect(refusal(standard({ rules: [rule({ text: 'a\u0007b' })] })).message).toContain('line breaks and tabs are fine');
-    expect(refusal(standard({ rules: [rule({ text: 'Use ghp_abcdefghijklmnopqrstuvwxyz0123456789 to log in' })] })).message).toContain('shaped like a credential');
+    expect(refusal(standard({ rules: [rule({ text: `Use ${FAKE_GITHUB_TOKEN} to log in` })] })).message).toContain('shaped like a credential');
     expect(refusal(standard({ rules: [rule({ text: '   ' })] })).message).toContain('must not be empty');
   });
 

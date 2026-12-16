@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toilProjectContent, hasSecretUserinfo, normalizeRemote, samePath, stripUserinfo, validateToilProject } from './toil-project.js';
+import { FAKE_GITHUB_TOKEN } from '../../test/harness/fake-tokens.js';
 
 const areas = [
   { name: 'jira', context: ['project'] },
@@ -122,7 +123,7 @@ describe('validateToilProject', () => {
         people: [
           { name: 'Pat', kind: 'robot', email: 'not-an-email', ids: { jira: 'pat' } },
           { name: 'pat', ids: { jira: 'PAT', wiki: 'pat' } },
-          { name: 'Sam', ids: { jira: 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', github: 7 }, colour: 'x' },
+          { name: 'Sam', ids: { jira: FAKE_GITHUB_TOKEN, github: 7 }, colour: 'x' },
           { ids: {} },
         ],
         wipLimit: 2.5,
@@ -145,7 +146,7 @@ describe('validateToilProject', () => {
     // Where, never what: the token-shaped value isn't repeated.
     expect(JSON.stringify(problems)).not.toContain('ghp_');
     expect(validateToilProject({ name: 'p', people: { pat: {} } }, areas).problems.map((p) => p.path)).toEqual(['people']);
-    const token = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
+    const token = FAKE_GITHUB_TOKEN;
     const shaped = validateToilProject({ name: 'p', people: [{ name: token }, { name: 'Sam', email: `x@${token}` }] }, areas).problems;
     expect(shaped.map((p) => p.path)).toEqual(['people[0].name', 'people[1].email']);
     expect(JSON.stringify(shaped)).not.toContain('ghp_');
@@ -276,7 +277,7 @@ describe("a toil project's standards key (#657)", () => {
     expect(errors({ use: ['/etc/team.json'] })[0]!.message).toContain('never an absolute one');
     expect(errors({ use: ['gherkin', 'gherkin'] })[0]).toMatchObject({ path: 'standards.use[1]', message: expect.stringContaining('listed twice') });
     expect(errors({ use: Array.from({ length: 21 }, (_, i) => `s${i}`) })[0]).toMatchObject({ path: 'standards.use', message: expect.stringContaining('the most is 20') });
-    expect(errors({ use: ['ghp_abcdefghijklmnopqrstuvwxyz0123456789.json'] })[0]!.message).toContain('shaped like a credential');
+    expect(errors({ use: [`${FAKE_GITHUB_TOKEN}.json`] })[0]!.message).toContain('shaped like a credential');
   });
 
   it('refuses standards that are not an object, and use that is not a list', () => {
@@ -320,7 +321,7 @@ describe("a toil project's steps key (2026-12-15)", () => {
     expect(errors({ instructions: '   ' })[0]!.path).toBe('steps.instructions');
     expect(errors({ instructions: 7 })[0]!.path).toBe('steps.instructions');
     expect(errors({ instructions: `a${String.fromCharCode(7)}b` })[0]!.message).toContain('control character');
-    expect(errors({ instructions: 'Use ghp_abcdefghijklmnopqrstuvwxyz0123456789 to push.' })[0]!.message).toContain('shaped like a credential');
+    expect(errors({ instructions: `Use ${FAKE_GITHUB_TOKEN} to push.` })[0]!.message).toContain('shaped like a credential');
     expect(errors({ instructionsAt: 'yesterday' })[0]!.path).toBe('steps.instructionsAt');
     expect(errors({ refine: 'x' })[0]!.path).toBe('steps.refine');
     expect(errors({ refine: { guide: 'x'.repeat(4001) } })[0]).toMatchObject({ path: 'steps.refine.guide', message: expect.stringContaining('the most is 4000') });
@@ -361,7 +362,7 @@ describe("a toil project's dimensions key and a person's team (#567)", () => {
     expect(errors({ customer: { jira: '' } }).map((p) => p.path)).toEqual(['dimensions.customer.jira']);
     expect(errors({ customer: { jira: 7 } }).map((p) => p.path)).toEqual(['dimensions.customer.jira']);
     expect(errors({ customer: { jira: `a${LF}b` } }).map((p) => p.path)).toEqual(['dimensions.customer.jira']);
-    const token = errors({ customer: { jira: 'ghp_abcdefghijklmnopqrstuvwxyz0123456789' } });
+    const token = errors({ customer: { jira: FAKE_GITHUB_TOKEN } });
     expect(token.map((p) => p.path)).toEqual(['dimensions.customer.jira']);
     expect(JSON.stringify(token)).not.toContain('ghp_');
     expect(errors([]).map((p) => p.path)).toEqual(['dimensions']);
@@ -379,7 +380,7 @@ describe("a toil project's dimensions key and a person's team (#567)", () => {
     expect(people(' Checkout ').toilProject?.people).toEqual([{ name: 'Pat Example', team: 'Checkout', ids: {} }]);
     expect(toilProjectContent(people('Checkout').toilProject!).people).toEqual([{ name: 'Pat Example', team: 'Checkout', ids: {} }]);
     expect(validateToilProject({ name: 'payments', people: [{ name: 'Pat Example', ids: {} }] }, areas).toilProject?.people[0]).not.toHaveProperty('team');
-    for (const bad of ['', '   ', 7, 'x'.repeat(101), `a${LF}b`, 'ghp_abcdefghijklmnopqrstuvwxyz0123456789']) {
+    for (const bad of ['', '   ', 7, 'x'.repeat(101), `a${LF}b`, FAKE_GITHUB_TOKEN]) {
       const problems = people(bad).problems.filter((p) => p.level === 'error');
       expect(problems.map((p) => p.path), String(bad)).toEqual(['people[0].team']);
     }

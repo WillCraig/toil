@@ -16,6 +16,7 @@ import { execute } from '../core/run.js';
 import { areas } from '../registry.js';
 import { toilProjectBuildCommands } from './build.js';
 import { diagramCommands } from './diagram.js';
+import { FAKE_GITHUB_TOKEN } from '../../test/harness/fake-tokens.js';
 
 const commands = [...diagramCommands(), ...toilProjectBuildCommands(areas)];
 const config: ResolvedConfig = { connections: {}, defaults: {}, sources: {}, files: { global: '/home/test/.toil/config.json' }, warnings: [] };
@@ -76,7 +77,7 @@ describe('the stored-diagram checks', () => {
   it('name every URL and token-shaped value by path, never quoting it', () => {
     const m = marked();
     m.systems[0]!.description = 'See https://wiki.imagile.dev/bookshop';
-    m.systems[0]!.containers![0]!.source = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
+    m.systems[0]!.containers![0]!.source = FAKE_GITHUB_TOKEN;
     m.people![0]!.description = 'password=hunter2hunter2';
     const problems = checkStorable(m, ['ok/', 'ftp://host/dir']);
     const paths = problems.map((p) => p.path);
