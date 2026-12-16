@@ -3,9 +3,9 @@
 // The tone is the site's, not the code comments': straight and friendly. The
 // jokes stay up here, where the recipient will never be asked to read them.
 //
-// The colours are Toil UI Plain's (palette.ts), inline because most clients
+// The colours are toil's brand palette (palette.ts), inline because most clients
 // drop stylesheets. The light scheme is inline, so every client gets a
-// readable message; clients that honour prefers-color-scheme also get Plain's
+// readable message; clients that honour prefers-color-scheme also get its
 // dark scheme from the one <style> block, which overrides the inline values by
 // class. Clients that recolour on their own start from the light scheme, the
 // one they're built to invert.
@@ -89,7 +89,7 @@ const REASONS: Record<string, string> = {
 export function closed(to: string, issue: { number: number; url: string; stateReason: string | null }, title: string, lastComment: string | undefined): Message {
   const t = oneLine(title, 120);
   const reason = REASONS[issue.stateReason ?? ''] ?? 'It was closed.';
-  // Done is the one outcome in Plain's green; the words say it too, so the colour is never the only signal.
+  // Done is the one outcome in the palette's green; the words say it too, so the colour is never the only signal.
   const reasonHtml = issue.stateReason === 'completed' ? `<span ${style('ok', 'font-weight:600;')}>${escapeHtml(reason)}</span>` : escapeHtml(reason);
   const comment = lastComment?.trim() ? lastComment.trim().slice(0, 2000) : undefined;
   return {

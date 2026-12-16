@@ -4,7 +4,7 @@
    accent-to-highlight gradient on the name and the crate's badge beside it.
    Every colour here is a token mixed with transparent or with another token,
    so nothing drifts from the palette. The same layout and click targets as
-   Plain: only the look changes.
+   every theme: only the look changes.
 
    It looks like that site, not a warehouse (#397), and like a well-made tool
    rather than an AI product (#710). The glow was decommissioned under the
@@ -27,7 +27,7 @@
 @import '@fontsource/fira-code/400.css';
 
 /* Every colour that depends on the scheme is a property here; the dark values
-   come first, and the light ones are overridden below, as Plain does it. */
+   come first, and the light ones are overridden below. */
 [data-theme="crate"] {
   --crate-glow-a: 4%;
   --crate-glow-splash: 10%;
@@ -186,7 +186,6 @@
 }
 
 [data-theme="crate"] .sum-card__title {
-  font-family: var(--font-body);
   font-size: 1rem;
   line-height: 1.35;
   letter-spacing: -0.008em;
@@ -195,7 +194,6 @@
 /* Figures read in the sans, at 600, in columns that line up. */
 [data-theme="crate"] .big-number,
 [data-theme="crate"] .stat-value,
-[data-theme="crate"] .count__value,
 [data-theme="crate"] .trend__total,
 [data-theme="crate"] .metric__value,
 [data-theme="crate"] .metric__mix b,
@@ -726,7 +724,7 @@
   opacity: 0.22;
 }
 
-/* The week still running stays muted, as in Plain, so a partial count never reads as a finished one. */
+/* The week still running stays muted, as in the base styles, so a partial count never reads as a finished one. */
 [data-theme="crate"] .chart .bar--partial {
   fill: var(--muted);
 }

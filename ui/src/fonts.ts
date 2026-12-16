@@ -49,15 +49,12 @@ const all =
  */
 export const BUNDLED_FONTS: Record<string, BundledFont> = {
   'IBM Plex Sans': { role: 'text', load: all(() => import('@fontsource/ibm-plex-sans/400.css'), () => import('@fontsource/ibm-plex-sans/600.css')) },
-  Bitter: { role: 'text', load: all(() => import('@fontsource/bitter/latin-400.css'), () => import('@fontsource/bitter/latin-600.css')) },
   'EB Garamond': { role: 'text', load: all(() => import('@fontsource/eb-garamond/400.css'), () => import('@fontsource/eb-garamond/600.css')) },
   'Exo 2': { role: 'text', load: all(() => import('@fontsource/exo-2/400.css'), () => import('@fontsource/exo-2/600.css')) },
   'Fira Code': { role: 'text', load: all(() => import('@fontsource/fira-code/400.css'), () => import('@fontsource/fira-code/600.css')) },
   Fredoka: { role: 'display', load: () => import('@fontsource/fredoka/latin-600.css') },
-  'Source Serif 4': { role: 'display', load: () => import('@fontsource/source-serif-4/600.css') },
+  'Source Serif 4': { role: 'text', load: all(() => import('@fontsource/source-serif-4/400.css'), () => import('@fontsource/source-serif-4/600.css')) },
   'Pixelify Sans': { role: 'display', load: all(() => import('@fontsource/pixelify-sans/400.css'), () => import('@fontsource/pixelify-sans/600.css')) },
-  Rye: { role: 'display', load: () => import('@fontsource/rye/latin-400.css') },
-  'Grenze Gotisch': { role: 'display', load: all(() => import('@fontsource/grenze-gotisch/latin-600.css'), () => import('@fontsource/grenze-gotisch/latin-800.css')) },
   'Chakra Petch': { role: 'display', load: all(() => import('@fontsource/chakra-petch/600.css'), () => import('@fontsource/chakra-petch/700.css')) },
   Orbitron: { role: 'display', load: all(() => import('@fontsource/orbitron/600.css'), () => import('@fontsource/orbitron/700.css')) },
 };
@@ -69,14 +66,13 @@ const PLEX = `'IBM Plex Sans', ${SANS}`;
 
 /**
  * The curated pairings every theme offers (a theme's own `fontPairs` replaces
- * this list). Eight, each a different feel, held to the layout check's 375px
+ * this list). Seven, each a different feel, held to the layout check's 375px
  * rows (ui/docs/themes.md, Fonts).
  */
 export const CURATED_PAIRS: FontPair[] = [
   { id: 'plex', label: 'IBM Plex Sans', display: PLEX, body: PLEX },
   { id: 'rounded', label: 'Rounded headings', display: `'Fredoka', ui-rounded, ${SANS}`, body: PLEX },
   { id: 'serif', label: 'Serif headings', display: `'Source Serif 4', ${SERIF}`, body: PLEX },
-  { id: 'slab', label: 'Slab serif', display: `'Bitter', ${SERIF}`, body: `'Bitter', ${SERIF}` },
   { id: 'garamond', label: 'Garamond', display: `'EB Garamond', ${SERIF}`, body: `'EB Garamond', ${SERIF}` },
   { id: 'techno', label: 'Exo 2', display: `'Exo 2', ${SANS}`, body: `'Exo 2', ${SANS}` },
   { id: 'code', label: 'Code face', display: `'Fira Code', ${MONO}`, body: `'Fira Code', ${MONO}`, mono: `'Fira Code', ${MONO}` },

@@ -11,7 +11,7 @@ import { Card } from '../../components/layout.tsx';
 import { CheckIcon } from '../../components/icons.tsx';
 import { InfoTip } from '../../components/help.tsx';
 
-const LEARNING_TIP = "With this on, Help, the agent's chat and the (i) beside AI terms link to Context Overflow's glossary and modules; with it off, nothing links there.";
+const LEARNING_TIP = "With this on, Help, the agent's chat and the (i) beside AI terms link to Context Overflow's glossary and modules.";
 
 export function LearningSetting() {
   const [on, setOn] = useLearningLinks();

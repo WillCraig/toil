@@ -10,7 +10,6 @@
 
 import { useState } from 'react';
 import { Button, Dialog, Heading, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
-import { Help } from '../components/help.tsx';
 import { useThemeMotion } from '../motion.ts';
 import { useTheme } from '../theme-context.ts';
 import { SAMPLE_MOMENTS } from './events.ts';
@@ -58,7 +57,6 @@ export function MomentsPreview() {
           </Menu>
         </Popover>
       </MenuTrigger>
-      <Help topic="theme-motion" />
       {open === 'splash' && <Splash ready={false} data={SAMPLE_SPLASH} preview onDone={() => setOpen(null)} />}
       <ModalOverlay className="moment-preview-overlay" data-backdrop="" isDismissable isOpen={open === 'loader'} onOpenChange={(o) => !o && setOpen(null)}>
         <Modal className="moment-preview-modal">

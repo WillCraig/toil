@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { splashFrame } from '../src/welcome/splash.js';
 import { mix, PALETTE } from '../src/welcome/term.js';
 import { SPLASH_CUES } from '../src/welcome/themes/moments.generated.js';
-import { contrast, DARK_GROUND, DIM_CONTRAST, DIM_MIX, hexToRgb, LIGHT_GROUND, MIN_CONTRAST, ORNAMENTS, palette, readable, splashLook, TERMINAL_THEMES, terminalMotif, type Background } from '../src/welcome/themes/index.js';
+import { contrast, DARK_GROUND, DIM_CONTRAST, DIM_MIX, hexToRgb, LIGHT_GROUND, MIN_CONTRAST, ORNAMENTS, palette, readable, splashLook, STANDARD_WORDS, TERMINAL_THEMES, terminalMotif, type Background, type TerminalTheme } from '../src/welcome/themes/index.js';
 // @ts-expect-error The repository's scripts are plain JavaScript with no declarations.
 import { splashCues } from '../scripts/gen-areas.mjs';
 
@@ -34,8 +34,8 @@ interface ThemeJson {
 }
 const json = (name: string): ThemeJson => JSON.parse(readFileSync(join(themesDir, name, 'theme.json'), 'utf8')) as ThemeJson;
 
-/** Toil UI's particles, by the ornament the terminal draws for them. None is Plain's orbit. */
-const ORNAMENT_FOR: Record<string, (typeof ORNAMENTS)[number]> = { none: 'orbit', dust: 'orbit', leaves: 'crops', stars: 'warp', embers: 'embers', rain: 'rain', steam: 'steam', fairies: 'fairies' };
+/** Toil UI's particles, by the ornament the terminal draws for them. None, like Crate's dust, is the orbit. */
+const ORNAMENT_FOR: Record<string, (typeof ORNAMENTS)[number]> = { none: 'orbit', dust: 'orbit', leaves: 'crops', stars: 'warp', embers: 'embers', rain: 'rain' };
 
 /**
  * The terminal backgrounds every theme is read on: the common light ones
@@ -131,12 +131,18 @@ it("has a terminal rendition of every #419 enter motif a theme may name", () => 
   for (const motif of motifs) expect(terminalMotif(motif), motif).toBeDefined();
 });
 
-// toil's own palette, for any frame drawn without a theme, is Plain's dark
-// scheme, as the site's is (#442). The menu's default theme is Crate (#467).
-// On a terminal, faint and dim are lifted for lighter dark grounds (#471), so
-// those two are a little lighter there than the site's; the rest is the same.
-it("keeps Plain's dark palette as toil's own, faint lifted for lighter dark terminals", () => {
-  const { faint, dim, ...rest } = palette(TERMINAL_THEMES[0]!, 'dark');
+// toil's own palette, for any frame drawn without a theme, is the brand
+// palette's dark scheme, as the site's is (#442; test/brand-sync.test.ts holds
+// each colour to site/src/data/brand-palette.json). The menu's default theme is
+// Crate (#467). A theme in that scheme, its highlight and faint the site's, is
+// drawn as toil's own palette on a terminal, but for faint and dim, which are
+// lifted for lighter dark grounds (#471), so those two are a little lighter
+// there than the site's.
+it("keeps the brand's dark palette as toil's own, faint lifted for lighter dark terminals", () => {
+  const hex = (rgb: readonly number[]) => `#${rgb.map((n) => n.toString(16).padStart(2, '0')).join('')}`;
+  const scheme = { bg: hex(PALETTE.bg), ink: hex(PALETTE.ink), muted: hex(PALETTE.muted), accent: hex(PALETTE.accent), link: hex(PALETTE.accent), ok: hex(PALETTE.ok), danger: hex(PALETTE.danger), highlight: hex(PALETTE.highlight), faint: hex(PALETTE.faint) };
+  const brand: TerminalTheme = { name: 'brand', label: 'Brand', schemes: { dark: scheme, light: scheme }, terms: {}, words: STANDARD_WORDS, ornament: 'orbit' };
+  const { faint, dim, ...rest } = palette(brand, 'dark');
   const { faint: ownFaint, dim: ownDim, ...own } = PALETTE;
   expect(rest).toEqual(own);
   expect(contrast(faint, hexToRgb(DARK_GROUND))).toBeGreaterThanOrEqual(MIN_CONTRAST);

@@ -11,7 +11,7 @@
 import { NavButton } from '../components/nav-button.tsx';
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { Checkbox } from 'react-aria-components';
-import { Outcome } from '../components/bits.tsx';
+import { OpenPanel, Outcome } from '../components/bits.tsx';
 import { ItemLink } from '../components/items.tsx';
 import { DataTable, type Column } from '../components/layout.tsx';
 import { Panel } from '../components/panel.tsx';
@@ -33,7 +33,7 @@ import { usePlain } from '../plain-words.ts';
 import type { ChangeRef, Deployment } from '../toil.ts';
 import { Board } from './Board.tsx';
 import { BlockerGantt } from './Gantt.tsx';
-import { HiddenBlockersPanel } from '../components/hidden-blockers.tsx';
+import { HiddenBlockersLink } from '../components/hidden-blockers.tsx';
 import { Overview } from './Overview.tsx';
 import { Loader } from '../moments/Moments.tsx';
 import { CheckIcon } from '../components/icons.tsx';
@@ -196,7 +196,8 @@ function BoardTab({ person }: { person?: string }) {
 
   return (
     <div className="tab-panels">
-      <Panel id="board" title={term('board', h ? 'Sprint board' : 'All the work')} calls={toilProject.calls.work} alerts={false}>
+      {/* No box around the board: its columns and cards are the boxes (ui/DESIGN.md), and a phone gets the width back. */}
+      <OpenPanel id="board" title={term('board', h ? 'Sprint board' : 'All the work')} calls={toilProject.calls.work} alerts={false}>
         {(toilProject.readTargets ?? []).filter((t) => !t.work).map((t) => (
           <p key={t.label} className="note">
             {t.label}: work items not read
@@ -214,7 +215,7 @@ function BoardTab({ person }: { person?: string }) {
           </Checkbox>
           <DimensionPicker label="Group by" value={group} options={GROUP_MENU} none="No grouping" ins={ins} onChange={(spec) => go((q) => (spec === null ? q.delete('group') : q.set('group', spec)))} />
           <span className="board-tools__help">
-            <Help topic="board" note="A card with a flag needs action now or a look: it is blocked, its build fails, or it has gone quiet. Group by turns the board into lanes, one per value; a lane is for looking, so dragging a card to another lane changes nothing." />
+            <Help topic="board" note="A card's chips say what needs attention: blocked, a failing build or gone quiet. Lanes are for looking: dragging between them changes nothing." />
           </span>
         </div>
         </div>
@@ -224,7 +225,7 @@ function BoardTab({ person }: { person?: string }) {
           </p>
         )}
         <Board items={cards} group={group} />
-      </Panel>
+      </OpenPanel>
 
       {/* The board is the page's one focus (#657): delivery per item, and the builds and deployments, are each a press further in. */}
       <details className="board-more" data-trace-more="">
@@ -233,7 +234,7 @@ function BoardTab({ person }: { person?: string }) {
           {plain.pw('Show pull requests and builds per item', 'Show code reviews and builds per item')}
         </summary>
         <DisclosureBody>
-      <Panel id="trace" title={plain.text('Stories, pull requests, builds and deployments')} calls={everyCall} alerts={false}>
+      <Panel id="trace" title={plain.text('Stories, code reviews, builds and deployments')} calls={everyCall} alerts={false}>
         <p className="note">{words('trace.note')}</p>
         <Checkbox className="check" isSelected={gapsOnly} onChange={setGapsOnly}>
           <span className="box" aria-hidden="true">
@@ -260,7 +261,7 @@ function BoardTab({ person }: { person?: string }) {
                 <li key={c.id}>
                   <ChangeLink change={c} /> <Outcome of={c} />
                   <p className="evidence">
-                    For pull request {c.builds ? short(c.builds) : 'none'}, {dateTime(c.at)}.
+                    For code review {c.builds ? short(c.builds) : 'none'}, {dateTime(c.at)}.
                   </p>
                 </li>
               ))}
@@ -296,7 +297,7 @@ function DependenciesTab() {
     <div className="tab-panels">
       <h2 className="drill-title">What blocks what</h2>
       <Panel id="gantt" title="Blocker timeline" calls={[...toilProject.calls.work, ...toilProject.calls.prs, ...toilProject.calls.builds]} alerts={false} info={<Help topic="blocker-timeline" />}>
-        <HiddenBlockersPanel />
+        <HiddenBlockersLink />
         <BlockerGantt />
       </Panel>
       <Panel id="graph" title="Links between items" calls={toilProject.calls.work} alerts={false} info={<InfoTip label="the links between items" tip={words('graph.note')}><p>{words('graph.note')}</p></InfoTip>}>
@@ -366,10 +367,10 @@ function DeploymentRow({ d }: { d: Deployment }) {
       <p className="evidence">
         {d.version ? `${d.version}, ` : ''}commit <code>{d.commit}</code>.{' '}
         {d.unknownCommit ? (
-          <span className="failure">No listed pull request merged as this commit.</span>
+          <span className="failure">No listed code review merged as this commit.</span>
         ) : (
           <>
-            Includes {d.includes.length} merged pull {d.includes.length === 1 ? 'request' : 'requests'}
+            Includes {d.includes.length} merged code {d.includes.length === 1 ? 'review' : 'reviews'}
             {d.items.length ? (
               <>
                 , for <Items ids={d.items} />

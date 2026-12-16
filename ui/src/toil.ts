@@ -29,7 +29,7 @@ export interface ExecuteOptions {
   readOnly?: boolean;
   caller?: string;
   signal?: AbortSignal;
-  /** Only the local server's config path passes one (ui/server/config.ts): the person's answers to toil's questions. */
+  /** Only the local server passes one, for a person's press: the config path with the person's answers (ui/server/config.ts), and saving a toil project's step settings (ui/server/assign/task-settings.ts). */
   person?: ExecutePerson;
   /** Who the call is for, on the audit line beside `caller`: an agent assignment (#293). A toil without the option ignores it. */
   actor?: string;

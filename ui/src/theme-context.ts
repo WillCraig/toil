@@ -16,12 +16,15 @@ const ThemeContext = createContext<ThemeManifest>(THEMES[0]!);
 export const ThemeProvider = ThemeContext.Provider;
 export const useTheme = () => useContext(ThemeContext);
 
-/** Outside the App (a view rendered on its own in a test), the theme goes all the way, and nothing can change it. */
+/**
+ * Outside the App (a view rendered on its own in a test), the first theme with its wording and voice off, as the
+ * App starts (#552), so a view on its own reads the standard words, and nothing can change it.
+ */
 const FIXED: ThemeChoiceState = {
   theme: THEMES[0]!.name,
   scheme: 'system' as SchemeChoice,
-  wording: true,
-  voice: true,
+  wording: false,
+  voice: false,
   saveError: null,
   setTheme: () => undefined,
   setScheme: () => undefined,
@@ -32,9 +35,9 @@ const ChoiceContext = createContext<ThemeChoiceState>(FIXED);
 export const ThemeChoiceProvider = ChoiceContext.Provider;
 export const useThemeChoiceContext = () => useContext(ChoiceContext);
 
-/** Whether the theme's wording shows: switched on, and the theme has some. Plain has none. */
+/** Whether the theme's wording shows: switched on, and the theme has some. */
 export const wordingOn = (theme: ThemeManifest, choice: Pick<ThemeChoiceState, 'wording'>) => choice.wording && theme.lexicon !== undefined;
-/** Whether the agent answers in the theme's voice: switched on, and the theme has one. Plain has none. */
+/** Whether the agent answers in the theme's voice: switched on, and the theme has one. */
 export const voiceOn = (theme: ThemeManifest, choice: Pick<ThemeChoiceState, 'voice'>) => choice.voice && theme.voice !== undefined;
 
 /**

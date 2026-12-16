@@ -91,7 +91,7 @@ describe('the adding-up rule', () => {
     expect(t.cacheWriteTokens).toBeUndefined();
     expect(t.cachedInputTokens).toBeUndefined();
     expect('costUsd' in t && Object.keys(t.costUsd)).toEqual([]);
-    expect(usageParts(t, 'codex')).toEqual(['900 in', '80 out', 'cached not reported', 'cache write not reported', 'no dollar figure (add your rates under Settings, Usage)']);
+    expect(usageParts(t, 'codex')).toEqual(['900 in', '80 out', 'cached not reported', 'cache write not reported', 'no dollar figure (add your rates under Settings, General, Advanced, Usage)']);
     expect(addUp([]).tokens).toBeUndefined();
   });
 
@@ -487,7 +487,7 @@ describe("the host, recording a chat's usage", () => {
     expect(a.parts[0]!.text).toBe('Answer.');
     expect(a.usage!.records[0]!.costUsd).toBeUndefined();
     expect(a.usage!.notices).toHaveLength(1);
-    expect(a.usage!.notices[0]).toMatch(/^This answer has no dollar figure: Toil UI's saved Codex rates: codexRates\.inputPerMillion.* Or save the rates again under Settings, Usage\.$/);
+    expect(a.usage!.notices[0]).toMatch(/^This answer has no dollar figure: Toil UI's saved Codex rates: codexRates\.inputPerMillion.* Or save the rates again under Settings, General, Advanced, Usage\.$/);
   });
 });
 

@@ -22,7 +22,9 @@
  * Two set the readiness gate (#307): card-payments keeps acceptance criteria
  * in a Jira custom field and asks for 20 words of description, checkout-web
  * asks for 10 and names its issue template; settlement takes the defaults.
- * card-payments also names ticket rules (#657), gherkin and bug-repro.
+ * card-payments also names ticket rules (#657): the three Toil UI recommends,
+ * user-story, acceptance-checklist and bug-repro, and keeps project instructions in its
+ * step settings (`steps`, #697), saved a day before the sample's day.
  *
  * Reference data (`jobs`, `builds`, `deployments`, `projects`) is the kind a
  * toil project keeps as written (docs/projects.md); the dashboard reads it to know
@@ -31,7 +33,12 @@
  * A fourth, `sample-team`, comes first and is generated (fixtures/sample-team.ts).
  */
 
+import type { StepsSettings } from '../../../src/core/steps.ts';
+import { SAMPLE_AS_OF } from './now.ts';
 import { SAMPLE_PROJECT_FILE } from './sample-team.ts';
+
+/** card-payments' project instructions, as a person saved them in its step settings. */
+export const SAMPLE_INSTRUCTIONS = ['Install: npm ci', 'Build: npm run build', 'Test: npm test (the gateway tests need no network)', 'Lint: npm run lint', 'Try it: npm run dev, then open the checkout page it prints'].join('\n');
 
 export interface ToilProjectFile {
   name: string;
@@ -47,6 +54,8 @@ export interface ToilProjectFile {
   views?: Record<string, unknown>;
   /** The ticket rules its work is held to (#657): built-in names here, read by fixtures/standards.ts. */
   standards?: { use: string[] };
+  /** How an AI agent works its items (#697): toil's `steps` key, read by Toil UI's settings and runs. */
+  steps?: StepsSettings;
   [area: string]: unknown;
 }
 
@@ -72,8 +81,10 @@ export const TOIL_PROJECTS: ToilProjectFile[] = [
       { name: 'R. Patel', ids: { jira: 'rpatel' } },
     ],
     wipLimit: 2,
-    // Ticket rules (#657): stories state criteria as Given/When/Then, bugs say how to reproduce them.
-    standards: { use: ['gherkin', 'bug-repro'] },
+    // Ticket rules (#657), the three Toil UI recommends: a story says who, what and why, its criteria are a checklist, and a bug says how to reproduce it.
+    standards: { use: ['user-story', 'acceptance-checklist', 'bug-repro'] },
+    // Its step settings (#697): the project instructions a person saved the day before, and every other step setting on its default.
+    steps: { instructions: SAMPLE_INSTRUCTIONS, instructionsAt: new Date(Date.parse(SAMPLE_AS_OF) - 86_400_000).toISOString() },
   },
   {
     name: 'settlement',
@@ -122,7 +133,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'obj
 
 /** `toil projects show <name>`'s data. */
 export function showData(d: ToilProjectFile) {
-  const { name, description, env, repos, environments, people, wipLimit, dimensions, classify, views, standards, ...sections } = d;
+  const { name, description, env, repos, environments, people, wipLimit, dimensions, classify, views, standards, steps, ...sections } = d;
   const areaNames = new Set([...Object.keys(sections), ...Object.values(environments ?? {}).flatMap((e) => Object.keys(e))]);
   const areas: Record<string, unknown> = {};
   for (const area of [...areaNames].sort()) {
@@ -144,7 +155,7 @@ export function showData(d: ToilProjectFile) {
     repo: null,
     adopted: true,
     areas,
-    toilProject: { name, description, ...(env ? { env } : {}), repos, ...sections, ...(environments ? { environments } : {}), ...(people ? { people } : {}), ...(wipLimit ? { wipLimit } : {}), ...(dimensions ? { dimensions } : {}), ...(classify ? { classify } : {}), ...(views ? { views } : {}), ...(standards ? { standards } : {}) },
+    toilProject: { name, description, ...(env ? { env } : {}), repos, ...sections, ...(environments ? { environments } : {}), ...(people ? { people } : {}), ...(wipLimit ? { wipLimit } : {}), ...(dimensions ? { dimensions } : {}), ...(classify ? { classify } : {}), ...(views ? { views } : {}), ...(standards ? { standards } : {}), ...(steps ? { steps } : {}) },
     problems: [],
   };
 }

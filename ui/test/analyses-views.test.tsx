@@ -62,11 +62,12 @@ describe('the Analyses tab', () => {
     expect(within(changes).getByText('The sprint').nextElementSibling!.textContent).toBe('Sprint 42: 0 done, 21 left, then Sprint 42: 3 done, 18 left.');
   });
 
-  it('says what the page is in its (i), not in a sentence under the heading, and tags a briefing that changed nothing', async () => {
+  it('says what the page is in its heading, not in a sentence under it, and tags a briefing that changed nothing', async () => {
     await open('#/project/card-payments/summary/briefings');
     const page = await list();
     expect(document.body.textContent).not.toContain('Every briefing kept for');
-    expect(screen.getByRole('button', { name: 'About earlier briefings' })).toBeTruthy();
+    // The heading says what the page is, so it carries no (i) either (#709).
+    expect(screen.queryByRole('button', { name: 'About earlier briefings' })).toBeNull();
     expect(page.querySelector('.analysis__tag')).toBeNull();
     cleanup();
     // The same briefing kept twice: the newer one changed nothing, so it carries a short tag and no sentence.
@@ -117,6 +118,9 @@ describe("the Toil project's briefing (#494)", () => {
     const b = await screen.findByRole('region', { name: 'Briefing' });
     await waitFor(() => expect(b.dataset.recSource).toBe('analysis'));
     expect(b.textContent).toContain('Written by an AI agent, the scripted preview, not a model, 13 Oct 2026, 07:30 UTC');
+    // The latest briefing is a step in, at the top of the full briefing.
+    expect(within(b).queryByRole('link', { name: 'View latest briefing' })).toBeNull();
+    await userEvent.click(b.querySelector<HTMLElement>('[data-full-toggle]')!);
     expect(within(b).getByRole('link', { name: 'View latest briefing' }).getAttribute('href')).toBe('#/project/card-payments/summary/briefings/sample-analysis-2');
     expect(b.querySelector('.briefing__head')!.textContent).toContain('Fix');
     // The first reason is open, the rest folded.
@@ -132,21 +136,44 @@ describe("the Toil project's briefing (#494)", () => {
     expect(row.getAttribute('href')).toBe('#/project/card-payments?item=corp-jira%3APAY-101');
     window.location.hash = row.getAttribute('href')!;
     const drawer = await screen.findByRole('complementary', { name: 'Tokenise card numbers at the edge' });
-    expect(within(drawer).getByRole('region', { name: "Why it's here" }).textContent).toContain('Failing checks');
+    const why = within(drawer).getByRole('region', { name: "Why it's here" });
+    expect(why.textContent).toContain('Failing checks');
+    // Who said so and where the item was read are badges, the item's own content first (principle 4, #709): a word to
+    // the eye, and the whole sentence as the badge's name, its hover and its press.
+    const by = why.querySelector<HTMLElement>('[data-why-source]')!;
+    expect(by.dataset.whySource).toBe('analyze');
+    expect(by.textContent).toBe('By an AI agent');
+    expect(by.getAttribute('aria-label')).toBe('By an AI agent: Analyze, the scripted preview, not a model, 13 Oct 2026, 07:30 UTC. Every id checked against what its tools read.');
+    const source = drawer.querySelector<HTMLElement>('[data-drawer-source]')!;
+    expect(source.textContent).toBe('Source');
+    expect(source.getAttribute('aria-label')).toMatch(/^Source: Read from Jira \(corp-jira\) with toil jira issue \w+\. Last changed there \d+ \w+ 2026, \d\d:\d\d UTC\.$/);
+    expect(drawer.querySelector('p.source')).toBeNull();
     expect(within(drawer).getByRole('region', { name: 'Next step' }).textContent).toContain('Fix the failing test in the tokeniser');
-    expect(within(drawer).getByRole('link', { name: 'Open' }).getAttribute('href')).toBe('#/project/card-payments/item/corp-jira%3APAY-101');
+    // Every way out sits in the header and says where it goes: the item's page here, the item in its tracker, and Close.
+    const top = drawer.querySelector<HTMLElement>('.drawer__head')!;
+    expect(within(top).getByRole('link', { name: 'Open full page' }).getAttribute('href')).toBe('#/project/card-payments/item/corp-jira%3APAY-101');
+    expect(within(top).getByRole('link', { name: 'Open in Jira (opens a new tab)' }).getAttribute('target')).toBe('_blank');
+    expect(within(drawer).queryByRole('link', { name: 'Open' })).toBeNull();
+    // The meta line is facts only, each kept whole, with no button inside the sentence.
+    const facts = drawer.querySelector<HTMLElement>('.drawer__facts')!;
+    expect(facts.querySelector('a')).toBeNull();
+    expect([...facts.querySelectorAll('.drawer__seg')].map((s) => s.textContent)).toContain('5 points');
     expect(within(drawer).getByRole('link', { name: 'Close the drawer' }).getAttribute('href')).toBe('#/project/card-payments');
     // The view behind it stays where it was.
     expect(screen.getByRole('region', { name: 'Briefing' })).toBeTruthy();
+    // A press opens the same sentence, for a touch screen that never raises a tooltip.
+    await userEvent.click(source);
+    expect((await screen.findByRole('dialog', { name: 'Source' })).textContent).toContain('Read from Jira (corp-jira)');
   });
 
   it("falls back to the code's briefing when the latest Analyze is older than the data, and says so", async () => {
     const old = (await sampleAnalysisRecords()).map((r, i) => ({ ...r, at: `2026-10-0${8 + i}T09:00:00.000Z` }));
     await open('#/project/card-payments', memoryAnalyses(old));
     const b = await screen.findByRole('region', { name: 'Briefing' });
-    await waitFor(() => expect(b.textContent).toContain('The latest Analyze is older than the data.'));
+    await waitFor(() => expect(b.textContent).toContain('The latest briefing by an AI agent is older than the data.'));
     expect(b.dataset.recSource).toBe('code');
-    expect(b.textContent).toContain("Worked out by code, no AI");
+    expect(b.textContent).toContain("By Toil UI, no AI agent");
+    await userEvent.click(b.querySelector<HTMLElement>('[data-full-toggle]')!);
     expect(within(b).getByRole('link', { name: 'View latest briefing' }).getAttribute('href')).toBe('#/project/card-payments/summary/briefings/sample-analysis-2');
   });
 
@@ -154,7 +181,7 @@ describe("the Toil project's briefing (#494)", () => {
     await open('#/project/settlement');
     const b = await screen.findByRole('region', { name: 'Briefing' });
     expect(b.dataset.recSource).toBe('code');
-    expect(b.textContent).toContain("Worked out by code, no AI");
+    expect(b.textContent).toContain("By Toil UI, no AI agent");
     expect(b.querySelectorAll('details[data-reason]').length).toBeGreaterThan(0);
   });
 
@@ -189,7 +216,7 @@ describe('Analyze in the chat', () => {
     await userEvent.click(within(askBar('checkout-web')).getByRole('textbox', { name: 'Your question' }));
     const chat = await screen.findByRole('dialog', { name: 'Ask about checkout-web' });
     await userEvent.click(within(chat).getByRole('button', { name: /^Give me the full briefing/ }));
-    const kept = await within(chat).findByRole('link', { name: 'Open in Analyses' }, { timeout: 5000 });
+    const kept = await within(chat).findByRole('link', { name: 'Open in Earlier briefings' }, { timeout: 5000 });
     expect(within(chat).getAllByRole('heading', { level: 4 }).map((h) => h.textContent)).toEqual(['Recommendation', 'Reasons']);
     expect((chat.querySelector('details.analysis-evidence') as HTMLDetailsElement).open).toBe(false);
     // Every citation in the answer is a plain link: a short source name, its key and a cut title, with the status in the name a screen reader reads.

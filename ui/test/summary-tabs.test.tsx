@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { App, parseRoute, tabOf, upgradeHash } from '../src/App.tsx';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
@@ -43,26 +44,28 @@ const TEAM = '#/project/sample-team';
 const tabLinks = (project: string) => [...document.querySelectorAll<HTMLAnchorElement>(`nav[aria-label="${project} views"] a`)];
 
 describe('the tabs', () => {
-  it('are Summary, Tickets and Team (#657): no Board, no Charts, no Past briefings, and no (i) on the row', async () => {
+  it('are Summary, Backlog and Team (#657): no Board, no Charts, no Past briefings, and no (i) on the row', async () => {
     await open(TEAM);
     await until('nav[aria-label="sample-team views"]');
-    expect(tabLinks('sample-team').map((a) => (a.textContent ?? '').replace(/\d+.*$/, '').trim())).toEqual(['Summary', 'Tickets', 'Team']);
+    expect(tabLinks('sample-team').map((a) => (a.textContent ?? '').replace(/\d+.*$/, '').trim())).toEqual(['Summary', 'Backlog', 'Team']);
     expect(TOIL_PROJECT_TABS.map((t) => t.id)).toEqual(['overview', 'tickets', 'team']);
     expect(tabLinks('sample-team').some((a) => /Charts|briefings|Analyses|Board/i.test(a.textContent ?? ''))).toBe(false);
     expect(document.querySelector('[data-tabs-row] .info-trigger, [data-tab-help]')).toBeNull();
-    // The items that need attention are counted on Tickets.
+    // The items that need attention are counted on the Backlog.
     expect(document.querySelector('[data-tab="tickets"] .tab-count')).toBeTruthy();
   });
 
-  it('keep the Summary selected on its drill-ins, Tickets on readiness and items, and Team on its three pages', () => {
-    for (const page of ['summary/mix', 'summary/briefings', 'board', 'dependencies', 'prs', 'board/classify']) expect(tabOf(parseRoute(`${TEAM}/${page}`)), page).toBe('overview');
-    expect(tabOf(parseRoute(`${TEAM}/command-center`))).toBe('tickets');
+  it('keep the Summary selected on its drill-ins, the Backlog on its sections and items, and Team on its three pages', () => {
+    for (const page of ['summary/mix', 'summary/briefings', 'board', 'dependencies', 'prs']) expect(tabOf(parseRoute(`${TEAM}/${page}`)), page).toBe('overview');
+    for (const page of ['command-center', 'command-center/sort', 'command-center/rules', 'command-center/hidden-blockers', 'board/classify', 'classify', 'job/classify']) expect(tabOf(parseRoute(`${TEAM}/${page}`)), page).toBe('tickets');
     for (const page of ['people', 'standup', 'worklog']) expect(tabOf(parseRoute(`${TEAM}/${page}`)), page).toBe('team');
   });
 
   it('give Team one segmented control for People, Stand-up and What happened, and every drill-in a Back to Summary', async () => {
     await open(`${TEAM}/standup`);
     const group = await until<HTMLElement>('[data-team-pages]');
+    // Drawn as the Backlog's sections are, one way to choose a section: a hairline under them and the accent bar under the one shown.
+    expect(group.matches('.segmented.backlog-sections')).toBe(true);
     expect([...group.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('aria-current')])).toEqual([
       ['People', null],
       ['Stand-up', 'page'],
@@ -88,6 +91,15 @@ describe('old addresses', () => {
     expect(parseRoute(`${TEAM}/analyses/abc`)).toMatchObject({ view: 'briefings', id: 'abc' });
   });
 
+  it('for sorting into categories land on the Backlog\'s Sort section, filters and all', () => {
+    for (const old of ['board/classify', 'classify', 'job/classify']) expect(upgradeHash(`${TEAM}/${old}?release=2.4`), old).toBe(`${TEAM}/command-center/sort?release=2.4`);
+    expect(parseRoute(`${TEAM}/board/classify`)).toMatchObject({ view: 'command-center', section: 'sort' });
+    // A person named Classify on the board is still a person, and a section the Backlog lacks opens its Ready check.
+    expect(parseRoute(`${TEAM}/board/classify/more`)).toMatchObject({ view: 'dashboard', tab: 'board' });
+    expect(parseRoute(`${TEAM}/command-center/nope`)).toEqual({ view: 'command-center', toilProject: 'sample-team' });
+    for (const section of ['sort', 'rules', 'hidden-blockers'] as const) expect(parseRoute(`${TEAM}/command-center/${section}`)).toMatchObject({ view: 'command-center', section });
+  });
+
   it('are rewritten in the address bar, so a shared link is the new one', async () => {
     await open(`${TEAM}/charts/mix?split=team`);
     await until('[data-dashboard="mix"]');
@@ -96,9 +108,16 @@ describe('old addresses', () => {
 });
 
 describe('the Summary', () => {
-  it('holds three chart items, each its dashboard\'s own headline and a link to its full page, and no Work mix tile', async () => {
+  it('holds three chart items behind Stand-up and charts, each its dashboard\'s own headline and a link to its full page, and no Work mix tile', async () => {
     await open(TEAM);
+    // Closed until someone opens it (UI-9, UI-10), and remembered in this browser.
+    const more = await until<HTMLButtonElement>('[data-more-toggle]');
+    expect(more.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('[data-summary-chart]')).toBeNull();
+    expect(document.querySelector('.sum-standup')).toBeNull();
+    await userEvent.click(more);
     await until('[data-summary-chart="flow"]');
+    expect(localStorage.getItem('toil-ui.summary-more')).toBe('open');
     expect([...document.querySelectorAll('[data-summary-chart]')].map((e) => e.getAttribute('data-summary-chart'))).toEqual(['mix', 'where', 'flow']);
     const text = (id: string) => document.querySelector(`[data-summary-chart="${id}"]`)!.textContent!;
     expect(text('mix')).toMatch(/Feature \d+% · Keep the lights on \d+% · Not sorted yet \d+%/);
@@ -134,14 +153,32 @@ describe('the Summary', () => {
     }
   });
 
-  it('has no Go to row: the board is one Open the board button, and sorting into categories is on Work mix (#657)', async () => {
+  it('has no Go to row: the board is one Open the board button beside the ways to the AI features, and Sort is on Work mix (#657)', async () => {
+    localStorage.setItem('toil-ui.summary-more', 'open');
     await open(TEAM);
     const board = await until<HTMLAnchorElement>('[data-open-board]');
     expect(board.getAttribute('href')).toBe(`${TEAM}/board`);
     // A secondary button in the row under the cards (#657): a step in, framed in every theme, not the page's focus.
     expect(board.className).toMatch(/btn--secondary/);
     expect(document.querySelector('.briefing__links')).toBeNull();
-    expect(document.querySelector('[data-summary-chart="mix"] [data-open-classify]')!.getAttribute('href')).toBe(`${TEAM}/board/classify`);
+    // Hidden blockers and Ticket rules open the Backlog sections where those runs start; they start nothing themselves.
+    const hidden = document.querySelector<HTMLAnchorElement>('[data-open-hidden-blockers]')!;
+    const rules = document.querySelector<HTMLAnchorElement>('[data-open-rules]')!;
+    expect([hidden.getAttribute('href'), rules.getAttribute('href')]).toEqual([`${TEAM}/command-center/hidden-blockers`, `${TEAM}/command-center/rules`]);
+    expect(hidden.parentElement).toBe(board.parentElement);
+    expect(hidden.querySelector('.agent-mark, [data-agent-mark]')).toBeNull();
+    // The folds open in place, so they are drawn apart from those steps: bare disclosure rows, real buttons that say whether they're open.
+    for (const sel of ['[data-more-toggle]', '[data-full-toggle]']) {
+      const fold = document.querySelector<HTMLButtonElement>(sel)!;
+      expect(fold.className).toMatch(/btn--quiet/);
+      expect(fold.className).not.toMatch(/btn--secondary/);
+      expect(fold.tagName).toBe('BUTTON');
+      expect(fold.hasAttribute('aria-expanded')).toBe(true);
+    }
+    // Remembered open, the charts show on arrival.
+    const sort = await until<HTMLAnchorElement>('[data-summary-chart="mix"] [data-open-classify]');
+    expect(sort.getAttribute('href')).toBe(`${TEAM}/command-center/sort`);
+    expect(sort.textContent).toBe('Sort');
   });
 });
 
@@ -171,7 +208,7 @@ describe('the full pages', () => {
 
   it('keep a chart reachable from the command palette by typing its name', async () => {
     const { paletteEntries } = await import('../src/components/palette.tsx');
-    const entries = paletteEntries({ route: parseRoute(TEAM), toilProjects: ['sample-team'], loaded: {}, analyses: {}, synced: undefined, at: 0, themes: [], currentTheme: 'plain', setTheme: () => undefined, scheme: 'system', setScheme: () => undefined, onSync: undefined, focused: null, canAssign: false, adapters: null, agentSettings: false, openShortcuts: () => undefined });
+    const entries = paletteEntries({ route: parseRoute(TEAM), toilProjects: ['sample-team'], loaded: {}, analyses: {}, synced: undefined, at: 0, themes: [], currentTheme: 'crate', setTheme: () => undefined, scheme: 'system', setScheme: () => undefined, onSync: undefined, focused: null, canAssign: false, adapters: null, agentSettings: false, openShortcuts: () => undefined });
     expect(entries.filter((e) => e.typed && e.id.startsWith('chart:')).map((e) => [e.label, 'href' in e.go ? e.go.href : ''])).toEqual([
       ['Work mix', `${TEAM}/summary/mix`],
       ['Releases', `${TEAM}/summary/releases`],
@@ -195,7 +232,7 @@ describe('Get a briefing', () => {
     expect(said.getAttribute('role')).toBe('status');
     await waitFor(() => expect(document.querySelector('[data-rec-source]')!.getAttribute('data-rec-source')).toBe('analysis'));
     expect((document.querySelector('#full-briefing-body') as HTMLElement).hidden).toBe(false);
-    expect(document.querySelector('[data-full-toggle]')!.textContent).toBe('Hide the full briefing');
+    expect(document.querySelector('[data-full-toggle]')!.getAttribute('aria-expanded')).toBe('true');
     expect(document.body.textContent).not.toContain('New briefing written');
     expect(document.querySelector('[data-briefing-by="analyze"]')!.getAttribute('title')).toMatch(/^Written by an AI agent, /);
     expect(document.querySelector('.briefing__warning')).toBeNull();

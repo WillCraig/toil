@@ -2,7 +2,7 @@
  * "Simple chart marks" (#567), under Settings, Appearance: one checkbox, kept
  * in this browser only. On, every chart draws its series with plain borders
  * (solid, dashed, dotted, double ...) instead of the decorative themes'
- * picture frames. Plain and Crate have no frames, so it changes nothing there,
+ * picture frames. Crate has no frames, so it changes nothing there,
  * and the card isn't shown rather than offering a choice that does nothing (#657).
  * A tick-box to simplify the diagrams, itself kept simple at the committee's request.
  */

@@ -12,7 +12,7 @@ import { basename, dirname, join, sep } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { registry } from '@imagile-dev/toil/api';
 import { findingsFor, tooBig } from '../src/assign/checks.ts';
-import { DEFAULT_TASK_SETTINGS, MAX_PROJECT_INSTRUCTIONS, MODES, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, planCommentHead, planPath, settledState, worksInCode, type Assignment, type Plan } from '../src/assign/model.ts';
+import { DEFAULT_TASK_SETTINGS, MODES, stepWord, SANDBOX_CONSENT, defaultPlanStorage, latestPlanComment, latestPlanName, modeOf, nextPlanName, STEPS, planCommentHead, planPath, settledState, worksInCode, type Assignment, type AssignmentRecord, type Plan } from '../src/assign/model.ts';
 import { AssignmentQueue, MAX_TRANSCRIPT, PLAN_PROPOSAL, type QueueOptions, type RunContext, type RunResult } from '../src/assign/queue.ts';
 import { loadToilProject } from '../src/load.ts';
 import { fixtureExecute } from '../src/fixtures/execute.ts';
@@ -27,7 +27,6 @@ import { defang, draftInstructionsPrompt, draftedInstructions, modePromptText, r
 import { browserProfiles, credentialStores, ownFiles, programEntry, signInFiles, workspaceFor } from '../server/assign/sandbox.ts';
 import { CLAUDE_TASK_ENV } from '../server/agents/claude.ts';
 import { CODEX_SHELL_ENV_EXCLUDE, codexProfile } from '../server/agents/codex.ts';
-import { TaskSettingsStore, taskSettingsFile } from '../server/assign/task-settings.ts';
 import { gitDirOf, taskBranch, worktreeFolder, worktreeTemp, parseStatus, unshownIn } from '../server/git.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'toil-ui-orchestration-'));
@@ -43,9 +42,14 @@ const B = 'b0undary00000000';
 const fwd = (paths: readonly string[]): string[] => paths.map((p) => p.split('\\').join('/'));
 
 describe('the steps', () => {
-  it('are plan, investigate, implement and verify, and an old refine reads as plan', () => {
-    expect(MODES).toEqual(['plan', 'implement', 'verify', 'investigate']);
-    expect(modeOf('refine')).toBe('plan');
+  it('are refine (shown as Refine), plan, implement, verify and investigate; a record stored as clarify reads as refine', () => {
+    expect(MODES).toEqual(['refine', 'plan', 'implement', 'verify', 'investigate']);
+    expect(STEPS).toEqual(['refine', 'plan', 'implement', 'verify']);
+    expect(STEPS.map(stepWord)).toEqual(['Refine', 'Plan', 'Implement', 'Verify']);
+    // Refine's id was clarify before 2026-12-15, and a record saved then still says so.
+    expect(modeOf('clarify')).toBe('refine');
+    expect(modeOf('refine')).toBe('refine');
+    expect(modeOf('plan')).toBe('plan');
     expect(modeOf('deploy')).toBeNull();
     expect(MODES.filter(worksInCode)).toEqual(['implement', 'verify']);
   });
@@ -73,8 +77,8 @@ describe("the steps' prompts", () => {
     }
   });
 
-  it('has plan write its plan in a block Toil UI keeps, and fold what refine did into it', () => {
-    const p = readPrompt('plan', 'card-payments', PAY107, 'now', B, null, { code: true, place: 'in the repository at plans/PAY-107.md' });
+  it('has plan write its plan in a block Toil UI keeps, and fold what Refine did into it', () => {
+    const p = readPrompt('plan', 'card-payments', PAY107, 'now', B, { code: true, place: 'in the repository at plans/PAY-107.md' });
     expect(p.prompt).toContain('```plan');
     expect(p.prompt).toContain('Toil UI keeps the plan in the repository at plans/PAY-107.md');
     expect(p.prompt).toMatch(/draft them \(a short list of testable statements\) and propose them/);
@@ -316,40 +320,6 @@ describe('where plans go', () => {
   });
 });
 
-describe("a toil project's agent settings", () => {
-  it('start with the sandbox off and nothing saved, and survive a broken file as the defaults', () => {
-    const dataDir = mkdtempSync(join(folder, 'task-'));
-    expect(new TaskSettingsStore(dataDir).get('card-payments')).toEqual(DEFAULT_TASK_SETTINGS);
-    expect(DEFAULT_TASK_SETTINGS.sandbox).toBe(false);
-    writeFileSync(taskSettingsFile(dataDir), '{ not json');
-    expect(new TaskSettingsStore(dataDir).get('card-payments').sandbox).toBe(false);
-    // Only the word true turns it on.
-    writeFileSync(taskSettingsFile(dataDir), JSON.stringify({ version: 1, projects: { 'card-payments': { sandbox: 'yes', planStorage: 'somewhere' } } }));
-    expect(new TaskSettingsStore(dataDir).get('card-payments')).toMatchObject({ sandbox: false, planStorage: null });
-  });
-
-  it('saves only what was sent, each in its own form, and follows a rename', () => {
-    const dataDir = mkdtempSync(join(folder, 'task-'));
-    const store = new TaskSettingsStore(dataDir, () => '2026-12-14T09:00:00.000Z');
-    expect(store.set('card-payments', { sandbox: true })).toMatchObject({ sandbox: true, planStorage: null, instructions: null });
-    expect(store.set('card-payments', { instructions: '  Run npm test.  ' })).toMatchObject({ sandbox: true, instructions: 'Run npm test.', instructionsAt: '2026-12-14T09:00:00.000Z' });
-    expect(store.withStorage('card-payments', 1).storage).toBe('repo');
-    expect(store.set('card-payments', { planStorage: 'private' }).planStorage).toBe('private');
-    expect(store.withStorage('card-payments', 1).storage).toBe('private');
-    expect(() => store.set('card-payments', { sandbox: 'true' })).toThrow('sandbox is true or false.');
-    expect(() => store.set('card-payments', { planStorage: 'cloud' })).toThrow(/where plans are kept/);
-    expect(() => store.set('card-payments', { instructions: 'x'.repeat(MAX_PROJECT_INSTRUCTIONS + 1) })).toThrow(/at most 8,000 characters/);
-    expect(() => store.set('../etc', { sandbox: true })).toThrow(/isn't a Toil project's name/);
-    store.rename('card-payments', 'cards');
-    const again = new TaskSettingsStore(dataDir);
-    expect(again.get('cards')).toMatchObject({ sandbox: true, instructions: 'Run npm test.' });
-    expect(again.get('card-payments')).toEqual(DEFAULT_TASK_SETTINGS);
-    again.forget('cards');
-    expect(new TaskSettingsStore(dataDir).get('cards').sandbox).toBe(false);
-    expect(store.set('card-payments', { instructions: '   ' })).toMatchObject({ instructions: null, instructionsAt: null });
-  });
-});
-
 describe("a run's sandbox", () => {
   it("writes in the worktree and its temp folder, and reads nothing of toil's, Toil UI's, the credential store's or a browser's", () => {
     const dataDir = mkdtempSync(join(folder, 'sbx-'));
@@ -464,6 +434,8 @@ describe("a run's sandbox", () => {
     expect(taskBranch('imagile-dev/toil-sandbox#4')).toMatch(/^toil\/imagile-dev-toil-sandbox-4-[0-9a-f]{8}$/);
     expect(taskBranch('a/b-c#1')).not.toBe(taskBranch('a-b/c#1'));
     expect(taskBranch('..')).toMatch(/^toil\/item-[0-9a-f]{8}$/);
+    // git refuses a name ending in .lock, so that ending goes, and the changed key carries its mark.
+    expect(taskBranch('PAY-1.lock')).toMatch(/^toil\/PAY-1-[0-9a-f]{8}$/);
     // A task's temp folder is never where another task's worktree goes, whatever the key.
     expect(worktreeTemp(worktreeFolder('/d', 'p', 'r', 'PAY-1'))).not.toBe(worktreeFolder('/d', 'p', 'r', 'PAY-1.tmp'));
 
@@ -500,14 +472,17 @@ describe('the checks before a run', () => {
     const sibling = { ...item('corp-jira:PAY-101'), parent: 'corp-jira:PAY-1' };
     const mine = { ...PAY107, parent: 'corp-jira:PAY-1', links: [], children: [] } as WorkItem;
     const far = { ...item('corp-jira:PAY-102'), parent: null, links: [], children: [] } as WorkItem;
-    const a = (over: Partial<Assignment>): Assignment => ({ id: 'a', toilProject: 'card-payments', item: sibling.id, itemTitle: '', mode: 'implement', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: 'payments-core', createdAt: '', startedAt: null, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null, ...over });
+    const a = (over: Partial<Assignment>): Assignment => ({ id: 'a', toilProject: 'card-payments', item: sibling.id, itemTitle: '', mode: 'implement', adapter: 'codex', state: 'working', waiting: null, repo: 'payments-core', createdAt: '', startedAt: null, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null, ...over });
     const kinds = (o: Assignment[], mode: 'plan' | 'implement' = 'implement') => findingsFor({ item: mine, mode, items: [mine, sibling, far], others: o, repo: 'payments-core' }).map((f) => f.text);
-    expect(kinds([a({})])).toEqual(['Another agent is on a related item: Codex (implement, working) on PAY-101.']);
-    expect(kinds([a({ item: mine.id, state: 'needs-you', mode: 'plan', ask: { question: 'Round or refuse?', options: [], at: '2026-12-14T10:00:00Z' } })])).toEqual(['This item already has an agent on it: Codex (plan, waiting on you).']);
+    expect(kinds([a({})])).toEqual(['Another agent is on a related item: Implement with Codex (working) on PAY-101.']);
+    expect(kinds([a({ item: mine.id, state: 'needs-you', mode: 'plan', ask: { question: 'Round or refuse?', options: [], at: '2026-12-14T10:00:00Z' } })])).toEqual(['This item already has an agent on it: Plan with Codex (waiting on you).']);
     // A plan that finished and waits for its review is what Build follows, so it is not in the way.
     expect(kinds([a({ item: mine.id, state: 'needs-you', mode: 'plan' })])).toEqual([]);
-    expect(kinds([a({ item: far.id })])).toEqual(['Another agent is working in payments-core: Codex (implement, working) on PAY-102.']);
+    expect(kinds([a({ item: far.id })])).toEqual(['Another agent is working in payments-core: Implement with Codex (working) on PAY-102.']);
     expect(kinds([a({ item: far.id })], 'plan')).toEqual([]);
+    // A renewed run that waits for Start says so, not "queued" (#709).
+    expect(kinds([a({ item: mine.id, state: 'queued', waiting: 'start', mode: 'verify' })])).toEqual(['This item already has an agent on it: Verify with Codex (waiting for Start).']);
+    expect(kinds([a({ item: mine.id, state: 'queued', waiting: 'slot', mode: 'plan' })])).toEqual(['This item already has an agent on it: Plan with Codex (queued, not started yet).']);
   });
 
   it('says when an item is more than one run should take on', () => {
@@ -548,6 +523,15 @@ describe('the check for a copy of the code', () => {
     expect(none).toMatchObject({ level: 'stop', text: 'card-payments has no repository Toil UI can copy.' });
     expect(none.clone).toBeUndefined();
   });
+
+  it("checks for a copy where a Refine plans in the same run, by the run's own choice before the Toil project's default", async () => {
+    const remoteOnly = [{ name: 'payments-core', path: '', cloned: false, offer: WEB }];
+    const refine = (withPlan?: boolean) => actions(remoteOnly).findings({ toilProject: 'card-payments', item: PAY107, mode: 'refine', repo: null, others: [], ...(withPlan !== undefined ? { withPlan } : {}) });
+    // The default plans in the same run, so the plan needs somewhere to go; a run that won't plan needs no copy.
+    expect((await refine()).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
+    expect((await refine(true)).find((f) => f.kind === 'no-clone')).toMatchObject({ level: 'warn' });
+    expect((await refine(false)).filter((f) => f.kind === 'no-clone')).toEqual([]);
+  });
 });
 
 describe("the queue's question and answer loop", () => {
@@ -561,7 +545,6 @@ describe("the queue's question and answer loop", () => {
       keeper: memoryKeeper(),
       runner: { adapters: () => [{ name: 'codex', label: 'Codex', problem: null, implement: null }, { name: 'copilot', label: 'GitHub Copilot', problem: null, implement: 'Copilot has no sandbox.' }], preferred: () => 'codex', run: (ctx) => new Promise<RunResult>((resolve) => runs.push({ ctx, resolve })) },
       items: () => ITEMS,
-      people: async () => [],
       repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }],
       apply: async (_a, p) => ok(p.command!),
       settings: () => ({ concurrent: 2, timeLimitMinutes: 20 }),
@@ -620,9 +603,11 @@ describe("the queue's question and answer loop", () => {
     await expect(h.queue.assign({ toilProject: 'card-payments', item: PAY107.id, mode: 'verify', adapter: 'copilot', consent: true })).rejects.toThrow('Copilot has no sandbox.');
   });
 
-  it("starts a step the tracker queued in the repository the person picked, where the toil project has more than one", async () => {
-    const h = harness({ items: () => [{ ...PAY107, labels: ['agent:implement'] }], repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }, { name: 'ledger', path: '/src/ledger' }] });
-    const queued = (await h.queue.list('card-payments')).assignments.find((a) => a.origin === 'tracker')!;
+  it("starts a renewed build that waits for Start in the repository the person picked, where the toil project has more than one", async () => {
+    const at = '2026-12-14T07:00:00.000Z';
+    const renewed = { id: 'renewed-0000001', toilProject: 'card-payments', item: PAY107.id, itemTitle: PAY107.title, mode: 'implement', adapter: 'codex', state: 'queued', waiting: 'start', repo: null, createdAt: at, startedAt: null, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null, renews: 'old-run-0000001', transcript: [] } as AssignmentRecord;
+    const h = harness({ keeper: memoryKeeper([renewed]), repos: async () => [{ name: 'payments-core', path: '/src/payments-core' }, { name: 'ledger', path: '/src/ledger' }] });
+    const queued = (await h.queue.list('card-payments')).assignments.find((a) => a.id === renewed.id)!;
     expect(queued).toMatchObject({ mode: 'implement', state: 'queued', waiting: 'start' });
     await expect(h.queue.start(queued.id, 'codex', true)).rejects.toThrow('lists 2 repositories');
     await expect(h.queue.start(queued.id, 'codex', true, 'elsewhere')).rejects.toThrow('has no repository elsewhere');

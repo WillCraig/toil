@@ -10,7 +10,7 @@ import { DataContext, type Data } from '../src/data.ts';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import type { ToilProjectData } from '../src/load.ts';
-import { SkinProvider, skinsFor } from '../src/skins.tsx';
+import { DEFAULT_SKINS, SkinProvider } from '../src/skins.tsx';
 import { Dashboard } from '../src/views/Dashboard.tsx';
 import { ToilProjectShell } from '../src/views/ToilProjectShell.tsx';
 import { Graph } from '../src/views/Graph.tsx';
@@ -29,7 +29,7 @@ afterEach(cleanup);
 function shell(toilProject: ToilProjectData, children: React.ReactNode) {
   const data: Data = { toilProject, byId: new Map(toilProject.items.map((i) => [i.id, i])), prById: new Map(), agent: scriptedAgent(), now: FIXTURE_NOW, analyses: memoryAnalyses() };
   return render(
-    <SkinProvider value={skinsFor('plain')}>
+    <SkinProvider value={DEFAULT_SKINS}>
       <DataContext value={data}>
         <ChatScope>{children}</ChatScope>
       </DataContext>

@@ -11,7 +11,7 @@ import type { ToilProjectData } from '../src/load.ts';
 import { openWorkSpec } from '../src/model/lanes.ts';
 import { buildInsights } from '../src/model/work-insights.ts';
 import { people } from '../src/model/people.ts';
-import { SkinProvider, skinsFor } from '../src/skins.tsx';
+import { DEFAULT_SKINS, SkinProvider } from '../src/skins.tsx';
 import { PersonMix } from '../src/views/person-mix.tsx';
 import { peopleByTeam } from '../src/views/People.tsx';
 import { loaded } from './harness.ts';
@@ -49,7 +49,7 @@ const until = <T extends Element>(selector: string) =>
 function shell(toilProject: ToilProjectData, children: React.ReactNode) {
   const data: Data = { toilProject, byId: new Map(toilProject.items.map((i) => [i.id, i])), prById: new Map(), agent: scriptedAgent(), now: FIXTURE_NOW, analyses: memoryAnalyses() };
   return render(
-    <SkinProvider value={skinsFor('plain')}>
+    <SkinProvider value={DEFAULT_SKINS}>
       <DataContext value={data}>
         <ChatScope>{children}</ChatScope>
       </DataContext>

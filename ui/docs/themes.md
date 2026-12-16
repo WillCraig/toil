@@ -1,42 +1,29 @@
 ---
-description: Toil UI's eight themes, themed wording and the agent's voice, the checkboxes that set how far a theme goes and how much it moves, theme moments and toil tips, Plain's fonts, and how the agent's prompt is composed.
+description: Toil UI's five themes, themed wording and the agent's voice, the checkboxes that set how far a theme goes and how much it moves, theme moments and toil tips, and how the agent's prompt is composed.
 lead: How far a Toil UI theme goes, and what it never changes.
 ---
 
 # Themes
 
-Toil UI has eight built-in themes. Each one changes how the app looks, and the seven game themes can go further: they can change the app's microcopy, and the voice the agent answers in. Two checkboxes decide how far a theme goes. Nothing a theme does changes your data, what a button is called, or what the agent is allowed to do.
+Toil UI has five built-in themes. Each one changes how the app looks, and each can go further: they can change the app's microcopy, and the voice the agent answers in. Two checkboxes decide how far a theme goes. Nothing a theme does changes your data, what a button is called, or what the agent is allowed to do.
 
-## The eight themes
+## The five themes
 
 Each one is on [the Toil UI page](https://imagile-dev.github.io/toil/ui/), the real app on sample data, with the prompt and the answer each theme gives side by side.
 
 | Theme | Looks like | Wording and voice | Accessibility bar |
 |---|---|---|---|
-| Plain | Light and quiet: Fredoka on headings and figures, IBM Plex Sans to read | None: always the standard text | WCAG 2.2 AA, strict |
 | Crate | The toil site's look, in its blue, kept quiet: the near-black, or warm drafting paper in light, a faint drafting grid behind the page head, two surfaces (the page and a card) lifted by a hairline, solid blue on the main button, tinted status pills, orange rather than red for a failure, the accent-to-highlight gradient on the name only, the crate in its hard hat | A terse warehouse dockworker | WCAG 2.2 AA, strict |
 | Harvest | A 16-bit farm: a pixel face for headings only, wooden sign panels, a sky that runs from dawn to dusk across the sprint | A patient farmhand | Decorative |
 | Starship | A bridge console: HUD frames, scanlines, a slow starfield, holo panels | A ship's log | Decorative |
 | Realm | A grimdark house ledger kept as a tabletop campaign: soot and iron around aged vellum, leather-bound panels with wax-sealed headings, a dungeon map at the foot of every page, a d20 that rolls while a view loads, an item's fields as a character sheet, the dependency graph as an engraved war-table map | A dungeon master | Decorative |
 | Sprawl | A terminal in a rain-soaked megacity: monospace type and a block cursor, faint scanlines and a CRT edge glow, neon magenta and cyan on deep blue-black, or the city at dawn in light, the skyline at the foot of the page, the dependency graph as a net map where a blocker is black ICE | A laconic street-level netrunner | Decorative |
-| Frontier | Steampunk on the wild west frontier: brass, copper and riveted iron over sun-bleached desert wood, panels framed in riveted brass, pressure gauges on the tallies, the dependency graph as a railroad survey map | A dry telegraph operator | Decorative |
-| Overworld | A top-down 16-bit adventure: an overworld map at the page's edges, panels as dungeon rooms walled in stone, a pixel face for headings only, a heart meter for the sprint's days left and a gem counter for its points (a dash when none were read), chests that open as work is done, the dependency graph as a dungeon map where a blocker is a locked door | An old sage in a cave | Decorative |
 
 Every theme comes in a light and a dark scheme. Light or dark, in Settings, Appearance, or from the command palette, chooses one, or System (the default), which follows your operating system's light or dark setting. An address can pick one too, for example `?theme=realm&scheme=dark`. Appearance is kept in this browser only, never in toil's config; the welcome menu uses the same two schemes, picked for your terminal's background.
 
-Crate is the default, here and in the welcome menu a bare `toil` opens. The theme picker is in Settings, Appearance (the header shows no picker on a Toil project's pages). A `?theme=` in the address opens a view in that theme, for example `?theme=realm`, and this browser remembers it like a choice made in the picker.
+Crate is the default, here and in the welcome menu a bare `toil` opens, and a theme name Toil UI doesn't have, from an address, this browser or toil's setting, opens in Crate too. The theme picker is in Settings, Appearance (the header shows no picker on a Toil project's pages). A `?theme=` in the address opens a view in that theme, for example `?theme=realm`, and this browser remembers it like a choice made in the picker.
 
 The theme is also toil's own setting, `"theme"` in `~/.toil/config.json`, which the welcome menu a bare `toil` opens follows too. A pick in Toil UI writes it with `toil theme set`, and Toil UI opens in the theme it names, so `toil theme set realm` in a terminal changes both. `TOIL_THEME` overrides the file for both. A browser that had a theme saved before the setting existed keeps it until you pick one. If toil can't save a pick, the page shows the theme anyway and says why it wasn't saved. With sample data, the theme is this browser's alone.
-
-## Plain's fonts
-
-Plain uses toil's own type, so it looks like toil without leaving the accessibility baseline.
-
-- **Fredoka**, toil's wordmark face, is Plain's display face: page and panel headings, and the big figures (the sprint's numbers, the team's counts, an item's rank and its days in progress). It's used at 600 only, the weight the wordmark already loads, so no figure is drawn in a faked bold. Plain adds Fredoka's Latin Extended file at that weight, which the browser fetches only when a heading needs it, so a Toil project named Łódź keeps one face.
-- **IBM Plex Sans** is the body, at 400 and 600. Its open shapes and tall lowercase stay clear at the small sizes the notes and tables use (13 to 14px), it tells `I`, `l` and `1` apart, and its soft curves sit well beside Fredoka's rounded ones. It's already bundled for Crate, so it costs Plain nothing new. Nunito Sans and Inter were the alternatives: Nunito Sans is rounder still but lighter and narrower at small sizes, and Inter reads well but is sharper beside Fredoka; either would be a new font to bundle.
-- **Mono** stays the system's monospace, for commands and ids, where the platform's own face is the one people read code in.
-
-Fonts don't change contrast: Plain keeps its colours, and its pages pass the axe and layout checks at 375, 768 and 1440 pixels.
 
 ## Visuals, wording and voice
 
@@ -44,11 +31,11 @@ A theme has up to three layers.
 
 - **Visuals** are what every theme has: colours, fonts, borders, art, and motion. They never change a word.
 - **Wording** is the theme's own flavour words, from the `lexicon` in its `theme.json`, and only those: the lede on the Toil project list, the notes under the dashboard's panels, the empty-state sentences, the loading and progress lines and the Ask pane's note and welcome (#343). Crate's empty board column reads "Bay empty." and Realm's reads "None stand here." A theme may not word a control, a heading, a tab or a label (see **Words**, below).
-- **Voice** is the register the agent answers in, from the `voice` in the theme's `theme.json`. Crate answers like a terse dockworker, Harvest like a patient farmhand, Starship like a ship's log, Realm like a dungeon master narrating a grim campaign to the party, dramatic but brief with every figure and citation as the data gives it, Frontier like a dry telegraph operator who also keeps the engine running, Sprawl like a netrunner on a job: work items are gigs, the sprint is the run, a pull request is a payload waiting on the fixer, a build is an ICE check, a deployment is jacking in to prod, and a blocker is black ICE, and Overworld like an old sage in a cave: brief, warm and a little cryptic, with the facts kept plain.
+- **Voice** is the register the agent answers in, from the `voice` in the theme's `theme.json`. Crate answers like a terse dockworker, Harvest like a patient farmhand, Starship like a ship's log, Realm like a dungeon master narrating a grim campaign to the party, dramatic but brief with every figure and citation as the data gives it, Sprawl like a netrunner on a job: work items are gigs, the sprint is the run, a pull request is a payload waiting on the fixer, a build is an ICE check, a deployment is jacking in to prod, and a blocker is black ICE.
 
-- **Thinking phrases** are the lines the Ask bar rotates while an AI agent works on an answer, from the `thinking` list in the theme's `theme.json` (#561): three to eight plain-text lines of 60 characters or fewer, each ending in "…", with no digits and no claim of progress ("done", "almost there"). Harvest reads "Fertilizing digital soil…", "Planting code turnips…" and "Waiting for the data to ripen…". They show beside a small icon that turns while motion is welcome and stays a still arc under reduced motion, and they follow **Themed wording**: Plain, and any theme with wording off, reads "Reading your data…", "Working on it…" and "Still working on it…". A phrase changes every 6 seconds, in the order listed, never at random, and a screen reader is told only when it changes. The phrases are flavour: the time elapsed is always beside them, and once the agent names a tool it is reading or starts writing, the phrase gives way to that plain statement.
+- **Thinking phrases** are the lines the Ask bar rotates while an AI agent works on an answer, from the `thinking` list in the theme's `theme.json` (#561): three to eight plain-text lines of 60 characters or fewer, each ending in "…", with no digits and no claim of progress ("done", "almost there"). Harvest reads "Fertilizing digital soil…", "Planting code turnips…" and "Waiting for the data to ripen…". They show beside a small icon that turns while motion is welcome and stays a still arc under reduced motion, and they follow **Themed wording**: any theme with wording off reads "Reading your data…", "Working on it…" and "Still working on it…". A phrase changes every 6 seconds, in the order listed, never at random, and a screen reader is told only when it changes. The phrases are flavour: the time elapsed is always beside them, and once the agent names a tool it is reading or starts writing, the phrase gives way to that plain statement.
 
-- **The agent mark** is the small picture on every control that starts an AI agent run (Ask, Write it up, Fix with AI agent, Send to agent, Get a briefing, a job's Run, Renew, Start, the AI agents button), so a person can tell at a glance which buttons hand work to an agent (#657). Each theme draws its own, listed in its `assets` as `agentMark` (`assets/agent.svg`): Plain's spark in a tile, Crate's robot crate, Harvest's scarecrow, Starship's droid, Realm's owl familiar, Sprawl's neural glyph, Frontier's scout under a wide hat, and Overworld's fairy companion. It is drawn on a 24 unit grid, legible at 16px, in two strengths of one ink: lines and details at full strength, and a filled body at about a third (`fill-opacity="0.3"`). Toil UI draws it as a mask filled with the control's own text colour, so it follows the button's ink on any fill, in light and dark, and only its shape and those two strengths matter, never a colour. A theme that lists none gets Plain's. It is decoration (`aria-hidden`): the button's label carries its name, and what the agent does and reads is in the control's (i).
+- **The agent mark** is the small picture on every control that starts an AI agent run (Ask, Write it up, Fix with AI agent, Send to agent, Get a briefing, a job's Run, Renew, Start, the AI agents button), so a person can tell at a glance which buttons hand work to an agent (#657). Each theme draws its own, listed in its `assets` as `agentMark` (`assets/agent.svg`): Crate's robot crate, Harvest's scarecrow, Starship's droid, Realm's owl familiar, and Sprawl's neural glyph. It is drawn on a 24 unit grid, legible at 16px, in two strengths of one ink: lines and details at full strength, and a filled body at about a third (`fill-opacity="0.3"`). Toil UI draws it as a mask filled with the control's own text colour, so it follows the button's ink on any fill, in light and dark, and only its shape and those two strengths matter, never a colour. A theme that lists none gets Crate's. It is decoration (`aria-hidden`): the button's label carries its name, and what the agent does and reads is in the control's (i).
 
 Wording never touches these, in any theme:
 
@@ -62,7 +49,7 @@ Wording never touches these, in any theme:
 `src/wording.ts` holds every keyed word in two lists, and a key is in exactly one:
 
 - **Functional** (`FUNCTIONAL`): the page's eyebrows, the Ask bar's placeholders, and the status line's source words and timings ("Reading live from your tools", "Done in 4 s"). One plain text in every theme. A theme's `lexicon` may not set one: `test/themes.test.ts` fails if it does, and `wordFor` ignores a themed value for one. A theme's `terms` (a sprint, a board, an epic, how a build ended) no longer rename a tab, a heading or a field either; they name things in the theme's moments only.
-- **Flavour** (`FLAVOUR`): ledes and explanations under headings, empty-state sentences, loading lines (a theme's reading of the Toil projects, the briefings, one card, the audit log), the "nothing changed since you last looked" note and the status line's "writing" progress word. A theme words these in its voice while themed wording is on; the plain text is the fallback, in Plain, and whenever a theme has none. Flavour never replaces a number, a command, an id, an error or its fix: a `{name}` and every `toil …` command in the plain text stays in the theme's, which `lexiconProblems` checks.
+- **Flavour** (`FLAVOUR`): ledes and explanations under headings, empty-state sentences, loading lines (a theme's reading of the Toil projects, the briefings, one card, the audit log), the "nothing changed since you last looked" note and the status line's "writing" progress word. A theme words these in its voice while themed wording is on; the plain text is the fallback whenever a theme has none. Flavour never replaces a number, a command, an id, an error or its fix: a `{name}` and every `toil …` command in the plain text stays in the theme's, which `lexiconProblems` checks.
 
 To add a key: put it in `FUNCTIONAL` or `FLAVOUR` in `src/wording.ts` (a label a person acts on or finds by name is functional; a sentence nothing depends on is flavour), add it to the matching list in `test/words-classification.test.ts`, which exists so nobody decides by accident, and, for a flavour key, give every theme except Plain a line for it in `theme.json`. Read it with `useWords()` and never spell a control's name through it. A not-found notice, a command, a number and an error with its fix are not keys at all: they are written where they are drawn, in plain words.
 
@@ -70,15 +57,15 @@ To add a key: put it in `FUNCTIONAL` or `FLAVOUR` in `src/wording.ts` (a label a
 
 A theme's fonts are its default, and **Settings, Appearance, Font** lists them first, as "The theme's own", then a curated set of pairings (heading and body, and sometimes mono) made **only of fonts already bundled with Toil UI** (the `@fontsource` files the theme stylesheets import; `test/fonts.test.ts` holds every pair to that). It never fetches a font from the network (principle 9). The pick is applied as `--font-display`, `--font-body` and `--font-mono` on the root, above the theme's CSS, so colour, radius and art stay the theme's; each stack ends with the theme's own and then system fonts, and a pair whose files won't load puts the theme back on its own fonts and says so in the console. It is kept in this browser like the theme, and `?font=<id>` in the address sets it.
 
-The curated pairs are IBM Plex Sans, Rounded headings (Fredoka over Plex), Serif headings (Source Serif 4 over Plex), Slab serif (Bitter), Garamond (EB Garamond), Exo 2, Code face (Fira Code, mono too) and Pixel headings (Pixelify Sans over Plex). Body text stays readable: a pair's body font must be a bundled **text** face, never a pixel or display face, unless it is the theme's own body.
+The curated pairs are IBM Plex Sans, Rounded headings (Fredoka over Plex), Serif headings (Source Serif 4 over Plex), Garamond (EB Garamond), Exo 2, Code face (Fira Code, mono too) and Pixel headings (Pixelify Sans over Plex). Body text stays readable: a pair's body font must be a bundled **text** face, never a pixel or display face, unless it is the theme's own body.
 
 A theme may declare its own list in `theme.json`: `fontPairs`, each `{ "id", "label", "display", "body", "mono"? }` with a bundled family first in each stack, and `defaultFontPair`, the id shown until someone picks. Without them a theme offers just its own fonts and the curated set, and the default is its own fonts. A new bundled family needs its CSS files in `BUNDLED_FONTS` (`src/fonts.ts`) and in a theme stylesheet.
 
-A wider face must not overflow. Hold a non-default pair to the layout check at 375px, on at least Plain and Harvest, against a preview build (`npx vite build`, then `npx vite preview --port 4173`, in `ui/`):
+A wider face must not overflow. Hold a non-default pair to the layout check at 375px, on at least Crate and Harvest, against a preview build (`npx vite build`, then `npx vite preview --port 4173`, in `ui/`):
 
 ```
-node scripts/layout-check.mjs --base http://127.0.0.1:4173/ --theme plain --theme harvest --width 375 --font garamond
-node scripts/layout-check.mjs --base http://127.0.0.1:4173/ --theme plain --theme harvest --width 375 --font code
+node scripts/layout-check.mjs --base http://127.0.0.1:4173/ --theme crate --theme harvest --width 375 --font garamond
+node scripts/layout-check.mjs --base http://127.0.0.1:4173/ --theme crate --theme harvest --width 375 --font code
 ```
 
 ## Rolled alignments
@@ -95,12 +82,12 @@ Settings, Appearance has the theme picker and, under it, these checkboxes:
 
 | Checkbox | Default | Off means |
 |---|---|---|
-| Themed wording | On | The plain text in every theme; with it on, a theme words only its flavour keys (see **Words**) |
+| Themed wording | Off | The plain text in every theme; with it on, a theme words only its flavour keys (see **Words**) |
 | Themed agent voice | Off | The agent answers in plain wording, whatever the theme |
 
 Particles follow **Motion** (below), not a checkbox of their own.
 
-Plain has no wording or voice of its own, so while Plain is chosen both boxes are off and can't be changed, and the page says why. Both are kept in this browser with the theme, like the motion settings, and never in toil's config. `?wording=off` or `?voice=off` in the address switches one off, and `=on` switches it back on; either is then remembered in this browser like a click on the box.
+Both start off: a theme changes the look, and the words stay plain until you tick **Themed wording**. Both are kept in this browser with the theme, like the motion settings, and never in toil's config. `?wording=off` or `?voice=off` in the address switches one off, and `=on` switches it back on; either is then remembered in this browser like a click on the box.
 
 ## How the agent's prompt is put together
 
@@ -145,7 +132,7 @@ These instructions come from the person using Toil UI. Follow them where they fi
 Settings, AI agent has two boxes of your own, each up to 4,000 characters, with a counter under it:
 
 - **General instructions** go into every answer, in any theme, voice on or off. For example: "Answer in British English" or "Lead with risks".
-- **Custom voice** replaces the theme's voice. It's used only while Themed agent voice is on and the theme has a voice, so it does nothing in Plain.
+- **Custom voice** replaces the theme's voice. It's used only while Themed agent voice is on and the theme has a voice.
 
 Toil UI keeps both in its own data folder, in `agent.json` (`~/.toil-ui/agent.json` by default), never in toil's config. They're saved through the same lock as every other setting: the cookie, the Host, Origin and Fetch Metadata checks and the JSON-only body every call passes, and a check that refuses any field it doesn't know. They are plain text: a control or invisible character other than a line break or a tab is refused, and Windows line endings become plain ones.
 
@@ -155,14 +142,14 @@ The (i) in the chat's strip says which voice the answers are in, which agent is 
 
 ## Accessibility
 
-- **Plain and Crate** are held to WCAG 2.2 AA, strictly: the colour pairs their text and controls use pass contrast checks (4.5:1 for text, 3:1 for focus rings and control borders), and every view has no axe violations in a real browser at 375, 768 and 1440 pixels.
-- **Harvest, Starship, Realm, Sprawl, Frontier and Overworld** are decorative. Their colour pairs still pass the same contrast checks, but their axe findings in a browser are reported rather than failed, since a pixel font, a leather border or a neon glow may bend a rule for style. If you need the strict bar, use Plain or Crate.
-- **Every theme** has the same buttons, links and fields as Plain, and the same page layout rules: nothing scrolls sideways, and nothing hides under the Ask dock.
+- **Crate** is held to WCAG 2.2 AA, strictly: the colour pairs its text and controls use pass contrast checks (4.5:1 for text, 3:1 for focus rings and control borders), and every view has no axe violations in a real browser at 375, 768 and 1440 pixels.
+- **Harvest, Starship, Realm and Sprawl** are decorative. Their colour pairs still pass the same contrast checks, but their axe findings in a browser are reported rather than failed, since a pixel font, a leather border or a neon glow may bend a rule for style. If you need the strict bar, use Crate.
+- **Every theme** has the same buttons, links and fields as Crate, and the same page layout rules: nothing scrolls sideways, and nothing hides under the Ask dock.
 - The wording and voice are text like any other text, so they're read out by a screen reader. Art a theme adds is decoration and is hidden from screen readers.
 
 ## Motion and particles
 
-The seven game themes move a little: in Crate, cards rising into place in a quick stagger and lifting under the pointer, and, once Motion is set to Full, dust drifting in the light at the top of the page (its grid holds still), leaves and pollen over Harvest's fields, a starfield in Starship, drifting ash, rising embers, a faint candle flicker and a d20 that tumbles while a view loads in Realm, rain on a slant, a blinking cursor and a brief glitch as a page opens in Sprawl, desert dust on the wind with steam rising from the foot of the page in Frontier, and fairies wandering as motes of light in Overworld, where a chest hops open as a card reaches Done and a key is lifted as one gets under way. Plain doesn't move. No theme plays sound.
+Every theme moves a little: in Crate, cards rising into place in a quick stagger and lifting under the pointer, and, once Motion is set to Full, dust drifting in the light at the top of the page (its grid holds still), leaves and pollen over Harvest's fields, a starfield in Starship, drifting ash, rising embers, a faint candle flicker and a d20 that tumbles while a view loads in Realm, and rain on a slant, a blinking cursor and a brief glitch as a page opens in Sprawl. No theme plays sound.
 
 Two settings decide what moves, in this order:
 
@@ -187,7 +174,7 @@ Every chart tells its series apart by a **mark**, not by colour alone, so a char
 - **`name`** belongs to theme authors. It is never shown on a screen.
 - **`fill`** is the pale colour inside a segment, **`stroke`** the colour of its border, **`detail`** a frame's second tone (the stroke again where a frame has one tone).
 - **`style`** is the simple border the mark falls back to: `solid`, `heavy` (4px), `dashed`, `dotted`, `double` (a second outline inset 3px), `dashdot` or `pixel` (square 3px blocks, drawn crisp, like a sprite's border). On a line chart the style is the line's dash pattern.
-- **`frame`** names the picture border in the theme's sprite. Plain and Crate leave it out. Within a theme the four marks have four different styles, and four different frames where there are any.
+- **`frame`** names the picture border in the theme's sprite. Crate leaves it out. Within a theme the four marks have four different styles, and four different frames where there are any.
 - **Contrast.** A mark's `stroke` must reach 3:1 against the theme's surface and against its own fill, in its scheme (WCAG 1.4.11), in the decorative themes too, because the border is what carries the data. `ui/test/chartkit-marks.test.ts` holds every theme to it, and to the colours the maintainer accepted. Status colours (`ok`, `warn`, `danger`) are never a mark.
 
 A mark follows the value, never its rank: a classification's categories take their marks by their order in the scheme, other values take the lowest free mark in a stable order unless pinned, and filtering a chart never restyles a series. **Other** and **None** are not marks: Other is a muted fill with no border, None has no fill and a thin muted dashed border, both drawn from the theme's own tokens.
@@ -199,7 +186,7 @@ A decorative theme's frames are one sprite, `ui/themes/<name>/assets/series.svg`
 - `<frame>-corner`, drawn for the **top-left** corner, `viewBox="0 0 8 8"`;
 - `<frame>-edge`, drawn for the **top** edge as a tile, `viewBox="0 0 8 8"`, which tiles along each side.
 
-Both carry `preserveAspectRatio="none"`, so a tile stretched a little to fit a side keeps its art; the pixel themes (Harvest, Overworld) add `shape-rendering="crispEdges"` and draw axis-aligned rectangles on the 8 by 8 grid.
+Both carry `preserveAspectRatio="none"`, so a tile stretched a little to fit a side keeps its art; the pixel theme, Harvest, adds `shape-rendering="crispEdges"` and draw axis-aligned rectangles on the 8 by 8 grid.
 
 Paint only in `currentColor` (the mark's `stroke`) and `var(--mark-detail)` (its `detail`), so one asset serves light and dark; `none` is allowed too. Keep the art within 7 of the tile's 8 units from the segment's edge, so the middle stays clear. No raster images, text, external references, scripts or `<style>`. A corner's two outer edges must have the same cross-section as the edge tile, so build it as the edge, plus the same edge turned about the diagonal, plus a decoration on top.
 
@@ -209,11 +196,11 @@ The simple border is drawn instead of the frame when a segment is under 26 by 22
 
 ### Simple chart marks
 
-Under Settings, Appearance, **Simple chart marks** makes every chart use the simple border instead of the frame, for anyone who finds the frames busy. It is kept in this browser only, never in toil's config, and it changes nothing in Plain and Crate, which have no frames.
+Under Settings, Appearance, **Simple chart marks** makes every chart use the simple border instead of the frame, for anyone who finds the frames busy. It is kept in this browser only, never in toil's config, and it changes nothing in Crate, which has no frames.
 
 ## Theme moments
 
-A theme can also have **moments**: a launch splash, its own loading screens, an entrance when a Toil project opens, a transition between a Toil project's tabs, and a short moment when something worth marking happens. Crate, Harvest, Starship, Realm, Sprawl, Frontier and Overworld have all of them. Plain has none.
+A theme can also have **moments**: a launch splash, its own loading screens, an entrance when a Toil project opens, a transition between a Toil project's tabs, and a short moment when something worth marking happens. Every built-in theme has all of them.
 
 | Moment | When it plays | How long |
 |---|---|---|
@@ -251,7 +238,7 @@ Every moment moves only by `transform` and `opacity`, which the browser composit
 
 Every loading screen carries a **toil tip** under its progress, the way a game's loading screen does: one line about toil or Toil UI, such as pressing M on a board card or what `toil projects onboard` sets up, with a **Read more** link to the docs section that says the rest. A tip changes about every six seconds while the wait lasts, and a tip you've seen this session doesn't come round again until you've seen them all.
 
-The theme frames a tip, never words it: Crate's are a "Foreman's note", Harvest's come "From the almanac", Realm's "From the rulebook", Sprawl's are "Word on the street", Frontier's come "Off the wire", Overworld's are "The sage's counsel", and Plain's are a "Tip". The tip itself reads the same in every theme, in plain words, as a notification does. **Toil tips on loading screens**, under Settings, General, turns them off, in this browser.
+The theme frames a tip, never words it: Crate's are a "Foreman's note", Harvest's come "From the almanac", Realm's "From the rulebook", and Sprawl's are "Word on the street"; a theme that names none reads "Tip". The tip itself reads the same in every theme, in plain words, as a notification does. **Toil tips on loading screens**, under Settings, General, turns them off, in this browser.
 
 ### Moments and screen readers
 
@@ -318,4 +305,4 @@ A pull request that adds or changes a theme's moments measures them before it op
 
 ## Asking for a new theme
 
-Toil UI ships its themes and doesn't install themes from anywhere else. To ask for a new one, send a feature request: from the **Feedback** button in Toil UI's header, from [the feedback page](https://imagile-dev.github.io/toil/about/feedback/), or on the command line with `toil feedback feature`. Say what it should look like, and how it should talk.
+Toil UI ships its themes and doesn't install themes from anywhere else. To ask for a new one, send a feature request: from **Feedback** in the **Help** menu of Toil UI's header, from [the feedback page](https://imagile-dev.github.io/toil/about/feedback/), or on the command line with `toil feedback feature`. Say what it should look like, and how it should talk.

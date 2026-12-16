@@ -11,8 +11,8 @@ import type { Palette, Rgb } from './term.js';
  * in three seconds, not an ambient effect.
  *
  * The badge sits in the middle, about 17 units each way; ornaments keep to
- * the ring and the edges so they never cover the prompt. Orbit, Plain's and
- * Crate's, is the ring of tool dots logo.ts draws itself.
+ * the ring and the edges so they never cover the prompt. Orbit, Crate's, is
+ * the ring of tool dots logo.ts draws itself.
  * Movement on this canvas is pre-approved, provided it stops by 3.2 seconds.
  */
 
@@ -29,10 +29,6 @@ export interface Particle {
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const easeOut = (v: number) => 1 - (1 - clamp(v)) ** 3;
-const easeInOut = (v: number) => {
-  const x = clamp(v);
-  return x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
-};
 const backOut = (v: number) => {
   const x = clamp(v);
   const c = 1.9;
@@ -103,32 +99,6 @@ function rain(t: number, p: Palette): Particle[] {
   });
 }
 
-/** Frontier: puffs of steam rise off the corners and widen as they go. */
-function steam(t: number, p: Palette): Particle[] {
-  const xs = [7, 57, 5, 59, 8, 56];
-  const rests = [12, 16, 30, 34, 48, 50];
-  return xs.flatMap((x, i) => {
-    const k = (t - 0.3 - i * 0.18) / 1.6;
-    if (k <= 0) return [];
-    const e = easeOut(k);
-    // Each puff drifts outward as it rises, away from the badge.
-    return [{ at: [x + (x < C ? -1.5 : 1.5) * e, 66 - (66 - rests[i]!) * e], r: 1 + 1.6 * e, color: i % 3 === 2 ? p.ink : p.muted }];
-  });
-}
-
-/** Overworld: four fairies flutter a half turn around the ring, bobbing in and out, and settle on it. */
-function fairies(t: number, p: Palette): Particle[] {
-  const turn = easeInOut((t - 0.5) / 2.1) * Math.PI;
-  return Array.from({ length: 4 }, (_, i) => {
-    const size = backOut((t - 0.35 - i * 0.1) / 0.25);
-    if (size <= 0.05) return [];
-    const angle = (i / 4) * Math.PI * 2 + Math.PI / 4 + turn;
-    const settle = 1 - clamp((t - 2.6) / 0.4);
-    const radius = 27 + 2.5 * Math.sin(turn * 6 + i * 1.7) * settle;
-    return [{ at: polar(angle, radius), r: 2.4 * size, color: i % 2 ? p.accent : p.highlight }];
-  }).flat();
-}
-
 /** The particles an ornament draws at time t; none for orbit, which logo.ts draws itself. */
 export function ornamentAt(ornament: Ornament, t: number, p: Palette): Particle[] {
   switch (ornament) {
@@ -140,10 +110,6 @@ export function ornamentAt(ornament: Ornament, t: number, p: Palette): Particle[
       return embers(t, p);
     case 'rain':
       return rain(t, p);
-    case 'steam':
-      return steam(t, p);
-    case 'fairies':
-      return fairies(t, p);
     default:
       return [];
   }

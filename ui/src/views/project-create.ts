@@ -13,6 +13,7 @@
 import type { ConfigApi } from '../config.ts';
 import { toolName } from '../setup.ts';
 import { failedOutcome, outcomeOf, type Outcome } from './settings/parts.tsx';
+import { standardTitle } from '../rules.ts';
 
 /** What `projects add-repo` was asked and what it said, per location. */
 export interface RepoResult {
@@ -79,14 +80,26 @@ export async function linkTools(config: ConfigApi, toilProject: string, links: r
   return { ok: true, message: links.length ? `${links.map((l) => toolName(l.area)).join(', ')} linked to ${toilProject}.` : `${toilProject} is ready.`, warnings: [] };
 }
 
+/**
+ * `projects standards set` with the rule sets a person ticked while making the Toil project (the recommended three
+ * start ticked, `RECOMMENDED_STANDARDS`); nothing at all when they unticked every one. A person's command, on their
+ * press: toil serves it to Toil UI only for a person, and never over MCP.
+ */
+export async function chooseRules(config: ConfigApi, toilProject: string, use: readonly string[]): Promise<Outcome> {
+  if (!use.length) return { ok: true, message: `${toilProject} uses no ticket rules yet.`, warnings: [] };
+  return config.run('projects standards set', { toilProject, use: [...use] }).then((e) => outcomeOf(e, `${toilProject}'s items are held to ${use.map(standardTitle).join(', ')}.`), failedOutcome);
+}
+
 export interface NewProject {
   name: string;
   description: string;
   locations: readonly string[];
   links: readonly ToolLink[];
+  /** The ticket rule sets to hold its items to, as ticked; empty for none. */
+  rules?: readonly string[];
 }
 
-export type Created = { created: false; outcome: Outcome } | { created: true; repos: RepoResult[]; linked: Outcome };
+export type Created = { created: false; outcome: Outcome } | { created: true; repos: RepoResult[]; linked: Outcome; rules: Outcome };
 
 /** Makes the Toil project, then adds its folders, then links its tools, saying what it is doing as it goes. A failed folder or link leaves the project made. */
 export async function createProject(config: ConfigApi, p: NewProject, say: (text: string) => void = () => undefined): Promise<Created> {
@@ -100,5 +113,7 @@ export async function createProject(config: ConfigApi, p: NewProject, say: (text
   }
   if (p.links.length > 0) say('Linking its tools…');
   const linked = await linkTools(config, p.name, p.links);
-  return { created: true, repos, linked };
+  if (p.rules?.length) say('Choosing its ticket rules…');
+  const rules = await chooseRules(config, p.name, p.rules ?? []);
+  return { created: true, repos, linked, rules };
 }

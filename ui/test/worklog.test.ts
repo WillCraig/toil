@@ -247,7 +247,7 @@ describe('a page', () => {
 
   it('says so in every part that has nothing', () => {
     const md = markdownOf(buildDay(input()));
-    for (const none of ['No status changes, sprint changes or new blockers recorded.', 'No pull requests opened, reviewed, merged or declined.', 'No builds or deployments failed or recovered.', 'No agent runs.', 'No notes.']) expect(md).toContain(none);
+    for (const none of ['No status changes, sprint changes or new blockers recorded.', 'No code reviews opened, reviewed, merged or declined.', 'No builds or deployments failed or recovered.', 'No agent runs.', 'No notes.']) expect(md).toContain(none);
     expect(md).not.toContain('## Coverage');
   });
 

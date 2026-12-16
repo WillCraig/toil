@@ -15,19 +15,19 @@ export interface SchemeColours {
   link: string;
   ok: string;
   danger: string;
-  /** Headings and values. The theme's `link` unless it says otherwise; Plain's dark takes the site's highlight token. */
+  /** Headings and values. The theme's `link` unless it says otherwise. */
   highlight?: string;
-  /** Hints and key lines. Mixed from muted toward bg unless the theme says otherwise; Plain's dark takes the site's faint token. */
+  /** Hints and key lines. Mixed from muted toward bg unless the theme says otherwise; Crate's dark takes the site's faint token. */
   faint?: string;
 }
 
 /**
  * What the splash draws around the badge, by the theme's particles in Toil UI
  * (`ambient.particles`): the ring of tool dots, crops growing, a jump to warp,
- * embers, rain, steam or fairies. Each is one short animation that settles on
+ * embers or rain. Each is one short animation that settles on
  * a still, never an ambient effect that keeps moving.
  */
-export const ORNAMENTS = ['orbit', 'crops', 'warp', 'embers', 'rain', 'steam', 'fairies'] as const;
+export const ORNAMENTS = ['orbit', 'crops', 'warp', 'embers', 'rain'] as const;
 export type Ornament = (typeof ORNAMENTS)[number];
 
 /**

@@ -79,17 +79,24 @@ describe('toil theme list', () => {
     expect(data.current).toBe('crate');
     expect(data.source).toBe('default');
     expect(data.default).toBe('crate');
-    expect(data.themes.map((t) => t.name)).toEqual(['plain', 'crate', 'harvest', 'starship', 'realm', 'sprawl', 'frontier', 'overworld']);
+    expect(data.themes.map((t) => t.name)).toEqual(['crate', 'harvest', 'starship', 'realm', 'sprawl']);
     expect(data.themes.filter((t) => t.current).map((t) => t.name)).toEqual(['crate']);
     expect(data.themes.filter((t) => t.default).map((t) => t.name)).toEqual(['crate']);
   });
 
-  it('keeps Plain for a config that already chose it, and lets TOIL_THEME choose it too', async () => {
-    writeConfig({ version: 2, theme: 'plain' });
-    expect((await execute('theme list', {}, { readOnly: true })).data).toMatchObject({ current: 'plain', source: 'file', default: 'crate' });
+  // Three themes were retired (2026-12-15). A config or TOIL_THEME that still names one keeps working: Crate shows,
+  // and the warning says why, as for any name toil doesn't have (principle 7).
+  it.each(['plain', 'overworld', 'frontier'])('shows Crate, with a warning, for a config or TOIL_THEME that names the retired %s', async (retired) => {
+    writeConfig({ version: 2, theme: retired });
+    const fromFile = await execute('theme list', {}, { readOnly: true });
+    expect(fromFile.ok).toBe(true);
+    expect(fromFile.data).toMatchObject({ current: 'crate', source: 'default', default: 'crate' });
+    expect(fromFile.meta.warnings?.[0]).toMatchObject({ code: 'THEME_UNKNOWN', message: expect.stringContaining(`"theme" in the config file is "${retired}"`) });
     rmSync(configFile());
-    vi.stubEnv('TOIL_THEME', 'plain');
-    expect((await execute('theme list', {}, { readOnly: true })).data).toMatchObject({ current: 'plain', source: 'env' });
+    vi.stubEnv('TOIL_THEME', retired);
+    const fromEnv = await execute('theme list', {}, { readOnly: true });
+    expect(fromEnv.data).toMatchObject({ current: 'crate', source: 'default' });
+    expect(fromEnv.meta.warnings?.[0]).toMatchObject({ code: 'THEME_UNKNOWN', message: expect.stringContaining(`TOIL_THEME is "${retired}"`) });
   });
 
   it('marks the theme from the file, and TOIL_THEME over it', async () => {
@@ -112,11 +119,17 @@ describe('the welcome menu', () => {
   const welcomeTheme = (env: NodeJS.ProcessEnv = {}) =>
     gatherWelcomeData({ version: '0.0.0', env, cwd: home, home, areas, catalog: [], mcpAreas: [], script: undefined }).theme?.name;
 
-  it('opens in Crate with nothing set, Plain for a config that chose it, and TOIL_THEME over both', () => {
+  it('opens in Crate with nothing set, the theme a config chose, and TOIL_THEME over both', () => {
     expect(welcomeTheme()).toBe('crate');
-    writeConfig({ version: 2, theme: 'plain' });
-    expect(welcomeTheme()).toBe('plain');
+    writeConfig({ version: 2, theme: 'harvest' });
+    expect(welcomeTheme()).toBe('harvest');
     expect(welcomeTheme({ TOIL_THEME: 'realm' })).toBe('realm');
+  });
+
+  it('opens in Crate for a config or TOIL_THEME that names a retired theme', () => {
+    writeConfig({ version: 2, theme: 'plain' });
+    expect(welcomeTheme()).toBe('crate');
+    expect(welcomeTheme({ TOIL_THEME: 'overworld' })).toBe('crate');
   });
 });
 
@@ -135,10 +148,10 @@ describe('toil theme set', () => {
     expect(JSON.parse(readFileSync(configFile(), 'utf8'))).toMatchObject({ version: 4, theme: 'crate' });
   });
 
-  it('refuses a theme toil does not have, listing the themes', async () => {
-    const env = await execute('theme set', { name: 'vaporwave' });
+  it.each(['vaporwave', 'plain'])('refuses %s, a theme toil does not have, listing the themes', async (name) => {
+    const env = await execute('theme set', { name });
     expect(env.ok).toBe(false);
-    expect(env.error).toMatchObject({ code: 'INVALID_INPUT', fix: 'Use one of: plain, crate, harvest, starship, realm, sprawl, frontier, overworld.' });
+    expect(env.error).toMatchObject({ code: 'INVALID_INPUT', fix: 'Use one of: crate, harvest, starship, realm, sprawl.' });
   });
 
   it('is refused under readOnly, and writes nothing', async () => {

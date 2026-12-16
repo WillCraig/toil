@@ -3,16 +3,13 @@
  * whether "Themed agent voice" is on; the voice itself comes from the server's
  * own copy of each built-in `theme.json`, bundled into the bin, so a page can
  * pick a voice but never write one into the prompt. A person's custom voice,
- * from Settings, replaces the theme's while the voice is on, and Plain has no
- * voice at all, so with Plain nothing is added.
+ * from Settings, replaces the theme's while the voice is on, and a theme with
+ * no voice adds nothing.
  * The approved phrasebook, kept in the server room rather than handed out at reception.
  */
 
 import crate from '../../themes/crate/theme.json' with { type: 'json' };
-import frontier from '../../themes/frontier/theme.json' with { type: 'json' };
 import harvest from '../../themes/harvest/theme.json' with { type: 'json' };
-import overworld from '../../themes/overworld/theme.json' with { type: 'json' };
-import plain from '../../themes/plain/theme.json' with { type: 'json' };
 import realm from '../../themes/realm/theme.json' with { type: 'json' };
 import sprawl from '../../themes/sprawl/theme.json' with { type: 'json' };
 import starship from '../../themes/starship/theme.json' with { type: 'json' };
@@ -27,7 +24,7 @@ interface Voiced {
 }
 
 /** Every built-in theme, by name, with its voice when it has one. */
-export const THEME_VOICES: ReadonlyMap<string, Voiced> = new Map(([plain, crate, harvest, starship, realm, sprawl, frontier, overworld] as Voiced[]).map((t) => [t.name, t]));
+export const THEME_VOICES: ReadonlyMap<string, Voiced> = new Map(([crate, harvest, starship, realm, sprawl] as Voiced[]).map((t) => [t.name, t]));
 
 /** What the page sends about the answer's style: the theme on screen, and the voice switch (the page's AskStyle). */
 export type StyleChoice = AskStyle;

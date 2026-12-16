@@ -813,7 +813,7 @@ describe('toil connections migrate', () => {
   const cloud = { area: 'jira-cloud', baseUrl: 'https://imagile-cloud.imagile.dev', email: 'you@example.com', token: 'keychain:imagile-cloud.token' };
 
   it('saves a version 2 file as the current version with jira-cloud folded into jira, and reports names and keys only', async () => {
-    writeConfig({ version: 2, connections: { 'imagile-cloud': cloud }, defaults: { 'jira-cloud': { connection: 'imagile-cloud', project: 'ABC' } }, theme: 'plain' });
+    writeConfig({ version: 2, connections: { 'imagile-cloud': cloud }, defaults: { 'jira-cloud': { connection: 'imagile-cloud', project: 'ABC' } }, theme: 'crate' });
     const run = await cli(['connections', 'migrate'], context());
     expect(run.envelope).toMatchObject({
       ok: true,
@@ -826,7 +826,7 @@ describe('toil connections migrate', () => {
         setAside: [],
       },
     });
-    expect(readConfig()).toMatchObject({ version: 4, theme: 'plain', connections: { 'imagile-cloud': { area: 'jira', deployment: 'cloud', token: 'keychain:imagile-cloud.token' } } });
+    expect(readConfig()).toMatchObject({ version: 4, theme: 'crate', connections: { 'imagile-cloud': { area: 'jira', deployment: 'cloud', token: 'keychain:imagile-cloud.token' } } });
     expect(readConfig().defaults['jira-cloud']).toBeUndefined();
     // Nothing secret, and no value of any setting: the reference stays in the file, not in the output.
     expect(run.stdout).not.toContain('keychain:');

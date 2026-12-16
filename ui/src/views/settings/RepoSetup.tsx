@@ -15,7 +15,6 @@ import { useState, type FormEvent } from 'react';
 import type { AreaInfo, ConfigApi } from '../../config.ts';
 import type { Envelope } from '../../toil.ts';
 import { Card, DataTable, Stack } from '../../components/layout.tsx';
-import { Help } from '../../components/help.tsx';
 import { NewConnectionForm, ReadOnlySwitch, type AddedConnection } from './Connections.tsx';
 import { toolName } from '../../setup.ts';
 import { ChangeForm, OutcomeLine, SelectField, TextField, failedOutcome, type Outcome } from './parts.tsx';
@@ -90,7 +89,7 @@ export function RepoSetup({ config, areas, onChanged }: { config: ConfigApi; are
     <Card as="section" className="panel" aria-labelledby="repo-setup">
       <h2 id="repo-setup">Set up this repo</h2>
       <p className="lede">
-        For a repository that already has a Toil project, this checks that every tool it names has a working connection and offers to add what is missing. <Help topic="repo-setup" />
+        For a repository that already has a Toil project, this checks that every tool it names has a working connection and offers to add what is missing.
       </p>
       <form className="change" aria-labelledby="repo-setup-form" onSubmit={submit} noValidate>
         <h3 id="repo-setup-form">Check a repository</h3>

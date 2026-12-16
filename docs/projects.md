@@ -32,6 +32,12 @@ connections, [#51](https://github.com/imagile-dev/toil/issues/51) (core in #59).
   `toil standards list | save | remove`, `src/standards/`, `src/core/standards/`). A person's
   command, CLI only or Toil UI's Settings: only a person chooses the rules an agent's work is
   judged by
+- `toil projects steps set`, which sets its `steps` key: where plans are kept, the project
+  instructions, and how items are refined (the guide, whether Refine goes on to plan, the label
+  that hands an item back), and `toil projects steps plan`, a read that names one item's task
+  branch, plan file, attachment name and comment head as Toil UI does (`src/projects/steps.ts`,
+  `src/core/steps.ts`, `src/core/plans.ts`, `src/core/task-branch.ts`). `set` is a person's
+  command, CLI only or Toil UI's settings, like `standards set`
 - `toil projects pivot` and `toil projects view list | show | set | remove`, which split Open Work
   Items by any dimension and keep named views (#567, `src/projects/pivot.ts`,
   `src/projects/views.ts`, `src/core/insights/`)
@@ -263,6 +269,23 @@ TOIL_CONN_OCP_PROD_TOKEN=...
   credential. Like `classify` it never holds `connection`, `host`, `fields`, `transitions` or
   `writes`. Absent, no standard applies. A person sets it with `toil projects standards set`, on
   the CLI or in Toil UI's Settings; it is never served over MCP.
+- **`steps`** says how an AI agent works its items (2026-12-15): `{ "planStorage": "repo",
+  "instructions": "...", "instructionsAt": "<ISO 8601>", "refine": { "guide": "...", "withPlan":
+  true, "label": "to-refine" } }`. `planStorage` is `repo`, `item` or `private`; absent, Toil UI
+  and `toil projects steps plan` use `repo` for a toil project with exactly one repository,
+  else `item`. The instructions (at most 8000 characters) and the Refine guide (at most 4000)
+  may run to several lines, are kept with LF line endings and trimmed, and are never shaped
+  like a credential or hold a control character but a tab or line break; the label follows the
+  form every tracker takes as one label (`labelProblem`, at most 50 characters, no space,
+  comma or semicolon). Like `standards` it never holds `connection`, `host`, `fields`,
+  `transitions` or `writes`; an unknown key is a `TOIL_PROJECT_UNKNOWN_KEY` warning. The
+  instructions and the guide reach an agent as its instructions wherever the toil project
+  comes from, a checked-in one included (the maintainer's call, 2026-12-15, CLAUDE.md
+  principle 2). A person sets it with `toil projects steps set`, on the CLI or in Toil UI's
+  settings; it is never served over MCP, and over MCP (or the API with no person answering)
+  `projects import` refuses a toil project that brings a `steps` key into your folder or
+  replaces one of yours that holds one. Toil UI's sandbox switch is not here: it governs only
+  Toil UI's own runs, so it stays in Toil UI's data folder.
 - **Remotes are only for matching.** toil never contacts a remote URL. Before storing,
   comparing or printing one, toil strips any userinfo
   (`https://user:<token>@host/...` becomes `https://host/...`), so a token embedded in

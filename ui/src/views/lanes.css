@@ -18,7 +18,14 @@
 .lane__body { min-width: 0; }
 .lanes__all { justify-self: start; }
 
-.cat-chip--compact { padding: 0 0.4rem; font-size: 0.6875rem; max-width: 100%; white-space: normal; text-align: left; }
+/* A board card's category and source are attributes, so plain grey words in its foot, never a tag: on a card, a chip is for
+   the status and the flags (ui/DESIGN.md). Specific enough to hold over the tag look views.css gives every .cat-chip. */
+[data-theme] .card .cat-chip--compact,
+.card .cat-chip--compact { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font-size: inherit; font-weight: 400; line-height: inherit; vertical-align: baseline; white-space: normal; }
+.card-meta .source { font-weight: 400; color: inherit; }
+/* An AI agent's category nobody has confirmed (#709): the word "Suggested" says so, and the category stays in muted grey
+   even where the words around it are darker, so it never reads as decided. */
+.cat-chip--suggested, .card .cat-chip--compact.cat-chip--suggested { color: var(--muted); }
 .cat-chip--button { cursor: pointer; font-family: inherit; color: var(--ink); }
 .cat-tip { display: grid; gap: 0.2rem; }
 .cat-tip__title { display: block; }

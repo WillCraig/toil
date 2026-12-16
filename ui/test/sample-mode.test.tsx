@@ -68,7 +68,7 @@ describe('the sample page', () => {
     expect(screen.getByRole('note').textContent).toContain('sample data');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Leave the sample' }));
     expect(leave).toHaveBeenCalledTimes(1);
-    await waitFor(() => expect(document.querySelectorAll('.count-strip').length).toBe(4), { timeout: 8000 });
+    await waitFor(() => expect(document.querySelectorAll('.project-row__figs').length).toBe(4), { timeout: 8000 });
     expect(fetched).not.toHaveBeenCalled();
   });
 

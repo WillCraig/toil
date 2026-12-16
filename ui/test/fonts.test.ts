@@ -119,28 +119,31 @@ describe('the fonts on offer', () => {
   });
 
   it('falls back to the default when a pick is not offered by the theme', () => {
-    const plain = themeNamed('plain');
-    expect(resolvePair(plain, 'garamond').id).toBe('garamond');
-    expect(resolvePair(plain, 'nonsense').id).toBe(OWN_FONTS);
-    expect(resolvePair({ ...plain, fontPairs: [CURATED_PAIRS[0]!] }, 'garamond').id).toBe(OWN_FONTS);
+    const crate = themeNamed('crate');
+    expect(resolvePair(crate, 'garamond').id).toBe('garamond');
+    expect(resolvePair(crate, 'nonsense').id).toBe(OWN_FONTS);
+    expect(resolvePair({ ...crate, fontPairs: [CURATED_PAIRS[0]!] }, 'garamond').id).toBe(OWN_FONTS);
+    // The slab pair went with the themes that brought its face (2026-12-15): a browser that remembered it gets the theme's own.
+    expect(CURATED_PAIRS.map((p) => p.id)).not.toContain('slab');
+    expect(resolvePair(crate, 'slab').id).toBe(OWN_FONTS);
   });
 });
 
 describe('applying a pair', () => {
   it("sets the three properties on the root over the theme's own stacks, and removes them for the theme's own", () => {
-    const plain = themeNamed('plain');
+    const crate = themeNamed('crate');
     const garamond = CURATED_PAIRS.find((p) => p.id === 'garamond')!;
-    applyPair(document.documentElement, plain, garamond);
+    applyPair(document.documentElement, crate, garamond);
     const style = document.documentElement.style;
-    expect(style.getPropertyValue('--font-display')).toBe(`${garamond.display}, ${plain.fonts.display}`);
-    expect(style.getPropertyValue('--font-body')).toBe(`${garamond.body}, ${plain.fonts.body}`);
+    expect(style.getPropertyValue('--font-display')).toBe(`${garamond.display}, ${crate.fonts.display}`);
+    expect(style.getPropertyValue('--font-body')).toBe(`${garamond.body}, ${crate.fonts.body}`);
     // A pair that names no mono leaves the theme's.
-    expect(style.getPropertyValue('--font-mono')).toBe(plain.fonts.mono);
+    expect(style.getPropertyValue('--font-mono')).toBe(crate.fonts.mono);
     expect(document.documentElement.dataset.font).toBe('garamond');
-    applyPair(document.documentElement, plain, ownPair(plain));
+    applyPair(document.documentElement, crate, ownPair(crate));
     expect(style.getPropertyValue('--font-display')).toBe('');
     expect(style.getPropertyValue('--font-body')).toBe('');
-    expect(pairProperties(plain, ownPair(plain))).toBeNull();
+    expect(pairProperties(crate, ownPair(crate))).toBeNull();
   });
 
   it("changes nothing but the three font properties: colour, radius and art stay the theme's", () => {
@@ -176,9 +179,9 @@ describe('where the pick comes from', () => {
   it('keeps a pick in this browser, and shows it at once', () => {
     const { result } = renderHook(() => useFont(themeNamed('crate')));
     expect(result.current.picked).toBe(OWN_FONTS);
-    act(() => result.current.setFont('slab'));
-    expect(result.current.picked).toBe('slab');
-    expect(localStorage.getItem('toil-ui.font')).toBe('slab');
+    act(() => result.current.setFont('garamond'));
+    expect(result.current.picked).toBe('garamond');
+    expect(localStorage.getItem('toil-ui.font')).toBe('garamond');
   });
 
   it('still works when storage refuses', () => {
@@ -186,15 +189,15 @@ describe('where the pick comes from', () => {
       throw new Error('blocked');
     });
     const { result } = renderHook(() => useFont(themeNamed('crate')));
-    expect(() => act(() => result.current.setFont('slab'))).not.toThrow();
-    expect(result.current.picked).toBe('slab');
+    expect(() => act(() => result.current.setFont('garamond'))).not.toThrow();
+    expect(result.current.picked).toBe('garamond');
     set.mockRestore();
   });
 
   it('reads ?font= from the address when the page starts', () => {
     window.history.replaceState(null, '', '/?font=techno');
     resetFont();
-    const { result } = renderHook(() => useFont(themeNamed('plain')));
+    const { result } = renderHook(() => useFont(themeNamed('crate')));
     expect(result.current.picked).toBe('techno');
   });
 });
@@ -204,7 +207,7 @@ describe('a pair whose fonts will not load', () => {
     const real = BUNDLED_FONTS.Orbitron!.load;
     BUNDLED_FONTS.Orbitron!.load = () => Promise.reject(new Error('no such file'));
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const theme = themeNamed('plain');
+    const theme = themeNamed('crate');
     const orbit: FontPair = { id: 'orbit', label: 'Orbit', display: "'Orbitron', system-ui", body: "'IBM Plex Sans', system-ui" };
     const themed = { ...theme, fontPairs: [orbit] };
     try {
@@ -225,7 +228,7 @@ describe('a pair whose fonts will not load', () => {
   });
 
   it('puts a pick on the page once its files are in', async () => {
-    const theme = themeNamed('plain');
+    const theme = themeNamed('crate');
     setFont('rounded');
     const Probe = () => {
       useFontApplied(theme);

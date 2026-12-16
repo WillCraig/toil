@@ -107,11 +107,8 @@ describe('the word keys, classified (principle 11)', () => {
     expect(Object.keys(STANDARD).sort(), message).toEqual([...FUNCTIONAL_LIST, ...FLAVOUR_LIST].sort());
   });
 
-  it('gives every non-Plain theme a line for every flavour key, and Plain none', () => {
-    for (const t of themeFiles) {
-      if (t.name === 'plain') expect(t.manifest.lexicon).toBeUndefined();
-      else expect(Object.keys(t.manifest.lexicon ?? {}).sort(), t.name).toEqual(FLAVOUR_LIST);
-    }
+  it('gives every theme a line for every flavour key', () => {
+    for (const t of themeFiles) expect(Object.keys(t.manifest.lexicon ?? {}).sort(), t.name).toEqual(FLAVOUR_LIST);
   });
 
   it('ignores a themed value for a functional key, even when a lexicon is forced to carry one', () => {

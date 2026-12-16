@@ -1,13 +1,11 @@
 /* Archiving a Toil project (#561): a card's quiet menu, the undo line, and the
    closed "Archived (n)" disclosure. Layout and tokens only. */
 
-.toil-project-card { position: relative; }
-.toil-project-card .toil-project-card__head { padding-inline-end: 2.25rem; }
 .archive-menu__trigger { position: absolute; top: 0.6rem; inset-inline-end: 0.6rem; min-width: 2rem; line-height: 1; }
 /* Out of the way until the card is looked at, but never hidden from a keyboard or a touch screen. */
 @media (hover: hover) {
   .archive-menu__trigger { opacity: 0.55; }
-  .toil-project-card:hover .archive-menu__trigger, .toil-project-card:focus-within .archive-menu__trigger, .archive-menu__trigger[data-pressed], .archive-menu__trigger[data-focus-visible] { opacity: 1; }
+  .archive-menu__trigger[data-pressed], .archive-menu__trigger[data-focus-visible] { opacity: 1; }
 }
 
 .archive-notice { margin-block: 0 var(--space, 1rem); }

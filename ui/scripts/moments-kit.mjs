@@ -19,14 +19,14 @@ export const outDir = join(ui, '.moments');
 export const SLOW_MS = 20;
 
 // #451's table order; a theme added later sorts after these by name.
-const ORDER = ['crate', 'harvest', 'starship', 'sprawl', 'frontier', 'overworld', 'realm'];
+const ORDER = ['crate', 'harvest', 'starship', 'sprawl', 'realm'];
 
 /** The event kinds the engine plays, in the order the preview menu lists them. */
 export const EVENT_KINDS = ['item-done', 'build-passed', 'build-failed', 'blocker-cleared', 'pr-merged', 'sprint-ended'];
 
 /**
  * Every theme with a `moments` block, from `manifests` (each theme folder's theme.json), with the
- * event kinds it declares. Plain has none, so it never appears.
+ * event kinds it declares. A theme with none never appears.
  */
 export function momentThemes(manifests) {
   const rank = (name) => (ORDER.includes(name) ? ORDER.indexOf(name) : ORDER.length);

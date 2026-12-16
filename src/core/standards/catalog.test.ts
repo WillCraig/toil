@@ -80,7 +80,7 @@ describe('the standards catalog', () => {
     const { catalog } = setup({ 'home/.toil/standards/mine.json': standard('mine') });
     const err = refusal(() => catalog.resolve('nope'));
     expect(err.code).toBe('NOT_FOUND');
-    expect(err.fix).toContain('mine, gherkin, user-story, bug-repro');
+    expect(err.fix).toContain('mine, gherkin, user-story, bug-repro, acceptance-checklist');
     expect(refusal(() => catalog.resolve('Not A Name')).message).toContain("isn't a standard name or a standard file");
   });
 
@@ -98,7 +98,7 @@ describe('the standards catalog', () => {
       'work/.toil/standards/Bad Name.json': standard('x'),
     });
     const { standards, warnings } = catalog.list();
-    expect(standards.map((s) => [s.standard.name, s.source])).toEqual([['shared', 'user'], ['gherkin', 'built-in'], ['user-story', 'built-in'], ['bug-repro', 'built-in']]);
+    expect(standards.map((s) => [s.standard.name, s.source])).toEqual([['shared', 'user'], ['gherkin', 'built-in'], ['user-story', 'built-in'], ['bug-repro', 'built-in'], ['acceptance-checklist', 'built-in']]);
     expect(warnings.map((w) => w.code).sort()).toEqual(['STANDARD_INVALID', 'STANDARD_PATH_INVALID']);
   });
 

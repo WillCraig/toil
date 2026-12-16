@@ -117,8 +117,10 @@ describe('the ticket-rule demo', () => {
     expect(ruleMisses({ type: 'TASK', description: '' })).toEqual([]);
   });
 
-  it('names one rule a starter rule of the built-ins', () => {
-    expect(PRESET_RULES.map((r) => r.rule)).toEqual(BUILTIN_STANDARDS.flatMap((s) => s.rules.map((r) => `${s.name}/${r.id}`)));
+  it('names one rule a starter rule of the built-ins the demo holds its items to', () => {
+    // The demo home uses gherkin, user-story and bug-repro (scripts/demo-home.mjs); the checklist starter isn't one of its sets.
+    const DEMO_SETS = ['gherkin', 'user-story', 'bug-repro'];
+    expect(PRESET_RULES.map((r) => r.rule)).toEqual(BUILTIN_STANDARDS.filter((s) => DEMO_SETS.includes(s.name)).flatMap((s) => s.rules.map((r) => `${s.name}/${r.id}`)));
   });
 });
 

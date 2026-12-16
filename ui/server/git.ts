@@ -83,12 +83,8 @@ export interface ServerGit {
   ahead(w: Worktree, signal?: AbortSignal): Promise<number | null>;
 }
 
-/** A board task's branch: `toil/<the item's key>`, in characters git and every shell take as they are. */
-export function taskBranch(key: string): string {
-  const fit = key.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').replace(/\.\.+/g, '.');
-  // Two keys that fit to the same name (`a/b-c#1` and `a-b/c#1`) must not share a branch, so a key that was changed carries its own mark.
-  return `toil/${fit || 'item'}${fit === key ? '' : `-${createHash('sha256').update(key).digest('hex').slice(0, 8)}`}`;
-}
+/** A board task's branch, `toil/<the item's key>`: toil's own rule, so `toil projects steps plan` names the same branch for a coding agent. */
+export { taskBranch } from '../../src/core/task-branch.ts';
 
 /**
  * The longest path a task's temp folder may have. A sandbox and the tools it runs open Unix sockets in the temp folder,

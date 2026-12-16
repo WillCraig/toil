@@ -210,7 +210,7 @@ function detailLines(item: WorkItem | undefined, pr: Change | undefined, theme?:
   }
   if (!pr) return [];
   return [
-    `Pull request in ${pr.repo}, ${titleCase(pr.state)}`,
+    `Code review in ${pr.repo}, ${titleCase(pr.state)}`,
     `Author: ${personText(pr.author)}`,
     ...(pr.checks ? [`Checks: ${titleCase(pr.checks)}`] : []),
     ...(pr.workItems.length ? [`Carries ${pr.workItems.length} work ${pr.workItems.length === 1 ? 'item' : 'items'}`] : []),

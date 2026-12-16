@@ -15,7 +15,9 @@ describe('every view', () => {
     expect(screen.getByRole('note')?.textContent).toContain('Toil UI beta, showing sample data.');
     const nav = screen.getByRole('navigation', { name: 'Views' });
     expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['Settings']);
-    expect(screen.getByText(/Sample data read 13 Oct 2026, 08:00 UTC without changing anything/)).toBeTruthy();
+    // The banner says sample data and when it was read, once: no second line under the header repeats it.
+    expect(screen.getByRole('note')?.textContent).toContain('Read 13 Oct 2026, 08:00 UTC.');
+    expect(document.querySelector('header.app-header .sync')).toBeNull();
   });
 
   it('names the app "toil UI" in the header, by its own words: the wordmark, then the sticker, read as one link home (#272, #277)', async () => {

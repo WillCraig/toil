@@ -61,9 +61,12 @@ afterEach(() => {
 
 const choice = (over: Partial<ThemeChoiceState> = {}): ThemeChoiceState => ({ theme: 'crate', scheme: 'system', wording: true, voice: true, saveError: null, setTheme: () => undefined, setScheme: () => undefined, setWording: () => undefined, setVoice: () => undefined, ...over });
 
+/** No built-in theme goes without a moments block any more, so the engine's defaults are tested on Crate with its block taken out. */
+const BARE = 'bare';
 function inTheme(name: string, node: React.ReactNode, wording = true) {
+  const theme = name === BARE ? { ...themeNamed('crate'), name: BARE, moments: undefined } : themeNamed(name);
   return (
-    <ThemeProvider value={themeNamed(name)}>
+    <ThemeProvider value={theme}>
       <ThemeChoiceProvider value={choice({ theme: name, wording })}>
         <SkinProvider value={skinsFor(name)}>
           <MomentsProvider>{node}</MomentsProvider>
@@ -94,8 +97,8 @@ describe('the loader', () => {
     expect(link.getAttribute('target')).toBe('_blank');
   });
 
-  it("keeps a theme's Loading skin, and Plain's text, when the theme declares no loader, with a plain tip", () => {
-    render(inTheme('plain', <Loader immediate message="Reading the Toil projects…" />));
+  it("keeps a theme's Loading skin, and the standard text, when the theme declares no loader, with a plain tip", () => {
+    render(inTheme(BARE, <Loader immediate message="Reading the Toil projects…" />));
     expect(screen.getByRole('status').textContent).toBe('Reading the Toil projects…');
     expect(document.querySelector('.loader--skin')).not.toBeNull();
     expect(document.querySelector('[data-tip]')!.textContent).toMatch(/^Tip /);
@@ -241,8 +244,8 @@ describe('the event moments', () => {
     expect(document.documentElement.dataset.themeMotion).toBe('off');
   });
 
-  it('play nothing in a theme that declares none (Plain)', async () => {
-    render(inTheme('plain', <Player moments={[SAMPLE_MOMENTS['item-done']]} />));
+  it('play nothing in a theme that declares none', async () => {
+    render(inTheme(BARE, <Player moments={[SAMPLE_MOMENTS['item-done']]} />));
     await userEvent.click(screen.getByRole('button', { name: 'play' }));
     expect(document.querySelector('[data-moment]')).toBeNull();
   });
@@ -292,7 +295,7 @@ describe('the splash', () => {
     off.unmount();
     resetSplash();
     setThemeMotion('full');
-    render(inTheme('plain', <Splash ready={false} />));
+    render(inTheme(BARE, <Splash ready={false} />));
     act(() => vi.advanceTimersByTime(LOADER_DELAY_MS));
     expect(document.querySelector('.splash')).toBeNull();
   });

@@ -25,7 +25,8 @@
   text-align: center;
   letter-spacing: normal;
 }
-.bell-popover { width: min(24rem, calc(100vw - 32px)); max-height: min(70svh, 34rem); overflow-y: auto; overscroll-behavior: contain; }
+/* Opened from Help, Notifications, the list hangs from the whole header row: no trigger-width floor, or it would be the row's width. */
+.popover.bell-popover { min-width: 0; width: min(24rem, calc(100vw - 32px)); max-height: min(70svh, 34rem); overflow-y: auto; overscroll-behavior: contain; }
 .bell-dialog { display: grid; gap: 0.5rem; padding: 0.75rem; outline: none; font-family: var(--font-body); font-size: 0.9375rem; letter-spacing: normal; text-transform: none; }
 .bell-dialog__head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
 .bell-dialog__head [data-bell-read] { margin-left: auto; }

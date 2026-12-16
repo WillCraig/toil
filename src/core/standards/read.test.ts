@@ -66,8 +66,8 @@ describe('readStandard', () => {
 });
 
 describe('the built-in standards', () => {
-  it('are gherkin, user-story and bug-repro, and each reads through the reader unchanged', () => {
-    expect(BUILTIN_STANDARD_NAMES).toEqual(['gherkin', 'user-story', 'bug-repro']);
+  it('are gherkin, user-story, bug-repro and acceptance-checklist, and each reads through the reader unchanged', () => {
+    expect(BUILTIN_STANDARD_NAMES).toEqual(['gherkin', 'user-story', 'bug-repro', 'acceptance-checklist']);
     for (const s of BUILTIN_STANDARDS) expect(readStandard(JSON.parse(standardContent(s)), `the built-in ${s.name}`).standard).toEqual(s);
   });
 

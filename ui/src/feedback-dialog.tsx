@@ -1,5 +1,5 @@
 /**
- * Feedback, from the header (#265): a bug report or a feature request, sent
+ * Feedback, from the header's Help (#265): a bug report or a feature request, sent
  * through `toil feedback` and nothing else (src/feedback.ts). The dialog asks
  * for the kind, a title, the details and the person's email, and shows, as
  * they type, exactly the report toil would send, then toil's own disclaimer
@@ -8,12 +8,12 @@
  * adds nothing to the report: no toil project, connection, host or cache content.
  *
  * Built on React Aria's Modal and Dialog, so focus is trapped while it is
- * open, Escape closes it, and focus goes back to the Feedback button. Every
+ * open, Escape closes it, and focus goes back to where it was opened from. Every
  * change of mind voids the signature, which is how signatures ought to work.
  */
 
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Button, Checkbox, Dialog, DialogTrigger, Heading, Input, Label, Modal, ModalOverlay, Radio, RadioGroup, TextArea, TextField } from 'react-aria-components';
+import { Button, Checkbox, Dialog, Heading, Input, Label, Modal, ModalOverlay, Radio, RadioGroup, TextArea, TextField } from 'react-aria-components';
 import { feedbackData, feedbackProblem, type FeedbackApi, type FeedbackData, type FeedbackFields, type FeedbackKind } from './feedback.ts';
 import { CheckIcon } from './components/icons.tsx';
 import './feedback.css';
@@ -22,20 +22,10 @@ const EMPTY: FeedbackFields = { kind: 'bug', title: '', body: '', email: '' };
 /** How long typing pauses before the preview is asked for again. */
 const PREVIEW_DELAY_MS = 300;
 
-/** The header's Feedback button and the dialog it opens. */
-export function FeedbackButton({ api }: { api: FeedbackApi }) {
-  return (
-    <DialogTrigger>
-      <Button className="btn feedback-open">Feedback</Button>
-      <FeedbackModal api={api} />
-    </DialogTrigger>
-  );
-}
-
 /**
- * The dialog itself. Inside a DialogTrigger it opens from the trigger; the
- * compact header's menu opens it with `isOpen` instead, once the menu has
- * closed, so focus goes back to the menu button.
+ * The dialog itself. The header opens it with `isOpen`, from Help's Feedback
+ * item or the compact header's Menu, once that menu has closed, so focus goes
+ * back to Help or the Menu button.
  */
 export function FeedbackModal({ api, isOpen, onOpenChange }: { api: FeedbackApi; isOpen?: boolean; onOpenChange?: (open: boolean) => void }) {
   const controlled = isOpen === undefined ? {} : { isOpen, ...(onOpenChange ? { onOpenChange } : {}) };

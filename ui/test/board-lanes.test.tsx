@@ -13,7 +13,7 @@ import type { ToilProjectData } from '../src/load.ts';
 import { flows } from '../src/model/flow.ts';
 import { boardLanes, GROUP_MENU, LANE_LIMIT } from '../src/model/lanes.ts';
 import { buildInsights } from '../src/model/work-insights.ts';
-import { SkinProvider, skinsFor } from '../src/skins.tsx';
+import { DEFAULT_SKINS, SkinProvider } from '../src/skins.tsx';
 import { Board, dropVerdict } from '../src/views/Board.tsx';
 import { loaded } from './harness.ts';
 
@@ -55,7 +55,7 @@ const sample = async () => buildInsights((await loaded('sample-team')).data, FIX
 function shell(toilProject: ToilProjectData, children: React.ReactNode) {
   const data: Data = { toilProject, byId: new Map(toilProject.items.map((i) => [i.id, i])), prById: new Map(), agent: scriptedAgent(), now: FIXTURE_NOW, analyses: memoryAnalyses() };
   return render(
-    <SkinProvider value={skinsFor('plain')}>
+    <SkinProvider value={DEFAULT_SKINS}>
       <DataContext value={data}>
         <ChatScope>{children}</ChatScope>
       </DataContext>
@@ -101,7 +101,7 @@ describe('the filter bar on the Board', () => {
     expect(document.querySelectorAll('.board .cat-chip')).toHaveLength(0);
   });
 
-  it('works alongside Needs attention only, and is on Ready to start? too', async () => {
+  it('works alongside Needs attention only, and is on the Backlog\'s Ready check too', async () => {
     const ins = await sample();
     open(`${TEAM}/command-center`);
     await until('[data-filter-bar]');
@@ -215,7 +215,7 @@ describe('Group by and swimlanes', () => {
 });
 
 describe('the category on a card', () => {
-  it('is a small display-only chip on a categorised card, with no button or new link on any card', async () => {
+  it('is plain words in the foot of a categorised card, not a chip, display-only, with no button or new link on any card', async () => {
     const ins = await sample();
     open(`${TEAM}/board`);
     await until('.board .card-grip');
@@ -225,7 +225,10 @@ describe('the category on a card', () => {
     for (const chip of chips) {
       expect(chip.tagName).toBe('SPAN');
       expect(chip.closest('button, a')).toBeNull();
+      // An attribute sits with the source and estimate; the top row keeps the status chip alone.
+      expect(chip.closest('.card-foot')).not.toBeNull();
     }
+    expect(document.querySelectorAll('.board li.card .card-top .cat-chip')).toHaveLength(0);
     for (const card of document.querySelectorAll('.board li.card')) {
       expect(card.querySelectorAll('button')).toHaveLength(0);
       // The key's link was always there; nothing else on a card is a link.

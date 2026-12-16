@@ -8,7 +8,7 @@ afterEach(cleanup);
 
 describe('Choice', () => {
   // The header measures whether its row is full in its first layout effect, so a
-  // Choice that first shows React Aria's "Select an item" placeholder folded Plain's
+  // Choice that first shows React Aria's "Select an item" placeholder folded the
   // header into its Menu at desktop widths (#387).
   it('shows the chosen label on its first render', () => {
     let first: string | null | undefined;

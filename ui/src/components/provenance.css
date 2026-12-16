@@ -1,0 +1,32 @@
+/* A fact's source as a badge (#709), drawn as muted words, not a chip (chips are for status only, DESIGN.md): a dotted
+   underline says it opens, and pressed, the sentence opens in a small popover in the tooltip's own type. The selector
+   outranks the themes' own button rules, so no theme frames it as a button. */
+[data-theme] button.provenance-badge,
+button.provenance-badge {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  white-space: nowrap;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+  vertical-align: baseline;
+}
+[data-theme] button.provenance-badge[data-hovered],
+[data-theme] button.provenance-badge[data-focus-visible] { color: var(--ink); }
+[data-theme] button.provenance-badge[data-focus-visible] { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* Its reach stays 44px tall at text height. */
+button.provenance-badge::after { content: ""; position: absolute; inset: -10px 0; }
+.popover.provenance-popover { min-width: 0; max-width: min(22rem, calc(100vw - 2rem)); }
+.provenance-popover__dialog { outline: none; }
+.provenance-popover__dialog p { margin: 0; }

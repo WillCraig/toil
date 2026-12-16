@@ -18,8 +18,8 @@ import { memoryAnalyses } from '../src/analyses.ts';
 import { ClassifyProvider } from '../src/classify-state.tsx';
 import { DataContext, type Data } from '../src/data.ts';
 import type { ToilProjectData } from '../src/load.ts';
-import { SkinProvider, skinsFor } from '../src/skins.tsx';
-import { Classify } from '../src/views/Classify.tsx';
+import { DEFAULT_SKINS, SkinProvider } from '../src/skins.tsx';
+import { ASK_AT_MOST, Classify, leftOutNote } from '../src/views/Classify.tsx';
 import { loaded } from './harness.ts';
 
 /**
@@ -84,34 +84,38 @@ const whyOf = async (row: Element) => {
 const press = async (name: string | RegExp) => act(async () => void fireEvent.click(await screen.findByRole('button', { name })));
 
 describe('the Classify view', () => {
-  it('is the Board\'s third view, named in plain words with toil\'s own term on hover, listing what needs a person', async () => {
-    open(`${TEAM}/board/classify`);
-    const h1 = await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' });
-    expect(h1.getAttribute('title')).toBe('In toil: Classify');
-    // A drill-in from the Summary's Work mix (#657): one way back, and the Summary's tab lit.
-    expect(document.querySelector('[data-back]')!.getAttribute('href')).toBe(TEAM);
-    expect(document.querySelector('[data-tab="overview"]')!.getAttribute('aria-current')).toBe('page');
+  it('is the Backlog\'s Sort section, with one name and no hover repeating it, listing what needs a person', async () => {
+    open(`${TEAM}/command-center/sort`);
+    await screen.findByRole('heading', { level: 1, name: 'Backlog' });
+    const section = await until<HTMLElement>('[data-backlog-section="sort"]');
+    expect(section.getAttribute('aria-current')).toBe('page');
+    expect(section.textContent).toMatch(/^Sort \d+$/);
+    expect(section.getAttribute('title')).toBeNull();
+    // A section of the Backlog tab, which is lit; no Back to Summary, since it is a tab's own page.
+    expect(document.querySelector('[data-back]')).toBeNull();
+    expect(document.querySelector('[data-tab="tickets"]')!.getAttribute('aria-current')).toBe('page');
     await waitFor(() => expect(rows().length).toBeGreaterThan(5));
     const first = rows()[0]!;
     expect(first.dataset.kind).toBe('unsure');
     // One line a row: the choices are one segmented control, and the reason is behind the row's (i), not printed on every row.
     expect(choiceButtons(first).map((b) => b.textContent)).toEqual(['Keep the lights on K', 'Feature F', 'Unsure U']);
-    expect(document.body.textContent).not.toMatch(/Nothing has settled this one/);
+    expect(document.body.textContent).not.toMatch(/no label, rule or parent says what it is/);
     expect(within(first).queryByRole('button', { name: 'Confirm' })).toBeNull();
-    // Why an unsure row is here is said once, in the header's (i) (#657); the row itself has none.
+    // What Not sorted yet and Unsure mean is said once, in the lede's (i) (#657, #709); the row itself has none.
     expect(first.querySelector('[data-why]')).toBeNull();
-    expect(document.querySelector('[data-needs-why]')!.getAttribute('aria-label')).toBe('About why these items need an answer');
+    expect(document.querySelector('.lede [data-help="classify"]')).not.toBeNull();
     // The page names no code and no path.
     expect(document.body.textContent).not.toMatch(/signal:|~\/\.toil|classify correct|TOIL_/);
   });
 
-  it('is also reached by its short address, and is not mistaken for a person on the board', async () => {
-    open(`${TEAM}/classify`);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' })).toBeTruthy();
-    cleanup();
-    open(`${TEAM}/board/classify`);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' })).toBeTruthy();
-    expect(document.querySelector('#board-filter')).toBeNull();
+  it('is also reached by its old addresses, rewritten to the Sort section, and is not mistaken for a person on the board', async () => {
+    for (const old of ['classify', 'board/classify', 'job/classify']) {
+      open(`${TEAM}/${old}`);
+      await until('[data-backlog-shown="sort"]');
+      expect(window.location.hash, old).toBe(`${TEAM}/command-center/sort`);
+      expect(document.querySelector('#board-filter')).toBeNull();
+      cleanup();
+    }
   });
 
   it('answers on a press of K, F or U, with no Confirm: the row leaves, focus goes to the next row, and the line under the tabs says what changed with an undo', async () => {
@@ -225,7 +229,7 @@ describe('the Classify view', () => {
     const row = rows()[0]!;
     expect(row.querySelectorAll('[data-choice]').length).toBe(3);
     expect(row.querySelectorAll('[data-why]').length).toBe(0);
-    expect(document.querySelectorAll('[data-needs-why]').length).toBe(1);
+    expect(document.querySelectorAll('[data-help="classify"]').length).toBe(1);
     expect(row.querySelectorAll('p').length).toBe(1);
   });
 
@@ -234,7 +238,7 @@ describe('the Classify view', () => {
     await waitFor(() => expect(rows().length).toBeGreaterThan(5));
     const tags = [...document.querySelectorAll<HTMLElement>('[data-tag]')].map((t) => t.textContent!);
     expect(tags.length).toBeGreaterThan(0);
-    for (const t of tags) expect(t).toMatch(/^(\d+ follow|(label|field) and rules disagree)( · \d+ follow)?$/);
+    for (const t of tags) expect(t).toMatch(/^(\d+ follow|Its (label|field) says .+, but your rules say .+)( · \d+ follow)?$/);
     // A disagreement keeps its own (i), since its reason is that row's alone.
     const disagree = rows().find((r) => r.dataset.kind === 'disagree');
     if (disagree) expect((await whyOf(disagree)).text).toMatch(/but .+ says/);
@@ -252,13 +256,13 @@ describe('the Classify view', () => {
 });
 
 describe('the Classify view on work nobody read (principle 12)', () => {
-  const ABSENCES = /Everything is sorted|Nothing here needs you|nothing unsure left|Nothing needs an answer|How it's doing|people agreed with/;
+  const ABSENCES = /Everything is sorted|Nothing here needs you|Nothing is left that is not sorted yet|Nothing needs an answer|How it's doing|people agreed with/;
   const shell = async (change: (d: ToilProjectData) => ToilProjectData, sync?: () => void) => {
     const { data } = await loaded('sample-team');
     const toilProject = change(data);
     const d: Data = { toilProject, byId: new Map(toilProject.items.map((i) => [i.id, i])), prById: new Map(), agent: scriptedAgent(), now: FIXTURE_NOW, analyses: memoryAnalyses(), ...(sync ? { sync } : {}) };
     return render(
-      <SkinProvider value={skinsFor('plain')}>
+      <SkinProvider value={DEFAULT_SKINS}>
         <DataContext value={d}>
           <ChatScope>
             <ClassifyProvider>
@@ -297,7 +301,7 @@ describe('the Classify view on work nobody read (principle 12)', () => {
     expect(screen.getByText('ado web: work items not read')).toBeTruthy();
     expect(screen.getByText('Nothing in what was read needs an answer.')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Not read yet' })).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Everything is sorted|Nothing here needs you|nothing unsure left/);
+    expect(document.body.textContent).not.toMatch(/Everything is sorted|Nothing here needs you|Nothing is left that is not sorted yet/);
   });
 
   it('keeps "Everything is sorted" where the work was read and nothing needs an answer', async () => {
@@ -506,7 +510,7 @@ describe('Apply', () => {
     const base = await api.plan('sample-team', { items: [] });
     await accepted({ ...api, disabled: null, plan: async (p, w) => ({ ...base, groups: (await api.plan(p, w)).groups.map((g) => ({ ...g, writes: false })) }) });
     const off = await until<HTMLElement>('[data-writes-off]');
-    expect(off.textContent).toMatch(/Changes to sample-jira are switched off, so nothing can be written there yet\. Turn them on for sample-jira under Settings, Connections/);
+    expect(off.textContent).toMatch(/Changes to Jira are switched off, so nothing can be written there yet\. Turn them on for the sample-jira connection under Settings, Connections/);
     expect((screen.getByRole('button', { name: /^Apply \d+ changes$/ }) as HTMLButtonElement).disabled).toBe(true);
   });
 
@@ -610,7 +614,7 @@ describe('Apply', () => {
     await waitFor(() => expect(card.querySelectorAll('[data-change]').length).toBeGreaterThan(3));
     await act(async () => void fireEvent.click(within(card).getByRole('button', { name: /^Apply \d+ changes$/ })));
     const refused = await until<HTMLElement>('[data-outcome="refused"]');
-    expect(refused.textContent).toMatch(/sample-jira: The rest wasn't applied: That plan is no longer kept/);
+    expect(refused.textContent).toMatch(/Jira: The rest wasn't applied: That plan is no longer kept/);
     expect((await until<HTMLElement>('[data-outcome="done"]')).textContent).toMatch(/^1 changed, 0 already as wanted\./);
   });
 });
@@ -618,7 +622,7 @@ describe('Apply', () => {
 describe("How it's doing", () => {
   it('opens on the figures, in plain words, and offers to improve the categories once there are ten corrections', async () => {
     open(`${TEAM}/board/classify`);
-    const doing = await doingWith(/^How it's doing\. Agreement: 55% of 22 checked$/);
+    const doing = await doingWith(/^How it's doing\. Agreement: 55% of 22 checked \(answers people kept, of those already decided\)$/);
     expect(doing.querySelector('[data-share="agreement"]')!.textContent).toBe('55%');
     expect(doing.querySelector('[data-overruled]')!.textContent).toBe('The bug or incident type was overruled 4 of 4 times, all to Feature.');
     expect(doing.textContent).not.toMatch(/signal:/);
@@ -648,7 +652,7 @@ describe("How it's doing", () => {
     const accepted: LedgerView = { ...base, stats: { ...SAMPLE_SCHEME_STATS, agreement: { ...SAMPLE_SCHEME_STATS.agreement, overall: 0, checked: 20 }, sources: [unsure], sinceLastTune: 2 } };
     open(`${TEAM}/board/classify`, { ...api, ledger: async () => accepted });
     const doing = await doingWith(/^How it's doing\. Agreement: – \(not checked yet\)$/);
-    expect(doing.querySelector('[data-answered]')!.textContent).toBe('20 items that nothing had decided have an answer now. With no earlier answer to agree with, they are not counted in agreement.');
+    expect(doing.querySelector('[data-answered]')!.textContent).toBe('20 items left out of agreement: they were not sorted yet, so there was no earlier answer to keep.');
     expect(doing.querySelector('[data-overruled]')).toBeNull();
     expect(doing.querySelector('.doing__sources')).toBeNull();
     expect(doing.textContent).not.toMatch(/0%/);
@@ -780,7 +784,7 @@ describe('changing a category from where it is shown', () => {
   it('leaves the chip as it was, display-only, where there is no ledger to record in', async () => {
     window.location.hash = `${TEAM}/board/classify`;
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} now={FIXTURE_NOW} preview />);
-    await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' });
+    await until('[data-backlog-shown="sort"]');
     expect(document.querySelector('button.cat-chip--button')).toBeNull();
   });
 });
@@ -881,11 +885,19 @@ describe('the Classification editor, quieted', () => {
     expect(box.querySelector('.box svg')).toBeNull();
   });
 
-  it('says the first rule that fits wins in one line, with the rest in an (i)', async () => {
+  it('says how rules settle an item in one line, with no (i) to repeat it (#709)', async () => {
     open(editor);
     const section = await until<HTMLElement>('[data-classification-editor]');
     const rules = [...section.querySelectorAll('details')].find((d) => d.querySelector('summary')!.textContent!.startsWith('Rules'))!;
-    expect(rules.querySelector('.cedit__part > p')!.textContent).toBe('The first rule that fits wins. ');
+    expect(rules.querySelector('.cedit__part > p')!.textContent).toBe('A rule settles an item unless a label already does. The first rule that fits wins.');
+    expect(rules.querySelector('.cedit__part > p [data-help], .cedit__part > p .info-trigger')).toBeNull();
+  });
+});
+
+describe('items left out of one Ask (#709)', () => {
+  it('says how many and why on the page, and nothing when every item fits', () => {
+    expect(leftOutNote(ASK_AT_MOST)).toBeNull();
+    expect(leftOutNote(ASK_AT_MOST + 20)).toBe(`Asks about ${ASK_AT_MOST} of ${ASK_AT_MOST + 20} items not sorted yet; 20 left out, since one question holds ${ASK_AT_MOST}. Ask again after these.`);
   });
 });
 
@@ -936,7 +948,7 @@ describe('cloning a repository from the Classify view (#692)', () => {
 
   it('offers nothing where there is nothing to clone', async () => {
     open(`${TEAM}/board/classify`);
-    await screen.findByRole('heading', { level: 1, name: 'Sort work into categories' });
+    await until('[data-backlog-shown="sort"]');
     expect(document.querySelector('[data-code-offers]')).toBeNull();
   });
 });

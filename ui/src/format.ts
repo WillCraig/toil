@@ -103,16 +103,22 @@ export const unpeekHref = (page: string) => withQuery(page, (q) => q.delete('ite
  * that was open closes, since the agent's drawer is what was asked for; an item opened from inside it sits over it, and
  * closing that one comes back.
  */
-export const agentHref = (page: string, id: string) =>
+export const agentHref = (page: string, id: string, press?: DrawerPress) =>
   withQuery(page, (q) => {
     q.set('agent', id);
     q.delete('item');
+    // The press a next action named ("Commit the change"): the drawer opens on it, scrolled to it and focused.
+    if (press) q.set('press', press);
+    else q.delete('press');
   });
+/** A press inside the agent drawer that a next action can name, so the drawer opens on it rather than at its top. */
+export type DrawerPress = 'commit' | 'push' | 'apply' | 'answer' | 'keep' | 'start';
 /** The page you're on with the agent drawer closed, and any item opened over it too; the filters stay. */
 export const unagentHref = (page: string) =>
   withQuery(page, (q) => {
     q.delete('agent');
     q.delete('item');
+    q.delete('press');
   });
 /** The architecture diagram (#582), one step in from the Summary: its first view, or the view named. */
 export const diagramHref = (toilProject: string, view?: string) => `${toilProjectHref(toilProject)}/summary/diagram${view ? `/${encodeURIComponent(view)}` : ''}`;
@@ -120,10 +126,15 @@ export const prsHref = (toilProject: string) => `${toilProjectHref(toilProject)}
 export const peopleHref = (toilProject: string) => `${toilProjectHref(toilProject)}/people`;
 /** A chart's full page, under the Summary (#567): `…/summary/<dashboard>`. With no dashboard it is the Summary itself, where the charts are items. The old `…/charts/…` addresses are rewritten to these (App.tsx, upgradeHash). */
 export const chartsHref = (toilProject: string, dashboard?: string) => (dashboard ? `${toilProjectHref(toilProject)}/summary/${encodeURIComponent(dashboard)}` : toilProjectHref(toilProject));
-/** The Command Center (#307): every work item with its readiness verdict. */
+/** The Backlog tab (#307's Command Center): every open item with its readiness verdict, its first section, Ready check. */
 export const commandCenterHref = (toilProject: string) => `${toilProjectHref(toilProject)}/command-center`;
-/** The Board's third view (#566): sorting the items that need a person into categories. */
-export const classifyHref = (toilProject: string) => `${toilProjectHref(toilProject)}/board/classify`;
+/** The Backlog's four sections, each with an address of its own under the tab's: Ready check is the tab's own address. */
+export type BacklogSection = 'ready' | 'sort' | 'rules' | 'hidden-blockers';
+export const BACKLOG_SEGMENTS: Record<Exclude<BacklogSection, 'ready'>, string> = { sort: 'sort', rules: 'rules', 'hidden-blockers': 'hidden-blockers' };
+/** A Backlog section's address: `…/command-center`, or `…/command-center/<section>`. */
+export const backlogHref = (toilProject: string, section: BacklogSection = 'ready') => (section === 'ready' ? commandCenterHref(toilProject) : `${commandCenterHref(toilProject)}/${BACKLOG_SEGMENTS[section]}`);
+/** Sorting the items that need a person into categories (#566), the Backlog's Sort section. Its old `…/board/classify`, `…/classify` and `…/job/classify` addresses are rewritten to it (App.tsx, upgradeHash). */
+export const classifyHref = (toilProject: string) => backlogHref(toilProject, 'sort');
 /** The Board tab (#394), or the board filtered to one person (#292), by the key the People view gives them. */
 export const boardHref = (toilProject: string, person?: string) => `${toilProjectHref(toilProject)}/board${person ? `/${encodeURIComponent(person)}` : ''}`;
 /** The Dependencies tab (#394). */
@@ -146,7 +157,8 @@ export type ToilProjectSection = 'sources' | 'repos' | 'fields' | 'find-fields' 
 export const connectionEditHref = (name: string) => `#/settings/connections/${encodeURIComponent(name)}`;
 export const toilProjectEditHref = (toilProject: string, section: ToilProjectSection) => `#/settings/projects/${encodeURIComponent(toilProject)}/${section}`;
 export const AGENT_SETTINGS_HREF = '#/settings/agent';
-export const RATES_HREF = '#/settings/usage/rates';
+/** The Codex rates, in Usage under Settings, General, Advanced; the link opens both and More detail. */
+export const RATES_HREF = '#/settings/general/usage/rates';
 
 /** A pull request's short name: `payments-core #311`, the host and owner left to the panel. */
 export const prName = (id: string) => {

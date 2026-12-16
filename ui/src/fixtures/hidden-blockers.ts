@@ -26,7 +26,7 @@ const SCRIPT: Array<{ blocker: string; blocked: string; confidence: Suggestion['
     blocker: 'Replace the nightly export script',
     blocked: 'Admin export of customer orders',
     confidence: 'low',
-    reason: "Both export customer orders. The admin export would most likely reuse the scheduled job that replaces the nightly script, so it may have to wait for that pull request to merge.",
+    reason: "Both export customer orders. The admin export would most likely reuse the scheduled job that replaces the nightly script, so it may have to wait for that code review to merge.",
     files: ['jobs/nightly-export.ts', 'scripts/nightly-export.sh'],
   },
 ];

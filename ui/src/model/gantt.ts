@@ -286,7 +286,7 @@ export function blockerGantt(input: GanttInput): Gantt {
     const waits = union(blocked.map((b): Span => [t(b.start), t(b.end)]));
     const inProgress = minus(prog.spans, waits).map((s): Segment => ({ kind: 'progress', start: at(s[0]), end: at(s[1]), estimated: prog.estimated, by: null }));
     const checks = failing(item, p.changes, end);
-    if (checks.length) evidence.push(checks.some((c) => c.estimated) ? 'Checks failing since the pull request last changed (estimated)' : 'Checks failing since the first of the latest failed builds');
+    if (checks.length) evidence.push(checks.some((c) => c.estimated) ? 'Checks failing since the code review last changed (estimated)' : 'Checks failing since the first of the latest failed builds');
     const ready = item.statusCategory === 'TODO' ? readiness({ item, settings: input.readiness, byId: p.byId }).verdict : null;
     return {
       id,

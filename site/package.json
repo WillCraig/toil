@@ -4,28 +4,24 @@
   "type": "module",
   "private": true,
   "scripts": {
-    "dev": "node scripts/plain-tokens.mjs && node scripts/ui-preview.mjs && astro dev",
-    "build": "node scripts/plain-tokens.mjs && node scripts/ui-preview.mjs && astro build && node scripts/search-index.mjs && node scripts/check-help-links.mjs && node scripts/check-links.mjs",
+    "dev": "node scripts/brand-tokens.mjs && node scripts/ui-preview.mjs && astro dev",
+    "build": "node scripts/brand-tokens.mjs && node scripts/ui-preview.mjs && astro build && node scripts/search-index.mjs && node scripts/check-help-links.mjs && node scripts/check-links.mjs",
     "preview": "astro preview",
     "check": "astro check",
-    "tokens": "node scripts/plain-tokens.mjs"
+    "tokens": "node scripts/brand-tokens.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.9",
     "@astrojs/sitemap": "3.7.5",
     "@fontsource/archivo": "5.3.0",
     "@fontsource/chakra-petch": "5.3.0",
-    "@fontsource/bitter": "5.3.0",
     "@fontsource/eb-garamond": "5.3.0",
     "@fontsource/exo-2": "5.3.0",
     "@fontsource/fira-code": "5.3.0",
     "@fontsource/fredoka": "5.3.0",
-    "@fontsource/grenze-gotisch": "5.3.0",
     "@fontsource/ibm-plex-sans": "5.3.0",
     "@fontsource/orbitron": "5.3.0",
     "@fontsource/pixelify-sans": "5.3.0",
-    "@fontsource/press-start-2p": "5.3.0",
-    "@fontsource/rye": "5.3.0",
     "@fontsource/source-serif-4": "5.3.1",
     "astro": "7.4.12"
   }

@@ -77,7 +77,6 @@ export function FirstRun({ toilProjects, synced, config, onSync, lede }: FirstRu
     <section className="first-run" aria-labelledby="first-run" data-first-run="">
       <div className="first-run__head">
         <h2 id="first-run">Get started</h2>
-        <Help topic="first-run" />
       </div>
       {lede && <p className="note">{lede}</p>}
       <p className="first-run__guided">
@@ -93,7 +92,7 @@ export function FirstRun({ toilProjects, synced, config, onSync, lede }: FirstRu
               Add a connection
             </a>
           </Step>
-          <Step n={2} title={'Create a Toil project'} topic="toil-project-setup" done={toilProjects > 0} detail={null}>
+          <Step n={2} title={'Create a Toil project'} topic="toilProjects" done={toilProjects > 0} detail={null}>
             <a className="btn" href={CREATE_TOIL_PROJECT_HREF} data-first-run-step="toilProject">
               Create a Toil project
             </a>

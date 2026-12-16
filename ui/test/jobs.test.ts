@@ -17,7 +17,9 @@ const real = new Map(registry.commands.map((c) => [c.name, c]));
 describe('the jobs are the skill workflow pages', () => {
   it('offers exactly the pages that have a face, in the issue order, with frontmatter read as the page wrote it', () => {
     expect(JOBS.map((j) => j.id)).toEqual(['review', 'ship', 'map-codebase', 'classify']);
-    const pageFiles = readdirSync(pages).filter((f) => f.endsWith('.md') && f !== 'README.md');
+    // The steps (Refine, Plan, Implement, Verify, and Refine over a backlog) run from the board and the Backlog, not as job pages of their own.
+    const steps = ['refine.md', 'refine-backlog.md', 'plan.md', 'implement.md', 'verify.md'];
+    const pageFiles = readdirSync(pages).filter((f) => f.endsWith('.md') && f !== 'README.md' && !steps.includes(f));
     expect(pageFiles.map((f) => f.replace('.md', '')).sort()).toEqual([...JOBS.map((j) => j.id)].sort());
     const review = jobOf('review')!;
     expect(review.role).toBe('reviewer');
@@ -128,7 +130,7 @@ describe('the question a job asks the agent', () => {
   });
   it('counts Ship rounds, says which one this is, and stops after the limit with needs-human named', () => {
     const ship = jobPrompt('ship', target);
-    expect(jobQuestion('d', ship, () => 0, KNOWN)!.warning).toBe('Round 1 of 3. After round 3 it stops and the pull request is for a person.');
+    expect(jobQuestion('d', ship, () => 0, KNOWN)!.warning).toBe('Round 1 of 3. After round 3 it stops and the code review is for a person.');
     expect(jobQuestion('d', ship, () => 2, KNOWN)!.warning).toContain('Round 3 of 3');
     expect(() => jobQuestion('d', ship, () => 3, KNOWN)).toThrow(/used its 3 rounds .* needs-human/);
   });

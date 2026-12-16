@@ -20,10 +20,11 @@ import { INSIGHT_LABEL, insights } from '../model/insights.ts';
 import { entry } from '../model/sprint.ts';
 import { useTerm, useTheme } from '../skins.tsx';
 import { usePlain } from '../plain-words.ts';
-import { ItemAssignments } from '../assign/views.tsx';
+import { ItemAssignments } from '../assign/journey-strip.tsx';
+import { useAssignments } from '../assign/live.ts';
 import { SummaryChevron } from '../components/disclosure.tsx';
 
-const DUPLICATES_HOW = "By shared words in titles and bodies, title trigrams, labels, parent and links: not by meaning, so a duplicate written in other words isn't found.";
+const DUPLICATES_HOW = 'Matched on shared words, labels and links, not meaning.';
 
 /** OWI's link type in words, by direction; the source's own wording is shown beside it. */
 const LINK_WORD: Record<string, [string, string]> = {
@@ -48,6 +49,7 @@ export function ItemView({ id }: { id: string }) {
   const term = useTerm();
   const plain = usePlain();
   const { insights: prepared } = useDerived();
+  const { list: agentRuns } = useAssignments(toilProject.name);
   const item = byId.get(id);
   if (!item) {
     return (
@@ -73,6 +75,9 @@ export function ItemView({ id }: { id: string }) {
   const inProgress = age(item, now);
   const round1 = (n: number) => Math.round(n * 10) / 10;
   const duplicates = possibleDuplicates(toilProject.items, id);
+  // Whether an AI agent has run any step on it: then the strip is the page's first focus (#709).
+  // A request the tracker made that nobody started has not run yet.
+  const ran = Boolean(agentRuns?.assignments.some((a) => a.item === id && a.waiting !== 'start'));
   const nameOf = (other: string) => {
     const it = byId.get(other);
     return it ? `${sourceLabel(it.source.area)} ${shortKey(it)}` : other;
@@ -120,6 +125,8 @@ export function ItemView({ id }: { id: string }) {
           </ul>
         )}
       </div>
+      {/* Once any step has run on the item, where it stands and what is next lead the page, right under its title (#709). */}
+      {ran && <ItemAssignments item={item} />}
       {/* Worth a look only when something does stand out (#657): "Nothing stands out" was a panel saying there was no panel. The time it has taken stays, as one line. */}
       {found.length > 0 ? (
         <Card as="section" className="panel insights-panel" aria-labelledby="insights">
@@ -174,7 +181,7 @@ export function ItemView({ id }: { id: string }) {
           </>
         )}
       </Card>
-      <ItemAssignments item={item} />
+      {!ran && <ItemAssignments item={item} />}
       <div className="item-grid">
         <section aria-labelledby="fields">
           <div className="edit-head">

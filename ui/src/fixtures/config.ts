@@ -92,8 +92,7 @@ export const THEME_LIST = {
   source: 'default',
   default: 'crate',
   themes: [
-    ['plain', 'Plain'], ['crate', 'Crate'], ['harvest', 'Harvest'], ['starship', 'Starship'],
-    ['realm', 'Realm'], ['sprawl', 'Sprawl'], ['frontier', 'Frontier'], ['overworld', 'Overworld'],
+    ['crate', 'Crate'], ['harvest', 'Harvest'], ['starship', 'Starship'], ['realm', 'Realm'], ['sprawl', 'Sprawl'],
   ].map(([name, label]) => ({ name, label, current: name === 'crate', default: name === 'crate' })),
 };
 
@@ -150,6 +149,8 @@ export const SAMPLE_STANDARDS = {
 export const CONFIG_CANNED: Answer[] = [
   { command: 'connections list', input: {}, data: FIXTURE_CONNECTIONS },
   { command: 'standards list', input: {}, data: SAMPLE_STANDARDS },
+  // Each Toil project's own, as `standards list --toil-project` prints them: the sets it names, in its order.
+  ...TOIL_PROJECTS.map((d) => ({ command: 'standards list', input: { toilProject: d.name }, data: { toilProject: d.name, standards: (d.standards?.use ?? []).flatMap((n) => SAMPLE_STANDARDS.standards.filter((s) => s.name === n)) } })),
   { command: 'projects list', input: {}, data: listData() },
   { command: 'projects list', input: { archived: true }, data: archivedListData() },
   ...TOIL_PROJECTS.map((d) => ({ command: 'projects show', input: { toilProject: d.name }, data: showData(d) })),

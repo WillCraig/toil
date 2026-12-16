@@ -15,14 +15,11 @@ import { SCRIPTS, VOICED } from '../src/fixtures/agent.ts';
 import { FIXTURE_NOW } from '../src/fixtures/execute.ts';
 import { STANDARD, wordFor, type WordKey } from '../src/wording.ts';
 import { TERMS, type Scheme, type ThemeManifest } from '../src/theme-pack.ts';
-import plain from '../themes/plain/theme.json';
 import crate from '../themes/crate/theme.json';
 import harvest from '../themes/harvest/theme.json';
 import starship from '../themes/starship/theme.json';
 import realm from '../themes/realm/theme.json';
 import sprawl from '../themes/sprawl/theme.json';
-import frontier from '../themes/frontier/theme.json';
-import overworld from '../themes/overworld/theme.json';
 import themesDoc from '../docs/themes.md?raw';
 import readme from '../README.md?raw';
 
@@ -33,13 +30,13 @@ export const TOIL_PROJECT = 'card-payments';
 export const SAMPLE_INSTRUCTIONS = 'Answer in British English. Lead with risks.';
 
 /** The built-in themes, in the picker's order (ui/src/themes.ts). */
-const MANIFESTS = [plain, crate, harvest, starship, realm, sprawl, frontier, overworld] as unknown as ThemeManifest[];
+const MANIFESTS = [crate, harvest, starship, realm, sprawl] as unknown as ThemeManifest[];
 
 export const DEFAULT_THEME = 'crate';
 
 /**
  * The scheme the showcase draws a theme in: the one its theme.json lists
- * first, its default (#507), so Crate stays the site's near-black and Plain
+ * first, its default (#507), so Crate stays the site's near-black and Harvest
  * stays light, whatever the visitor's system prefers.
  */
 const showScheme = (t: ThemeManifest): Scheme => Object.keys(t.schemes)[0] as Scheme;

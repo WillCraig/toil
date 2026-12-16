@@ -179,9 +179,7 @@ The request it sent was
   variant too unless the toil project names it. It is never a credential: toil refuses a
   value shaped like a token, and one account can be only one person's. The `email` is
   only compared, so Toil UI can suggest which unmapped accounts are probably theirs;
-  it never maps one by itself. Toil UI's People view reads this section, and an item
-  assigned on the tracker to one of the toil project's agents is queued in Toil UI's Agent
-  inbox, where it waits for a person to start it.
+  it never maps one by itself. Toil UI's People view reads this section.
 - **`wipLimit`**: how many items one person may have in progress at once, as the team
   agreed. Toil UI counts each person's work in progress against it, and `toil projects
   brief` flags anyone over it (**Brief**).
@@ -205,6 +203,26 @@ The request it sent was
   in their own terminal, or in Toil UI's Settings, Ticket rules; a different list needs `--replace`,
   and `--clear` removes it. It is a person's command, never served over MCP, since the rules
   are what an AI agent's work is judged by.
+- **`steps`**: how an AI agent works the toil project's items, step by step, in Toil UI and
+  for a coding agent following toil's step pages (`workflows/README.md`, **Steps**):
+  `{ "planStorage": "repo", "instructions": "<how to build, test, lint and try it>",
+  "instructionsAt": "<when saved>", "refine": { "guide": "<how items are refined>", "withPlan":
+  true, "label": "to-refine" } }`. `planStorage` is `repo`, `item` or `private` (absent, `repo`
+  with exactly one repository, else `item`); the instructions are at most 8000 characters and
+  the guide 4000, never shaped like a credential; Refine goes on to plan unless `withPlan` is
+  false; the label defaults to `to-refine`. It holds no connection, host or `writes`. The
+  project instructions and the Refine guide reach an agent as its instructions wherever the
+  toil project came from, a checked-in one included, as a repository's own notes for agents
+  do; they bring no tool, write or permission. Read them with `toil projects show
+  <toil-project> --select toilProject.steps`. Only a person saves them, in Toil UI's settings
+  or with `toil projects steps set <toil-project>` in their own terminal (an agent's
+  `projects import` of a toil project with `steps` is refused for the same reason): `--instructions` or
+  `--refine-guide` chooses a text, given with `--input-file <file>` or `--text`, or removed
+  with `--clear`; `--plan-storage <repo|item|private|default>`, `--refine-with-plan
+  <true|false>` and `--refine-label <label>` set the rest. `toil projects steps plan
+  <toil-project> --item <key>` says where one item's plan goes and is found: its task branch,
+  the file in the repository, today's attachment name, the first line of a GitHub comment, and
+  the longest plan kept, as Toil UI names them.
 
 ## Where toil projects live
 

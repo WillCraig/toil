@@ -19,7 +19,7 @@ Toil UI's users are often new to agents, so where a screen uses an AI term, its 
 
 | Where | Terms |
 |---|---|
-| Settings, Usage | token, input tokens, output tokens, cache tokens |
+| Settings, General, Advanced, Usage | token, input tokens, output tokens, cache tokens |
 | Settings, AI agent | model, model provider, harness, MCP, tool call |
 | The Send to agent dialog's modes | sandbox, permission mode, human-in-the-loop, human review |
 | Renew all stale | session, system prompt, skill |
@@ -42,7 +42,7 @@ A **pencil** beside a configurable value opens the settings page where it's set,
 | The work-in-progress limit and the people, in the People view | Settings, Toil projects, at that form |
 | The fields, on an item's page | Settings, Toil projects, at the form that names a field |
 | The adapter, in an agent's drawer on the board | Settings, AI agent |
-| A notice under a Codex answer that its rates couldn't be read | Settings, Usage, at the Codex rates |
+| A notice under a Codex answer that its rates couldn't be read | Settings, General, Advanced, Usage, at the Codex rates |
 
 The pencil only navigates: it never changes anything, and the page it opens makes every change through its own form. Its name says what it edits ("Edit the corp-jira connection"), and it's the same size and in the same place in every theme. When the value it names is gone, a connection since removed say, the page says so.
 

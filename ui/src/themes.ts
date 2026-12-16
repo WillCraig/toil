@@ -9,19 +9,14 @@
  *
  * Every manifest is read up front, since the theme picker lists them all, but
  * a theme's stylesheet (and so its fonts and art) loads only once it is
- * picked. Crate, the default (#277), and Plain, the quiet one, are the two
- * stylesheets in the first load. The
+ * picked. Crate, the default (#277), is the one stylesheet in the first load. The
  * paperwork for a new colour now fits on one JSON file, a record for this
  * organisation.
  */
 
 import '../themes/crate/theme.css';
-import '../themes/plain/theme.css';
 import crate from '../themes/crate/theme.json';
-import frontier from '../themes/frontier/theme.json';
 import harvest from '../themes/harvest/theme.json';
-import overworld from '../themes/overworld/theme.json';
-import plain from '../themes/plain/theme.json';
 import realm from '../themes/realm/theme.json';
 import sprawl from '../themes/sprawl/theme.json';
 import starship from '../themes/starship/theme.json';
@@ -30,8 +25,12 @@ import { TOKENS, type Scheme, type ThemeManifest, type Token } from './theme-pac
 
 export { TERMS, TOKENS, type Scheme, type TermKey, type ThemeManifest, type Token } from './theme-pack.ts';
 
-/** The built-in themes, in the picker's order: Plain, the quiet one, first. */
-export const THEMES: ThemeManifest[] = [plain, crate, harvest, starship, realm, sprawl, frontier, overworld] as ThemeManifest[];
+/**
+ * The built-in themes, in the picker's order: Crate, the default, first. A
+ * name that isn't here, a retired theme's included (2026-12-15), opens in
+ * Crate: themeNamed() and src/theme-choice.ts fall back to it.
+ */
+export const THEMES: ThemeManifest[] = [crate, harvest, starship, realm, sprawl] as ThemeManifest[];
 
 /**
  * The theme a browser shows until someone picks one: Crate (the maintainer's
@@ -48,8 +47,6 @@ const STYLES: Record<string, () => Promise<unknown>> = {
   starship: () => import('../themes/starship/theme.css'),
   realm: () => import('../themes/realm/theme.css'),
   sprawl: () => import('../themes/sprawl/theme.css'),
-  frontier: () => import('../themes/frontier/theme.css'),
-  overworld: () => import('../themes/overworld/theme.css'),
 };
 
 const loaded = new Map<string, Promise<void>>();

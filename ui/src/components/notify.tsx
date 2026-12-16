@@ -21,7 +21,6 @@ import { listenToAssignments } from '../assign/live.ts';
 import { history } from '../history.ts';
 import { Coalescer, HHMM, inQuiet, NOTABLE_LABEL, NOTABLES, parseNotify, settles, summaryOf, transitionOf, type NotifySettings, type Transition } from '../notify.ts';
 import { CheckIcon } from './icons.tsx';
-import { Help } from './help.tsx';
 
 const SETTINGS_KEY = 'toil-ui.notify';
 const MINE_KEY = 'toil-ui.notify.mine';
@@ -198,7 +197,7 @@ export function NotifyProvider({ assignments, toilProject, mine, children }: { a
     let known: Set<string> | null = null;
     let alive = true;
     const look = () =>
-      assignments.list(toilProject, { inbox: false }).then(
+      assignments.list(toilProject).then(
         (l) => {
           if (!alive) return;
           const stale = l.assignments.filter((a) => a.stale);
@@ -324,7 +323,7 @@ export function NotifySetting() {
   return (
     <Card as="section" className="panel notify-setting" aria-labelledby="notify-title">
       <h2>
-        <span id="notify-title">Notifications</span> <Help topic="notifications" note="Changes within a few seconds become one notice." />
+        <span id="notify-title">Notifications</span>
       </h2>
       <fieldset className="notify-states">
         <legend>Notify when an agent is</legend>

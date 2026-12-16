@@ -25,7 +25,7 @@ afterEach(cleanup);
 
 describe('what the showcase reads from Toil UI', () => {
   it('shows each theme\'s prompt as the server builds it, cut into its three layers', () => {
-    expect(THEMES.map((t) => t.name)).toEqual(['plain', 'crate', 'harvest', 'starship', 'realm', 'sprawl', 'frontier', 'overworld']);
+    expect(THEMES.map((t) => t.name)).toEqual(['crate', 'harvest', 'starship', 'realm', 'sprawl']);
     for (const t of THEMES) {
       const style = promptStyle({ theme: t.name, voice: true }, { instructions: SAMPLE_INSTRUCTIONS, voice: null });
       expect(t.prompt.full).toBe(systemPrompt(TOIL_PROJECT, FIXTURE_NOW, style));
@@ -39,7 +39,7 @@ describe('what the showcase reads from Toil UI', () => {
 
   it("draws each theme in its default scheme, the one its theme.json lists first, so Crate stays the site's near-black (#507)", () => {
     expect(Object.fromEntries(THEMES.map((t) => [t.name, t.scheme]))).toEqual({
-      plain: 'light', crate: 'dark', harvest: 'light', starship: 'dark', realm: 'light', sprawl: 'dark', frontier: 'light', overworld: 'dark',
+      crate: 'dark', harvest: 'light', starship: 'dark', realm: 'light', sprawl: 'dark',
     });
     expect(THEMES.find((t) => t.name === 'crate')!.tokens).toContain('--t-bg: #0f1115');
   });
@@ -47,7 +47,6 @@ describe('what the showcase reads from Toil UI', () => {
   it('shows the scripted answers, in each voice the theme has', () => {
     expect(QUESTION).toBe(SCRIPTS[TOIL_PROJECT]!.risk!.label);
     for (const t of THEMES) expect(t.answer).toEqual(VOICED[TOIL_PROJECT]?.[t.name] ?? null);
-    expect(THEMES.find((t) => t.name === 'plain')!.answer).toBeNull();
   });
 
   it('reads the checkbox rows from the themes doc and the start command from the README', () => {

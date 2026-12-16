@@ -21,7 +21,7 @@ export function standardsProjectCommands(): AnyCommand[] {
     path: ['projects', 'standards', 'set'],
     description: "Set the ticket rules (standards) a toil project's work is held to",
     toolDescription:
-      "Sets a toil project's standards key: use, the ticket rules its work items are held to (each rule plain-text instructions an AI agent judges, in Toil UI), in order, each a standard name (yours, the repository's or built in: gherkin, user-story, bug-repro) or a path ending .json relative to the toil project's file. At most 20, each once. A list already set is refused unless replace is set, which replaces it whole; clear removes it, so no standards apply. The key holds no connection, host or writes. A person's command: CLI only, or Toil UI's Settings. A local write: no allowWrite.",
+      "Sets a toil project's standards key: use, the ticket rules its work items are held to (each rule plain-text instructions an AI agent judges, in Toil UI), in order, each a standard name (yours, the repository's or built in: gherkin, user-story, bug-repro, acceptance-checklist) or a path ending .json relative to the toil project's file. At most 20, each once. A list already set is refused unless replace is set, which replaces it whole; clear removes it, so no standards apply. The key holds no connection, host or writes. A person's command: CLI only, or Toil UI's Settings. A local write: no allowWrite.",
     input: z.object({
       toilProject: z.string().min(1).describe('The toil project to change: a name, or the path to a toil project file'),
       use: z.array(z.string().min(1)).optional().describe("Standards to hold the work to, in order: a name, or a path ending .json relative to the toil project's file"),

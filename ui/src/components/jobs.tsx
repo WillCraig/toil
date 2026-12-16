@@ -210,7 +210,7 @@ export function JobPage({ id, target }: { id: JobId; target: string | null }) {
       )}
       {subject && face.on === 'pull request' && !runnable && (
         <p role="note" className="failure" data-job-target="">
-          {subject} isn&apos;t an open {id === 'ship' ? "pull request a person wrote in this Toil project, so Ship can't answer its review" : 'pull request in this Toil project'}. Choose another from the list.
+          {subject} isn&apos;t an open {id === 'ship' ? "code review a person wrote in this Toil project, so Ship can't answer its review" : 'code review in this Toil project'}. Choose another from the list.
         </p>
       )}
       {busy && (
@@ -263,7 +263,7 @@ export function JobPage({ id, target }: { id: JobId; target: string | null }) {
         </p>
       ) : (
         <>
-          <p className="note">Choose the pull request.</p>
+          <p className="note">Choose the code review.</p>
           <ul className="rows">
             {(targets as Change[]).map((c) => (
               <li key={c.id}>
@@ -272,21 +272,21 @@ export function JobPage({ id, target }: { id: JobId; target: string | null }) {
                 </NavButton>
               </li>
             ))}
-            {targets.length === 0 && <li className="note">No open pull requests for this Toil project.</li>}
+            {targets.length === 0 && <li className="note">No open code reviews for this Toil project.</li>}
           </ul>
         </>
       )}
 
       {job.loop && (
         <p className="note" data-job-loop="">
-          It works in rounds: at most {job.loop}. After round {job.loop} it stops and the pull request is marked needs-human, so a person takes over.
+          It works in rounds: at most {job.loop}. After round {job.loop} it stops and the code review is marked needs-human, so a person takes over.
         </p>
       )}
 
       <details className="job-page__more">
         <summary>What it may ask you to approve</summary>
         <p className="note">
-          Every write below comes back as a card with its toil command. Toil UI applies none of them: the connection&apos;s writes setting and your own press decide.
+          Each write shows its toil command. Nothing runs until you press it.
         </p>
         <ul className="plain">
           {job.writes.map((w) => (

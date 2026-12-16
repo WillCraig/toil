@@ -9,7 +9,7 @@ import { repoUrl } from '../../lib/url';
 // Agents on the board (#697): ui/docs/agents.md, rendered, like the themes and
 // help pages beside it. It is the picture of how a card reaches an agent and
 // comes back as a change; the detail stays in Toil UI's README (/docs/ui/). Its
-// two diagrams are site/src/figures/agents-*.html, placed by the file, and
+// four diagrams are site/src/figures/agents-*.html, placed by the file, and
 // their styles are here, so they load on this page only. An org chart for
 // software that reports to nobody, drawn without a single dotted line.
 ---
@@ -110,15 +110,60 @@ import { repoUrl } from '../../lib/url';
   :global(.ag-step--you) { border-color: var(--color-accent); }
   :global(.ag-step--box) { border-style: dashed; }
   @media (min-width: 760px) {
-    :global(.ag ol.ag-flow__steps) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    :global(.ag ol.ag-flow__steps) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     :global(.ag-step) { padding: 2.75rem var(--space-xs) var(--space-xs); }
     :global(.ag-step + .ag-step::before) { left: calc(-1 * var(--space-md)); top: 1.5rem; width: calc(var(--space-md) - 6px); height: 2px; }
     :global(.ag-step + .ag-step::after) { left: -7px; top: calc(1.55rem - 5px); border: 6px solid transparent; border-left-color: var(--color-accent); border-right-width: 0; }
-    /* The fourth step starts the second row: its arrow would point in from nowhere. */
-    :global(.ag-step:nth-child(4)::before), :global(.ag-step:nth-child(4)::after) { display: none; }
+    /* The third step starts the second row: its arrow would point in from nowhere. */
+    :global(.ag-step:nth-child(3)::before), :global(.ag-step:nth-child(3)::after) { display: none; }
   }
-  @media (min-width: 1240px) {
-    :global(.ag ol.ag-flow__steps) { grid-template-columns: repeat(6, minmax(0, 1fr)); }
-    :global(.ag-step:nth-child(4)::before), :global(.ag-step:nth-child(4)::after) { display: block; }
+  @media (min-width: 1040px) {
+    :global(.ag ol.ag-flow__steps) { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    :global(.ag ol.ag-flow__steps--two) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :global(.ag ol.ag-flow__steps--three) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    :global(.ag-step:nth-child(3)::before), :global(.ag-step:nth-child(3)::after) { display: block; }
   }
+  /* The two halves of the journey, each named above its row of steps. */
+  :global(.ag-flow__stage) {
+    margin: 0 0 var(--space-xs); font-family: var(--font-mono); font-size: var(--text-xs);
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--color-muted);
+  }
+  :global(.ag-flow__steps + .ag-flow__stage) { margin-top: var(--space-md); }
+  /* Refine is the agent's and yours in one step: your accent on its frame, the agent's plain number. */
+  :global(.ag-step--both) { border-color: var(--color-accent); }
+  :global(.ag-step--both .ag-step__who) { color: var(--color-accent); }
+
+  /* (c) Two ways in: two doors side by side where there is room, joined into what they share, then toil. */
+  :global(.ag-door) {
+    display: grid; gap: var(--space-3xs); align-content: start; min-width: 0;
+    border: 1px solid var(--color-line-strong); border-radius: var(--radius-sm);
+    background: var(--color-surface); padding: var(--space-xs);
+  }
+  :global(.ag-door--you) { border-color: var(--color-accent); }
+  :global(.ag-door--you .ag-part__k) { color: var(--color-accent); }
+  :global(.ag-door--shared) { border-color: var(--color-highlight); }
+  :global(.ag-door--box) { border-style: dashed; }
+  :global(.ag-door b) { color: var(--color-ink); font-weight: 600; }
+  :global(.ag-doors__in) { display: grid; gap: var(--space-md); min-width: 0; }
+  @media (min-width: 760px) { :global(.ag-doors__in) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  :global(.ag-doors__join) { position: relative; height: var(--space-md); }
+  :global(.ag-doors__join::before) { content: ''; position: absolute; left: 50%; top: 2px; bottom: 8px; width: 2px; margin-left: -1px; background: var(--color-accent); }
+  :global(.ag-doors__join::after) { content: ''; position: absolute; left: calc(50% - 6px); bottom: 2px; border: 6px solid transparent; border-top-color: var(--color-accent); border-bottom-width: 0; }
+  /* Where both doors lead into one box, each gets its own arrow once they sit side by side. */
+  :global(.ag-doors__join--two) { display: grid; gap: var(--space-md); }
+  :global(.ag-doors__join--two span) { position: relative; }
+  :global(.ag-doors__join--two span:last-child) { display: none; }
+  @media (min-width: 760px) {
+    :global(.ag-doors__join--two) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    :global(.ag-doors__join--two::before), :global(.ag-doors__join--two::after) { display: none; }
+    :global(.ag-doors__join--two span:last-child) { display: block; }
+    :global(.ag-doors__join--two span::before) { content: ''; position: absolute; left: 50%; top: 2px; bottom: 8px; width: 2px; margin-left: -1px; background: var(--color-accent); }
+    :global(.ag-doors__join--two span::after) { content: ''; position: absolute; left: calc(50% - 6px); bottom: 2px; border: 6px solid transparent; border-top-color: var(--color-accent); border-bottom-width: 0; }
+  }
+
+  /* (d) Where choices live: three boxes, a column on phones and a row where there is room. No arrows: they sit side by side. */
+  :global(.ag ol.ag-settings__boxes) { display: grid; gap: var(--space-md); }
+  @media (min-width: 900px) { :global(.ag ol.ag-settings__boxes) { grid-template-columns: 1.4fr 1fr 1fr; } }
+  :global(.ag-settings .ag-part + .ag-part::before), :global(.ag-settings .ag-part + .ag-part::after) { display: none; }
+  :global(.ag ul.ag-settings__list) { margin: var(--space-3xs) 0 0; padding: var(--space-3xs) 0 0 1.1rem; border-top: 1px solid var(--color-line); display: grid; gap: var(--space-3xs); color: var(--color-ink); font-size: var(--text-sm); }
 </style>

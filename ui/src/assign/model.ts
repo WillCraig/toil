@@ -3,11 +3,19 @@
  * board and the preview share, and the pure rules they all apply. A person
  * picks an item, an adapter (Claude, Copilot or Codex) and one step:
  *
+ * - **refine** gets the item understood before anyone plans it: it reads the
+ *   item, its parent, links, likely duplicates and the code, finds what the
+ *   team's ticket rules and the readiness checks say is missing, asks the
+ *   person up to five questions in one form (its `interview` tool), and drafts
+ *   one rewrite of the item as a proposal: the story, its acceptance criteria
+ *   and what is out of scope. By default it goes straight on to the plan in
+ *   the same run (`withPlan`), so the item's context is read once. "Fix with
+ *   AI agent" is a Refine held to the ticket rules the item missed;
  * - **plan** gets the item ready and writes how to build it: it checks for
  *   duplicates, drafts acceptance criteria, an estimate and a split as write
  *   proposals, and writes a plan kept where the toil project says (its
- *   repository, the work item, or privately in Toil UI). What earlier
- *   versions called refine is this step;
+ *   repository, the work item, or privately in Toil UI). A stored `refine`, from
+ *   before #697, is this step;
  * - **implement** works the item in the task's own git worktree of Toil UI's
  *   clone, on the branch `toil/<key>`, from the latest plan, inside the
  *   adapter's sandbox; committing, pushing and opening a pull request are a
@@ -28,21 +36,31 @@
  */
 
 import type { AnswerUsage } from '../model-usage.ts';
-import type { PersonEntry } from '../model/people.ts';
 import type { Proposal } from '../proposal.ts';
 import type { WorkItem } from '../toil.ts';
 import type { Fingerprint, Staleness } from '../fingerprint.ts';
 import { textOf } from '../../../src/core/standards/text.ts';
+import { toolWords } from '../tool-words.ts';
+import type { RuleVerdict } from '../rules.ts';
+import type { PlanStorage } from '../../../src/core/plans.ts';
 
-export type AssignMode = 'plan' | 'investigate' | 'implement' | 'verify';
-export const MODES: readonly AssignMode[] = ['plan', 'implement', 'verify', 'investigate'];
+/** The steps by id. */
+export type AssignMode = 'refine' | 'plan' | 'investigate' | 'implement' | 'verify';
+export const MODES: readonly AssignMode[] = ['refine', 'plan', 'implement', 'verify', 'investigate'];
 /** The steps a board card walks, in order. Investigate is a side errand, not a step. */
-export const STEPS = ['plan', 'implement', 'verify'] as const;
+export const STEPS = ['refine', 'plan', 'implement', 'verify'] as const;
 export type Step = (typeof STEPS)[number];
 /** The steps that change code: they run in the task's worktree, inside the adapter's sandbox. */
 export const worksInCode = (mode: AssignMode) => mode === 'implement' || mode === 'verify';
-/** A mode as a record or a tracker label wrote it: `refine`, from before Plan took it in (#697), reads as plan. */
-export const modeOf = (v: unknown): AssignMode | null => (v === 'refine' ? 'plan' : MODES.includes(v as AssignMode) ? (v as AssignMode) : null);
+/**
+ * A mode as a stored record wrote it. Refine's id was `clarify` until the step took its screen name (2026-12-15), and
+ * an assignment saved in Toil UI's data folder before then still says so: it reads as `refine`. Nothing writes it.
+ */
+export const modeOf = (v: unknown): AssignMode | null => (v === 'clarify' ? 'refine' : MODES.includes(v as AssignMode) ? (v as AssignMode) : null);
+/** Whether a run writes a plan: a Plan, or a Refine that goes on to the plan in the same run. A fix never does. */
+export const writesPlan = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): boolean => !a.rules?.length && (a.mode === 'plan' || (a.mode === 'refine' && a.withPlan === true));
+/** The steps one run covers, in order: a Refine with the plan in the same run is both, and the board counts both as its. */
+export const stepsOf = (a: Pick<Assignment, 'mode'> & Partial<Pick<Assignment, 'rules' | 'withPlan'>>): AssignMode[] => (a.mode === 'refine' && writesPlan(a) ? ['refine', 'plan'] : [a.mode]);
 
 export type AssignAdapter = 'claude' | 'copilot' | 'codex';
 export const ADAPTERS: readonly AssignAdapter[] = ['claude', 'copilot', 'codex'];
@@ -50,20 +68,25 @@ export const ADAPTER_NAME: Record<AssignAdapter, string> = { claude: 'Claude', c
 
 /** What each mode does and what it may change, as the dialog and the drawer say it. */
 export const MODE_INFO: Record<AssignMode, { label: string; does: string; changes: string }> = {
+  refine: {
+    label: 'Refine',
+    does: 'Checks the item against your ticket rules first. One that meets them is Ready, with nothing to ask; otherwise it asks you up to five questions, then rewrites the item for you to approve.',
+    changes: 'Nothing directly: the rewrite comes back as a proposal for you to apply. With the build plan in the same run, the plan is kept where the Toil project says.',
+  },
   plan: {
     label: 'Plan',
-    does: 'Checks for duplicates, drafts acceptance criteria and an estimate, splits the item where it is too big, and writes a plan for building it.',
-    changes: 'Nothing directly: the plan is kept where the Toil project says, and every change to the item comes back as a proposal for you to apply.',
+    does: 'Sizes the item, splits it if it is too big, checks for duplicates, and writes the build plan.',
+    changes: "Nothing directly: the build plan is kept where the Toil project says. An estimate, a split, and acceptance criteria where Refine hasn't settled them each come back as a proposal for you to apply.",
   },
   investigate: {
     label: 'Investigate',
-    does: "Researches the item across the Toil project's sources (related items, pull requests, builds) and writes a report that cites each one.",
+    does: "Researches the item across the Toil project's sources (related items, code reviews, builds) and writes a report that cites each one.",
     changes: 'Nothing. The report is saved with the run, and posting it as a comment is a proposal.',
   },
   implement: {
     label: 'Implement',
     does: "Builds the item from its latest plan in a git worktree of its own, on the branch toil/<key>, and runs the project's build and tests with its own tools.",
-    changes: 'Only that worktree, inside a sandbox. Committing, pushing and opening a pull request wait for your press.',
+    changes: 'Only that worktree, inside a sandbox. Committing, pushing and opening a code review wait for your press.',
   },
   verify: {
     label: 'Verify',
@@ -77,10 +100,15 @@ export const MODE_INFO: Record<AssignMode, { label: string; does: string; change
  * same way. Only the words differ; every mode still writes nothing by itself.
  */
 const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: string }> = {
+  refine: {
+    label: 'Refine',
+    does: 'Checks the item against your ticket rules first. One that meets them is Ready, with nothing to ask; otherwise it asks you up to five questions, then rewrites the item for you to approve.',
+    changes: 'Nothing directly: the rewrite comes back as a suggestion for you to apply. With the build plan in the same run, the plan is kept where the Toil project says.',
+  },
   plan: {
     label: 'Plan',
-    does: 'Writes clearer "done when" criteria, suggests a size, splits the item if it is too big, checks for duplicates, and writes a plan for building it.',
-    changes: 'Nothing directly: the plan is kept where the Toil project says, and every change to the item comes back as a suggestion for you to apply.',
+    does: 'Sizes the item, splits it if it is too big, checks for duplicates, and writes the build plan.',
+    changes: "Nothing directly: the build plan is kept where the Toil project says. An estimate, a split, and \"done when\" criteria where Refine hasn't settled them each come back as a suggestion for you to apply.",
   },
   investigate: {
     label: 'Investigate',
@@ -99,7 +127,7 @@ const MODE_PLAIN: Record<AssignMode, { label: string; does: string; changes: str
   },
 };
 
-/** A step's name as every screen says it (Plan, Implement, Verify, Investigate: toil's own words, one vocabulary on the screen and in the docs, the maintainer's call, 2026-12-14): what a finding, an error or its fix calls the step, so a person reads one name for it. */
+/** A step's name as every screen says it (Refine, Plan, Implement, Verify, Investigate: toil's own words, one vocabulary on the screen and in the docs, the maintainer's call, 2026-12-14): what a finding, an error or its fix calls the step, so a person reads one name for it. */
 export const stepWord = (mode: AssignMode): string => MODE_PLAIN[mode].label;
 
 /** A mode's label and what it does and may change, in toil's words or, with plain words on, everyday ones. */
@@ -217,18 +245,49 @@ export interface Branch {
   remote?: string | null;
 }
 
-/** Where a toil project keeps its plans (#697). */
-export type PlanStorage = 'repo' | 'item' | 'private';
-export const PLAN_STORAGES: readonly PlanStorage[] = ['repo', 'item', 'private'];
+/** Where a toil project keeps its plans (#697), and what a plan is called there: toil's own, so a coding agent's plan is found too. */
+export { defaultPlanStorage, latestPlanComment, latestPlanName, nextPlanName, planCommentHead, planFileName, planPath, PLAN_STORAGES, type PlanStorage } from '../../../src/core/plans.ts';
+export { MAX_PROJECT_INSTRUCTIONS, MAX_REFINE_GUIDE } from '../../../src/core/steps.ts';
 export const PLAN_STORAGE_INFO: Record<PlanStorage, { label: string; does: string }> = {
   repo: { label: 'In the repository', does: 'A file in the repository\'s plans folder, on the task\'s branch, so the plan is reviewed and merged with the code.' },
   item: { label: 'On the work item', does: 'A dated attachment on a Jira or Azure DevOps item, or a dated comment on a GitHub issue. Each version is a new one.' },
   private: { label: 'Private to Toil UI', does: 'A dated file in Toil UI\'s own data folder on this computer. Nothing is written to a tracker or a repository.' },
 };
-/** The storage a toil project gets until a person picks one: its repository when it has exactly one, else the work item. */
-export const defaultPlanStorage = (repos: number): PlanStorage => (repos === 1 ? 'repo' : 'item');
 
-/** What Toil UI itself keeps for one toil project's agent work (#697): never a secret, a host or `writes`. */
+/**
+ * How a toil project's items are refined (principle 13): a guide a person wrote, and whether Refine goes on to the
+ * plan in the same run. What a good item holds is the toil project's ticket rules, the one definition: Refine asks
+ * about each rule the item misses and rewrites it to meet them, so it keeps no format of its own (principle 3).
+ * None of it loosens a rule: the fences, writes on a press and inventing nothing stay.
+ */
+export interface RefineSettings {
+  /** How to interview, in a person's words: it reaches the agent as instructions, after the rules, which win. */
+  guide: string | null;
+  /** Whether a Refine goes on to the plan in the same run, unless the person changes it for one run. */
+  withPlan: boolean;
+}
+export const DEFAULT_REFINE: RefineSettings = { guide: null, withPlan: true };
+
+/**
+ * A step setting a person saved in Toil UI's own data folder before toil kept them in the toil project (`steps`,
+ * 2026-12-15), that the toil project doesn't hold yet: shown, and used, until a person presses to move it to toil.
+ * Only a value that differs from the default counts.
+ */
+export interface OldStepSettings {
+  planStorage?: PlanStorage;
+  instructions?: string;
+  instructionsAt?: string;
+  guide?: string;
+  withPlan?: boolean;
+  refineLabel?: string;
+}
+
+/**
+ * One toil project's agent work (#697), as a page and a run use it: never a secret, a host or `writes`. Everything but
+ * the sandbox is the toil project's `steps` (src/core/steps.ts), read with `toil projects show` and saved with `toil
+ * projects steps set`, so a coding agent following toil's pages reads the same values. The sandbox is Toil UI's own: it
+ * governs only Toil UI's runs.
+ */
 export interface TaskSettings {
   /** Where plans are kept; null until a person picks, and then `defaultPlanStorage` decides. */
   planStorage: PlanStorage | null;
@@ -238,10 +297,19 @@ export interface TaskSettings {
   instructions: string | null;
   /** When they were last saved. */
   instructionsAt: string | null;
+  /** How items are refined; absent from a server older than Refine, which reads as the defaults. */
+  refine?: RefineSettings;
+  /** The label the Backlog's Ready check hands an item back with (src/model/refine-label.ts); absent or null, `to-refine`. */
+  refineLabel?: string | null;
+  /** Settings Toil UI kept before toil did, that the toil project doesn't hold yet; absent when there are none. */
+  waiting?: OldStepSettings;
 }
-export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null };
-/** The most project instructions a toil project keeps, in characters. */
-export const MAX_PROJECT_INSTRUCTIONS = 8000;
+export const DEFAULT_TASK_SETTINGS: TaskSettings = { planStorage: null, sandbox: false, instructions: null, instructionsAt: null, refine: DEFAULT_REFINE };
+/** A toil project's Refine settings, or the defaults where nobody has saved any (or the server is older than Refine). */
+export const refineOf = (task: Pick<TaskSettings, 'refine'> | null | undefined): RefineSettings => {
+  const c = task?.refine;
+  return { guide: c?.guide ?? DEFAULT_REFINE.guide, withPlan: c?.withPlan ?? DEFAULT_REFINE.withPlan };
+};
 
 /** One plan of one item: where it is kept, and its text as Toil UI last read or wrote it. */
 export interface Plan {
@@ -259,39 +327,10 @@ export interface Plan {
   waiting?: string | null;
 }
 
-/** What `plan-YYYY-MM-DD.md` is called for a day, and for a later version the same day (`-2`, `-3`). */
-export const planFileName = (date: string, version = 1) => (version > 1 ? `plan-${date}-${version}.md` : `plan-${date}.md`);
-const PLAN_FILE = /^plan-(\d{4}-\d{2}-\d{2})(?:-(\d+))?\.md$/;
-/** The newest plan among attachment or file names: by date, then by version; null when none is a plan. */
-export function latestPlanName(names: readonly string[]): string | null {
-  const plans = names.flatMap((n) => {
-    const m = PLAN_FILE.exec(n);
-    return m ? [{ n, key: `${m[1]}-${String(m[2] ?? 1).padStart(6, '0')}` }] : [];
-  });
-  return plans.sort((a, b) => b.key.localeCompare(a.key))[0]?.n ?? null;
-}
-/** The next free plan file name for a day, given the ones already there. */
-export function nextPlanName(names: readonly string[], date: string): string {
-  for (let v = 1; ; v++) if (!names.includes(planFileName(date, v))) return planFileName(date, v);
-}
-/** A plan's place in a repository: `plans/<item key>.md`, the key in characters every file system takes. */
-export const planPath = (key: string) => `plans/${key.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'item'}.md`;
-/** The first line of a plan kept as a GitHub comment: how the latest one is found again. */
-export const planCommentHead = (key: string, date: string) => `Plan for ${key}, ${date} (kept by Toil UI)`;
-const PLAN_COMMENT = /^Plan for .+, (\d{4}-\d{2}-\d{2}) \(kept by Toil UI\)\s*$/;
-/** The newest plan among comment bodies (oldest first, as trackers list them): the last one that starts with the plan line. */
-export function latestPlanComment(bodies: readonly string[]): { date: string; text: string } | null {
-  for (let i = bodies.length - 1; i >= 0; i--) {
-    const [first = '', ...rest] = bodies[i]!.split(/\r?\n/);
-    const m = PLAN_COMMENT.exec(first);
-    if (m) return { date: m[1]!, text: rest.join('\n').trim() };
-  }
-  return null;
-}
 
 /** Something Toil UI found before a run starts (#697): shown on the card first, and told to the agent as data. */
 export interface Finding {
-  kind: 'blocked' | 'busy' | 'same-files' | 'no-clone' | 'too-big' | 'no-plan' | 'no-change' | 'sandbox-off' | 'instructions';
+  kind: 'blocked' | 'busy' | 'same-files' | 'no-clone' | 'too-big' | 'no-plan' | 'no-change' | 'sandbox-off' | 'instructions' | 'uncommitted' | 'unapplied' | 'replaces' | 'planned';
   /** `stop`: the run can't start until it is settled. `warn`: the person may start anyway, knowing. */
   level: 'stop' | 'warn';
   text: string;
@@ -304,6 +343,11 @@ export interface Finding {
   clone?: { repo: string; url: string };
   /** The items it is about, as OWI ids. */
   items?: string[];
+  /**
+   * The earlier run on the same item it is about, where the start screen offers to act on it: the Refine a new one
+   * replaces (`replaces`), or the queued Plan a Refine that plans makes needless (`planned`).
+   */
+  run?: string;
 }
 
 /** A question an agent asked with its `ask` tool (#697): the run stops there, and the answer starts it again. */
@@ -313,6 +357,47 @@ export interface Ask {
   options: string[];
   at: string;
   answer?: { text: string; at: string } | null;
+}
+
+/** The most questions one interview asks, and the most rounds of answers one Refine run takes before it must draft. */
+export const MAX_INTERVIEW_QUESTIONS = 5;
+export const MAX_INTERVIEW_ROUNDS = 2;
+export const MAX_INTERVIEW_CHOICES = 4;
+
+/** One question of a Refine interview: what it asks, why it matters, and the answer the agent suggests from what it read. */
+export interface InterviewQuestion {
+  question: string;
+  why: string;
+  /** The answer the agent suggests, drawn from what it read; null when it had nothing to base one on. */
+  suggestion: string | null;
+  /** Where the suggestion came from: an OWI id, a file, or null. */
+  source: string | null;
+  /** Short answers to pick from, when the answer is one of a few. */
+  choices: string[];
+}
+
+/** A person's answer to one question: the suggestion as it was, their own words, or "I don't know". */
+export type InterviewAnswerKind = 'accept' | 'edit' | 'unknown';
+export interface InterviewAnswer {
+  kind: InterviewAnswerKind;
+  /** The words the agent is given: the suggestion for `accept`, the person's own for `edit`, empty for `unknown`. */
+  text: string;
+}
+/** The most one answer holds, in characters. */
+export const MAX_INTERVIEW_ANSWER = 2000;
+
+/** One round of a Refine interview (its `interview` tool): the run stops on the questions, and the answers start it again. */
+export interface Interview {
+  questions: InterviewQuestion[];
+  at: string;
+  answers?: { items: InterviewAnswer[]; at: string } | null;
+}
+
+/** An answer as the agent reads it and the drawer repeats it: what the person settled on, in words. */
+export function answerWords(q: Pick<InterviewQuestion, 'suggestion'>, a: InterviewAnswer): string {
+  if (a.kind === 'unknown') return "I don't know.";
+  if (a.kind === 'accept') return a.text.trim() || q.suggestion || "I don't know.";
+  return a.text.trim() || "I don't know.";
 }
 
 /** How a run says it went, through its `finish` tool. */
@@ -364,6 +449,44 @@ export interface AssignedRule {
   by?: string | null;
 }
 
+/**
+ * A rewrite checked against the toil project's ticket rules before anyone applies it: a separate call to the person's
+ * AI agent, the same judging the Ready check asks for, on the proposed text instead of the item's (never the Refine
+ * agent grading its own work). Each verdict is the AI agent's reading, with who and when (principles 2 and 4).
+ * - `checking`: asked, not back yet.
+ * - `read`: the verdicts, one a rule; `rules` counts the rules the toil project names.
+ * - `none`: the toil project names no ticket rules, so there was nothing to check against.
+ * - `failed`: the check couldn't run or its answer couldn't be read; `message` says why, and nothing was judged.
+ * Absent on a rewrite nobody has checked yet: unknown, never "meets 0" (principle 12).
+ */
+export interface RulesCheck {
+  /** The proposal it judged. */
+  proposal: string;
+  state: 'checking' | 'read' | 'none' | 'failed';
+  /** The rules the toil project named when it was checked. */
+  rules: number;
+  verdicts: RuleVerdict[];
+  /** Which AI agent judged it, and when the check started or ended. */
+  by: string | null;
+  at: string;
+  /** Why it failed, or what Toil UI held back from the answer (a quote it couldn't find). */
+  message: string | null;
+}
+
+/** The proposal a Refine (or a fix) rewrites its own item with: what the rules check reads. Null when it proposed none Toil UI can read. */
+export function rewriteOf(a: Pick<Assignment, 'item' | 'mode' | 'proposals'>): AssignedProposal | null {
+  if (a.mode !== 'refine') return null;
+  return a.proposals.find((p) => p.item === a.item && !p.id.endsWith(':plan') && Boolean(p.command && p.input) && !/\bcreate$/.test(p.command!.trim()) && p.diff.length > 0) ?? null;
+}
+
+/** What a finished rules check says in one line: how many rules the rewrite meets, of those that apply to it. */
+export function rulesCheckTally(c: Pick<RulesCheck, 'verdicts'>): { met: number; apply: number; missed: RuleVerdict[]; unsure: RuleVerdict[] } {
+  // A "doesn't apply" with no evidence counts as unsure, as readiness counts it (model/readiness.ts).
+  const apply = c.verdicts.filter((v) => v.verdict !== 'na' || !v.quote);
+  const unsure = apply.filter((v) => v.verdict === 'unsure' || (v.verdict === 'na' && !v.quote));
+  return { met: apply.filter((v) => v.verdict === 'met').length, apply: apply.length, missed: apply.filter((v) => v.verdict === 'missed'), unsure };
+}
+
 export interface Assignment {
   id: string;
   toilProject: string;
@@ -371,14 +494,10 @@ export interface Assignment {
   item: string;
   itemTitle: string;
   mode: AssignMode;
-  /** null for a tracker-queued assignment nobody has chosen an adapter for yet. */
+  /** null for a run nobody has chosen an adapter for yet. */
   adapter: AssignAdapter | null;
-  /** A person in Toil UI, or a label or assignee on the tracker (which only ever queues). */
-  origin: 'person' | 'tracker';
-  /** What on the tracker queued it: `label agent:plan`, `assignee <name>`. */
-  trigger: string | null;
   state: AssignState;
-  /** For a queued assignment: waiting for a person to press Start, or for a free slot. */
+  /** For a queued assignment: waiting for a person to press Start (a renewed step that runs code), or for a free slot. */
   waiting: 'start' | 'slot' | null;
   /** The toil project repository the task's worktree is of: implement and verify, and a plan kept in the repository. */
   repo: string | null;
@@ -433,6 +552,14 @@ export interface Assignment {
   runs?: number;
   /** The adapter's own session, where it can pick one up again after an answer (Codex). */
   session?: string | null;
+  /** Refine: the run goes on to the plan in the same run, and its card counts the Plan step as done by it. */
+  withPlan?: boolean;
+  /** Refine: the interview the run stopped on, until it is answered. */
+  interview?: Interview | null;
+  /** Refine: the interview rounds answered so far, oldest first. */
+  interviewed?: Interview[];
+  /** Refine and Fix: the rewrite checked against the ticket rules (`RulesCheck`); absent until a check is asked for. */
+  rulesCheck?: RulesCheck | null;
 }
 
 /** An assignment with its transcript: what the drawer reads. */
@@ -460,14 +587,13 @@ export interface AssignmentEvent {
   message: string;
   /**
    * What a notification says about it (#306), so a listener needs no second
-   * read: the item's title, the adapter, who started it, why a run stopped,
+   * read: the item's title, the adapter, why a run stopped,
    * and what waits on a person.
    */
   itemTitle?: string;
   /** The item as a person reads it, the tracker's name and its key ("Jira PAY-103"), where the last sync holds it. */
   itemName?: string;
   adapter?: AssignAdapter | null;
-  origin?: Assignment['origin'];
   stop?: StopReason | null;
   pending?: number;
   questions?: number;
@@ -510,8 +636,10 @@ export interface AssignmentList {
   repos: RepoChoice[];
   /** The adapter chosen in Settings, which the dialog offers first. */
   preferred: AssignAdapter | null;
-  /** What Toil UI keeps for this toil project's agent work, and where its plans go once the default is applied (#697). */
+  /** This toil project's agent settings, and where its plans go once the default is applied (#697). */
   task?: TaskSettings & { storage: PlanStorage };
+  /** Why the settings couldn't be read, in toil's words, when they couldn't: never shown as the defaults (principle 4). */
+  taskProblem?: string;
 }
 
 export interface AssignRequest {
@@ -521,38 +649,46 @@ export interface AssignRequest {
   adapter: AssignAdapter;
   repo?: string;
   /**
-   * "Fix with AI agent" (#657): a plan that only rewrites the item to meet ticket
+   * "Fix with AI agent" (#657): a Refine that only rewrites the item to meet ticket
    * rules of one standard, named by `rule` (one) or `rules` (several). A rule
    * the item no longer misses is left out; refused when none still misses.
    */
   standard?: { standard: string; rule?: string; rules?: string[] };
   /** Implement and verify: the person pressed the sandbox consent for this run (#697). Refused without it. */
   consent?: boolean;
+  /** Refine: go on to the plan in the same run, for this run; absent, the toil project's setting decides. */
+  withPlan?: boolean;
 }
 
 /** The page's side: the server's routes, or the preview's sample. Every method throws with a message the page shows. */
 export interface AssignmentsApi {
   /** Why nothing can be assigned here, or null. */
   disabled: string | null;
-  /** The toil project's assignments; `inbox: false` only reads, without queueing what the tracker asks for (#306's stale check). */
-  list(toilProject: string, o?: { inbox?: boolean }): Promise<AssignmentList>;
+  /** The toil project's assignments. */
+  list(toilProject: string): Promise<AssignmentList>;
   get(id: string): Promise<AssignmentRecord>;
   assign(request: AssignRequest): Promise<Assignment>;
-  /** Starts a tracker-queued assignment, with an adapter when it has none, and the sandbox consent where its step needs one. */
+  /** Starts an assignment waiting for Start, with an adapter when it has none, and the sandbox consent where its step needs one. */
   start(id: string, adapter?: AssignAdapter, consent?: boolean, repo?: string): Promise<Assignment>;
   /** What Toil UI finds before a run of this step on this item would start (#697). Absent where nothing checks. */
   /** `except` is the run being started, which is not "another agent" on its own item. */
-  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo'>, except?: string): Promise<Finding[]>;
+  findings?(request: Pick<AssignRequest, 'toilProject' | 'item' | 'mode' | 'repo' | 'withPlan'>, except?: string): Promise<Finding[]>;
   /** Answers the question a run stopped on; the run starts again with it. */
   answer?(id: string, text: string): Promise<Assignment>;
+  /** Answers a Refine's interview, one answer a question; the run starts again with them. */
+  interview?(id: string, answers: InterviewAnswer[]): Promise<Assignment>;
+  /** Checks a Refine's rewrite against the toil project's ticket rules again, after a check failed or the rules changed. */
+  checkRules?(id: string): Promise<Assignment>;
   /** Keeps a plan that couldn't go where the toil project keeps plans privately instead: only on this press. */
   keepPlan?(id: string): Promise<Assignment>;
   /** Commits what the agent changed in the task's worktree, as the diff shows it. */
   commit?(id: string): Promise<Assignment>;
   /** Pushes the task's branch to the remote the card shows. */
   push?(id: string): Promise<Assignment>;
-  /** Saves what Toil UI keeps for a toil project's agent work. */
+  /** Saves a toil project's agent settings: the sandbox in Toil UI, the rest in the toil project through toil. */
   saveTask?(toilProject: string, settings: Partial<TaskSettings>): Promise<TaskSettings>;
+  /** Moves the settings Toil UI kept before toil did (`waiting`) into the toil project, on a person's press. */
+  moveTask?(toilProject: string): Promise<TaskSettings>;
   /** Has an agent draft project instructions from the toil project's code; a person reads, edits and saves them. */
   draftInstructions?(toilProject: string, adapter: AssignAdapter): Promise<{ text: string; from: string[] }>;
   cancel(id: string): Promise<Assignment>;
@@ -579,6 +715,12 @@ export const ASSIGNMENT_ID = /^[a-z0-9][a-z0-9-]{7,63}$/;
 /** The audit log's actor for an assignment's calls (toil's `actor` option). */
 export const actorOf = (id: string) => `assignment-${id}`.slice(0, 64);
 
+/**
+ * The message a person's Commit records, word for word: the item's key and title, then its address. The drawer shows it
+ * before the press and the server commits with it, so what was read is what was written.
+ */
+export const commitMessage = (item: Pick<WorkItem, 'id' | 'title' | 'url' | 'source'>): string => `${item.source.key}: ${item.title}\n\n${item.url ?? item.id}\n`;
+
 /** A task's branch: `toil/<the item's key>`, in characters git and every shell take as they are. */
 export function branchName(item: Pick<WorkItem, 'id' | 'source'>): string {
   const key = (item.source?.key ?? item.id.slice(item.id.indexOf(':') + 1)).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-.]+|[-.]+$/g, '').replace(/\.\.+/g, '.');
@@ -592,29 +734,6 @@ export function branchName(item: Pick<WorkItem, 'id' | 'source'>): string {
 export function branchIsExact(item: Pick<WorkItem, 'id' | 'source'>): boolean {
   const key = item.source?.key ?? item.id.slice(item.id.indexOf(':') + 1);
   return branchName(item) === `toil/${key}`;
-}
-
-const AGENT_LABEL = /^agent:(plan|refine|investigate|implement|verify)$/i;
-
-/**
- * Whether an item asks for an agent on the tracker: a label `agent:<mode>`,
- * or an assignee who is one of the toil project's agents (in its `people`), which
- * queues a plan. It only ever queues: a person starts it (principle 2). The
- * label `agent:refine`, from before Plan took refine in, still queues a plan.
- */
-export function inboxMatch(item: Pick<WorkItem, 'labels' | 'assignee' | 'statusCategory'>, agents: readonly PersonEntry[]): { mode: AssignMode; trigger: string } | null {
-  if (item.statusCategory === 'DONE') return null;
-  for (const label of item.labels ?? []) {
-    const m = AGENT_LABEL.exec(label.trim());
-    if (m) return { mode: modeOf(m[1]!.toLowerCase())!, trigger: `label ${label.trim()}` };
-  }
-  const a = item.assignee;
-  if (a) {
-    const ids = [a.id, a.name, a.email].filter((v): v is string => typeof v === 'string' && v !== '').map((v) => v.toLowerCase());
-    const agent = agents.find((p) => p.kind === 'agent' && (Object.values(p.ids).some((id) => ids.includes(id.toLowerCase())) || (p.email !== null && ids.includes(p.email.toLowerCase()))));
-    if (agent) return { mode: 'plan', trigger: `assignee ${agent.name}` };
-  }
-  return null;
 }
 
 /** The fields that only say where a change goes, which a diff leaves out. */
@@ -765,16 +884,27 @@ export function gapsText(gaps: readonly string[], tracker: string): string {
 export const pending = (p: Pick<AssignedProposal, 'status'>) => p.status === 'pending' || p.status === 'failed';
 
 /**
+ * A proposal that changes the item itself (its description, criteria, estimate or another field) rather than adding to
+ * it (a comment) or making something new: what every screen calls "the rewrite", whichever step proposed it (#709).
+ */
+export const changesItem = (a: Pick<Assignment, 'item'>, p: Pick<AssignedProposal, 'id' | 'item' | 'command' | 'input' | 'diff'>): boolean =>
+  p.item === a.item && !p.id.endsWith(':plan') && Boolean(p.command && p.input) && /\b(update|edit)$/.test(p.command!.trim()) && p.diff.length > 0;
+
+/** Whether a run holds a rewrite of its item that nobody has applied or dismissed yet: "rewrite to apply". */
+export const rewriteWaits = (a: Pick<Assignment, 'item' | 'proposals'>): boolean => a.proposals.some((p) => pending(p) && changesItem(a, p));
+
+/**
  * The state an assignment settles in once a run ends, or a person acts on a
  * proposal: needs you while a proposal waits, else done. Questions hold it on
  * needs you only until a proposal is applied: they are answered in the
  * tracker, and once its change is in, what is left is the tracker's
  * conversation, not a step on this page (#657, round 4).
  */
-export function settledState(a: Pick<Assignment, 'proposals' | 'questions' | 'stop'> & Partial<Pick<Assignment, 'ask'>>): AssignState {
+export function settledState(a: Pick<Assignment, 'proposals' | 'questions' | 'stop'> & Partial<Pick<Assignment, 'ask' | 'interview'>>): AssignState {
   if (a.stop?.reason === 'injection') return 'needs-you';
   // A question the run stopped on waits for its answer (#697).
   if (a.ask && !a.ask.answer) return 'needs-you';
+  if (a.interview && !a.interview.answers) return 'needs-you';
   if (a.proposals.some(pending)) return 'needs-you';
   return a.questions.length && !a.proposals.some((p) => p.status === 'applied') ? 'needs-you' : 'done';
 }
@@ -806,7 +936,8 @@ export function renewRefusal(a: Pick<Assignment, 'state' | 'stale' | 'renewedBy'
  * started, and a tool it doesn't know is named as it is.
  * `name` turns an OWI id into what a person reads ("Jira SCRUM-15"), and
  * `parentOf` says an item's parent where the cache knows it. Each tool call
- * is counted as a step, the word a person watching uses.
+ * is counted as a step, the word a person watching uses. A tool's own name
+ * never reaches the line (#709): what it reads is said plainly instead.
  */
 export function liveLine(a: Pick<AssignmentRecord, 'adapter' | 'item' | 'transcript'>, name: (id: string) => string, parentOf: (id: string) => string | null = () => null): string {
   const who = a.adapter ? ADAPTER_NAME[a.adapter] : 'The agent';
@@ -838,11 +969,7 @@ export function liveLine(a: Pick<AssignmentRecord, 'adapter' | 'item' | 'transcr
     id && (tool === 'owi_get' || tool === 'readiness_get') ? `reading ${what(id)}`
     : id && tool === 'owi_history' ? `reading the history of ${name(id)}`
     : tool === 'owi_similar' ? (id ? `looking for items like ${name(id)}` : 'looking for similar items')
-    : tool === 'owi_query' ? 'searching the items'
-    : tool === 'proposal_fields' ? 'checking which fields it can change'
-    : tool.startsWith('pr_') ? 'reading code reviews'
-    : tool.startsWith('people') || tool === 'person_get' ? 'reading who works on what'
-    : `using ${tool}`;
+    : toolWords(tool).doing;
   return `${who} is ${doing}…${so}`;
 }
 

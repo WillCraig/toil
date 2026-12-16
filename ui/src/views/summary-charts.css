@@ -9,4 +9,7 @@
 .summary-chart__note { margin: 0; font-size: 0.8125rem; }
 .summary-chart__figure { margin: 0; min-width: 0; }
 .summary-chart__figure .ck-svg { width: 100%; height: auto; max-height: 11rem; }
-.briefing__actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0; }
+/* Get a briefing, on the row of "How was this worked out?", and its two-word confirmation beside it. */
+.briefing__actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin: 0; }
+/* The latest and earlier briefings, a step in: one row of quiet links at the top of the full briefing. */
+.briefing__history { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.75rem; margin: 0; }

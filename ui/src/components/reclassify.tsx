@@ -2,7 +2,8 @@
  * Changing an item's category from where it is shown (#566, "Reclassify,
  * everywhere the chip is pressable"): the item page's header, the item drawer,
  * the items drawer's rows. The chip opens a small popover with the scheme's
- * categories by their plain names, "Unsure", an optional reason and one button.
+ * categories by their plain names, "Unsure" (a person's "I can't tell", which leaves the item not sorted yet), an
+ * optional reason and one button.
  * Pressing it records the person's word in their own ledger (a local write,
  * `classify correct`) and queues the tracker's change on the Classify view's
  * Apply list; it never writes the tracker itself. Choosing the category the
@@ -26,7 +27,7 @@ import type { WorkItem } from '../toil.ts';
 import './classify.css';
 
 /** What the form says is true of a press: the record is the person's own, and the tracker waits for Apply. */
-export const RECLASSIFY_NOTE = 'This is saved in your own record on this computer. The tracker changes only when you apply it, from Sort work into categories.';
+export const RECLASSIFY_NOTE = 'This is saved in your own record on this computer. The tracker changes only when you apply it, from Sort, on the Backlog.';
 
 /** The form: every category by its plain name, Unsure, an optional reason and Confirm or Change. */
 export function ReclassifyForm({ item, onDone }: { item: WorkItem; onDone: () => void }) {
@@ -171,10 +172,11 @@ export function ClassifyNoticeLine() {
       </p>
     );
   }
-  const name = notice.to === 'unsure' ? 'Unsure' : (ins.definitions[notice.to]?.name ?? notice.to);
+  // Unsure is a person's "I can't tell", not a category: the item leaves Sort's list but still counts as not sorted yet (#709).
+  const said = notice.to === 'unsure' ? 'marked Unsure, so it stays not sorted yet' : (ins.definitions[notice.to]?.name ?? notice.to);
   return (
     <p className="note classify-notice" role="status" data-classify-notice="changed">
-      <strong>{notice.key}</strong> is {name}.{' '}
+      <strong>{notice.key}</strong> is {said}.{' '}
       <button type="button" className="btn btn--small" onClick={() => void undo()}>
         Undo
       </button>{' '}

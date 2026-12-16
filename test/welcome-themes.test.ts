@@ -4,11 +4,11 @@ import { PassThrough } from 'node:stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { backgroundFromEnv, lateReplyFilter, parseBackgroundReply, probeBackground } from '../src/welcome/background.js';
 import { runWelcome } from '../src/welcome/index.js';
-import { DURATION, entrance, logoFrame } from '../src/welcome/logo.js';
+import { DURATION, entrance, logoFrame, STANDARD_LOOK } from '../src/welcome/logo.js';
 import { render, initialState } from '../src/welcome/menu.js';
 import { ornamentAt } from '../src/welcome/ornaments.js';
 import type { WelcomeData } from '../src/welcome/screens.js';
-import { PLAIN_LINE, playSplash, splashFrame } from '../src/welcome/splash.js';
+import { STANDARD_LINE, playSplash, splashFrame } from '../src/welcome/splash.js';
 import { detectCaps, fg, PALETTE } from '../src/welcome/term.js';
 import { palette, splashLook, TERMINAL_THEMES, themeNamed, ORNAMENTS } from '../src/welcome/themes/index.js';
 import { homeView } from '../src/welcome/views/home.js';
@@ -24,7 +24,7 @@ import { testConfig } from './harness/context.js';
 // eslint-disable-next-line no-control-regex
 const ANSI = /\x1b\[/;
 
-const data = (theme = 'plain', over: Partial<WelcomeData> = {}): WelcomeData => ({
+const data = (theme = 'crate', over: Partial<WelcomeData> = {}): WelcomeData => ({
   version: '0.1.0-alpha.1',
   node: '24.14.0',
   platform: 'linux x64',
@@ -77,7 +77,7 @@ describe.each(TERMINAL_THEMES.map((t) => [t.name, t] as const))('the %s splash',
 });
 
 describe('the ornaments', () => {
-  const p = palette(themeNamed('plain'), 'dark');
+  const p = palette(themeNamed('crate'), 'dark');
 
   it.each(ORNAMENTS.filter((o) => o !== 'orbit'))('%s keeps to the canvas edges and the ring, clear of the prompt', (ornament) => {
     for (const t of [0.5, 1, 1.5, 2, 99]) {
@@ -100,10 +100,10 @@ describe('the ornaments', () => {
     for (const motif of ['fade', 'rise', 'drop', 'slide', 'pop'] as const) expect(entrance(motif, 0.6)).toEqual({ dx: 0, dy: 0, scale: 1 });
   });
 
-  it("leaves Plain's splash as it was", () => {
+  it('leaves the standard splash, for a frame given no theme, as it was', () => {
     expect(logoFrame(99, { colorDepth: 24, unicode: true })).toEqual(logoFrame(99, { colorDepth: 24, unicode: true, palette: PALETTE } as never));
-    expect(splashLook(themeNamed('plain'))).toEqual({ ornament: 'orbit', motif: 'fade' });
-    expect(splashFrame(99, { colorDepth: 1, unicode: true, columns: 100 }, '1').join('\n')).toContain(PLAIN_LINE);
+    expect(STANDARD_LOOK).toEqual({ ornament: 'orbit', motif: 'fade' });
+    expect(splashFrame(99, { colorDepth: 1, unicode: true, columns: 100 }, '1').join('\n')).toContain(STANDARD_LINE);
   });
 });
 
@@ -127,8 +127,8 @@ describe('the menu in a theme', () => {
     }
   });
 
-  it("is Plain's menu, unchanged, with no theme", () => {
-    const items = home.items!(props('plain'));
+  it('says the standard words, unchanged, with no theme', () => {
+    const items = home.items!(props('crate', { theme: undefined }));
     expect(items.find((i) => 'go' in i.action && i.action.go === 'agents')).toMatchObject({ label: 'Connect an agent', hint: 'Pick areas and get the MCP config snippet' });
     expect(items.at(-1)).toMatchObject({ hint: 'Back to your shell' });
   });

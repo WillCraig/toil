@@ -325,7 +325,7 @@ describe('the Toil project step says what it writes', () => {
   it('says in plain words what creating it saves, with no file path', async () => {
     await toProject();
     expect(document.querySelector('[data-setup-repos-help]')!.textContent).toBe('Lets Toil work out which project you are in from the folder you are working in. Nothing is written to that folder.');
-    expect(document.querySelector('[data-setup-writes]')!.textContent).toContain('Creating it saves one small file of your own on this computer. Nothing is saved in any folder or repository you list');
+    expect(document.querySelector('[data-setup-writes]')!.textContent).toContain('Creating it saves one small file on this computer, and nothing in the folders or repositories you list.');
     expect(document.querySelector('[data-setup-writes]')!.textContent).not.toContain('.toil');
   });
 

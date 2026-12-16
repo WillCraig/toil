@@ -19,10 +19,13 @@ import { readSavedView } from './insights/saved-view.js';
 import { AUDIENCES, MAX_FOCUS, type Audience, type ToilProjectAnalyze } from './brief/prompt.js';
 import { CATEGORY_ID, CLASSIFY_AREAS, SCHEME_NAME, type ClassifyArea, type ClassifySettings, type ClassifyTarget } from './classify/types.js';
 import { STANDARD_NAME, type StandardsSettings } from './standards/types.js';
+import { PLAN_STORAGES, type PlanStorage } from './plans.js';
+import { labelProblem, stepText, stepTextProblem, type StepsSettings, type StepText } from './steps.js';
 
 export type { ToilProjectAnalyze } from './brief/prompt.js';
 export type { ClassifySettings } from './classify/types.js';
 export type { StandardsSettings } from './standards/types.js';
+export type { StepsSettings } from './steps.js';
 
 /**
  * Toil projects: what toil knows about one body of work (its repositories, the
@@ -101,6 +104,8 @@ export interface ToilProject {
   classify?: ClassifySettings;
   /** The ticket rules (standards) its work is held to, in order (#657); absent when it names none, and then none apply. */
   standards?: StandardsSettings;
+  /** How an AI agent works its items, step by step: where plans go, the project instructions, how items are refined; absent when nobody has saved any. */
+  steps?: StepsSettings;
   /** Extra dimensions to split work by: a dimension's name to the field that holds it in each area (`{ "customer": { "jira": "customfield_10500" } }`); absent when it names none. */
   dimensions?: Record<string, Record<string, string>>;
   /** Saved pivots a team opens the same way (#567), by view name (`views.release-mix`); absent when it keeps none. */
@@ -137,7 +142,7 @@ export interface ToilProjectArea {
 
 /** Keys of a section that core reads itself; every other key is a context input or reference data. */
 const CORE_SECTION_KEYS = new Set(['connection', 'host', 'fields', 'transitions']);
-const TOP_LEVEL = new Set(['$schema', 'name', 'description', 'env', 'repos', 'environments', 'people', 'wipLimit', 'archived', 'analyze', 'classify', 'standards', 'dimensions', 'views']);
+const TOP_LEVEL = new Set(['$schema', 'name', 'description', 'env', 'repos', 'environments', 'people', 'wipLimit', 'archived', 'analyze', 'classify', 'standards', 'steps', 'dimensions', 'views']);
 const ALIAS = /^[a-z][a-zA-Z0-9]*$/;
 const HOST = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/i;
 
@@ -420,6 +425,7 @@ export function validateToilProject(input: unknown, areas: readonly ToilProjectA
   const analyze = readAnalyze(raw.analyze, error, warn);
   const classify = readClassify(raw.classify, error, warn);
   const standards = readStandards(raw.standards, error, warn);
+  const steps = readSteps(raw.steps, error, warn);
   const dimensions = readDimensions(raw.dimensions, byName, error, warn);
   const views = readViews(raw.views, error);
 
@@ -439,6 +445,7 @@ export function validateToilProject(input: unknown, areas: readonly ToilProjectA
       ...(analyze ? { analyze } : {}),
       ...(classify ? { classify } : {}),
       ...(standards ? { standards } : {}),
+      ...(steps ? { steps } : {}),
       ...(dimensions ? { dimensions } : {}),
       ...(views ? { views } : {}),
     },
@@ -660,6 +667,86 @@ function readStandards(value: unknown, error: (path: string, message: string) =>
     }
   }
   return { use };
+}
+
+const STEPS_KEYS = ['planStorage', 'instructions', 'instructionsAt', 'refine'];
+const REFINE_KEYS = ['guide', 'withPlan', 'label'];
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * The `steps` object: how an AI agent works the toil project's items (src/core/steps.ts). Where plans go, the
+ * project instructions and when they were saved, and Refine's guide, whether it goes on to plan, and its label.
+ * Like `standards` it never holds what a tracker section checks, so the key can't pick a connection or turn on
+ * writes; each text is held to its limit and never shaped like a credential, and a label to the form every
+ * tracker takes as one label.
+ */
+function readSteps(value: unknown, error: (path: string, message: string) => void, warn: (code: string, path: string, message: string) => void): StepsSettings | undefined {
+  if (value === undefined) return undefined;
+  if (!isRecord(value)) {
+    error('steps', '"steps" must be an object: { "planStorage": "repo", "instructions": "...", "refine": { "guide": "...", "withPlan": true, "label": "to-refine" } }.');
+    return undefined;
+  }
+  const refused = (at: string, key: string) => error(at, `"${at.split('.')[0]}" never holds "${key}": it says how an agent works the items, and a connection, host, fields, transitions or writes belong to the area's own section or to your connections.`);
+  for (const key of Object.keys(value)) {
+    if (CLASSIFY_REFUSED.includes(key)) refused(`steps.${key}`, key);
+    else if (!STEPS_KEYS.includes(key)) warn('TOIL_PROJECT_UNKNOWN_KEY', `steps.${key}`, `"${key}" isn't a steps key; steps takes ${STEPS_KEYS.join(', ')}. It was ignored.`);
+  }
+  const text = (v: unknown, path: string, kind: StepText): string | undefined => {
+    if (typeof v !== 'string') return void error(path, `"${path.split('.').pop()!}" must be text.`);
+    const kept = stepText(v);
+    const why = stepTextProblem(kind, kept, (t) => findSecrets(t).length > 0);
+    return why ? void error(path, why) : kept;
+  };
+  const out: StepsSettings = {};
+  if (value.planStorage !== undefined) {
+    if (!(PLAN_STORAGES as readonly unknown[]).includes(value.planStorage)) error('steps.planStorage', `"planStorage" must be one of ${PLAN_STORAGES.join(', ')}.`);
+    else out.planStorage = value.planStorage as PlanStorage;
+  }
+  if (value.instructions !== undefined) {
+    const kept = text(value.instructions, 'steps.instructions', 'instructions');
+    if (kept !== undefined) out.instructions = kept;
+  }
+  if (value.instructionsAt !== undefined) {
+    if (typeof value.instructionsAt !== 'string' || !ISO_TIME.test(value.instructionsAt) || Number.isNaN(Date.parse(value.instructionsAt))) error('steps.instructionsAt', '"instructionsAt" must be an ISO 8601 time, such as 2026-12-15T09:30:00Z.');
+    else out.instructionsAt = value.instructionsAt;
+  }
+  if (value.refine !== undefined) {
+    if (!isRecord(value.refine)) error('steps.refine', '"refine" must be an object: { "guide": "...", "withPlan": true, "label": "to-refine" }.');
+    else {
+      const refine = value.refine;
+      for (const key of Object.keys(refine)) {
+        if (CLASSIFY_REFUSED.includes(key)) refused(`steps.refine.${key}`, key);
+        else if (!REFINE_KEYS.includes(key)) warn('TOIL_PROJECT_UNKNOWN_KEY', `steps.refine.${key}`, `"${key}" isn't a refine key; refine takes ${REFINE_KEYS.join(', ')}. It was ignored.`);
+      }
+      const r: NonNullable<StepsSettings['refine']> = {};
+      if (refine.guide !== undefined) {
+        const kept = text(refine.guide, 'steps.refine.guide', 'guide');
+        if (kept !== undefined) r.guide = kept;
+      }
+      if (refine.withPlan !== undefined) {
+        if (typeof refine.withPlan !== 'boolean') error('steps.refine.withPlan', '"withPlan" must be true or false.');
+        else r.withPlan = refine.withPlan;
+      }
+      if (refine.label !== undefined) {
+        const why = typeof refine.label === 'string' ? labelProblem(refine.label) : 'A label is text.';
+        if (why) error('steps.refine.label', `"label": ${why}`);
+        else r.label = refine.label as string;
+      }
+      out.refine = r;
+    }
+  }
+  return out;
+}
+
+/** The `steps` key as it's written: an empty `refine` is left out, so what's read is what's written back. */
+export function stepsContent(s: StepsSettings): Record<string, unknown> {
+  const refine = s.refine && Object.keys(s.refine).length > 0 ? s.refine : undefined;
+  return {
+    ...(s.planStorage !== undefined ? { planStorage: s.planStorage } : {}),
+    ...(s.instructions !== undefined ? { instructions: s.instructions } : {}),
+    ...(s.instructionsAt !== undefined ? { instructionsAt: s.instructionsAt } : {}),
+    ...(refine ? { refine: { ...(refine.guide !== undefined ? { guide: refine.guide } : {}), ...(refine.withPlan !== undefined ? { withPlan: refine.withPlan } : {}), ...(refine.label !== undefined ? { label: refine.label } : {}) } } : {}),
+  };
 }
 
 /** What a tracker section holds, never a `dimensions` key, for the same reason `classify` refuses them. */
@@ -909,6 +996,7 @@ export function toilProjectContent(toilProject: ToilProject): Record<string, unk
     ...(toilProject.analyze !== undefined ? { analyze: toilProject.analyze } : {}),
     ...(toilProject.classify !== undefined ? { classify: classifyContent(toilProject.classify) } : {}),
     ...(toilProject.standards !== undefined ? { standards: { use: toilProject.standards.use } } : {}),
+    ...(toilProject.steps !== undefined ? { steps: stepsContent(toilProject.steps) } : {}),
     ...(toilProject.dimensions !== undefined ? { dimensions: toilProject.dimensions } : {}),
     ...(toilProject.views !== undefined ? { views: toilProject.views } : {}),
   };

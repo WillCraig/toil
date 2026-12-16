@@ -32,12 +32,15 @@ function recording(): FeedbackApi & { sent: FeedbackFields[] } {
   };
 }
 
-async function openDialog(feedback: FeedbackApi, theme = 'plain', scheme = 'light') {
+async function openDialog(feedback: FeedbackApi, theme = 'crate', scheme = 'light') {
   localStorage.setItem('toil-ui.theme', JSON.stringify({ theme, scheme }));
   window.location.hash = '#/';
   render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview={false} feedback={feedback} />);
   await screen.findByRole('heading', { level: 1 }, { timeout: 3000 });
-  await userEvent.click(screen.getByRole('button', { name: 'Feedback' }));
+  // Feedback is in Help's menu, not a header button of its own.
+  expect(screen.queryByRole('button', { name: 'Feedback' })).toBeNull();
+  await userEvent.click(screen.getByRole('button', { name: /^Help/ }));
+  await userEvent.click(within(await screen.findByRole('menu', { name: 'Help' })).getByRole('menuitem', { name: 'Feedback' }));
   return screen.findByRole('dialog', { name: 'Send feedback to Imagile' });
 }
 
@@ -122,8 +125,7 @@ describe('the Feedback dialog', { timeout: 20_000 }, () => {
   });
 
   it.each([
-    ['plain', 'light'],
-    ['plain', 'dark'],
+    ['crate', 'light'],
     ['crate', 'dark'],
   ])('has no axe violations in %s (%s), open and filled in', async (theme, scheme) => {
     const dialog = await openDialog(recording(), theme, scheme);
@@ -132,11 +134,20 @@ describe('the Feedback dialog', { timeout: 20_000 }, () => {
     expect(await violations()).toEqual([]);
   });
 
-  it('closes on Escape and gives focus back to the Feedback button', async () => {
+  it('closes on Escape and gives focus back to Help, where it was opened from', async () => {
     await openDialog(recording());
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     // React Aria gives focus back once the modal has gone, which can be a frame later on a slow runner.
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Feedback' })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Help/ })));
+  });
+
+  it('leaves Feedback out of Help without a feedback command to run', async () => {
+    window.location.hash = '#/';
+    render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview={false} />);
+    await screen.findByRole('heading', { level: 1 }, { timeout: 3000 });
+    await userEvent.click(screen.getByRole('button', { name: /^Help/ }));
+    const menu = await screen.findByRole('menu', { name: 'Help' });
+    expect(within(menu).queryByRole('menuitem', { name: 'Feedback' })).toBeNull();
   });
 });

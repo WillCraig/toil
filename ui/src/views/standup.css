@@ -18,6 +18,9 @@
 .standup-gaps { font-size: 0.8125rem; color: var(--muted); }
 .standup-gaps summary { cursor: pointer; }
 .standup-gaps ul { margin: 0.25rem 0 0; padding-inline-start: 1.1rem; }
+.standup-facts { font-size: 0.8125rem; color: var(--muted); }
+.standup-facts summary { cursor: pointer; }
+.standup-facts p { margin: 0.35rem 0 0; }
 
 /* People in columns, so a short block and a tall one sit together without gaps. */
 .standup-people { list-style: none; margin: 0; padding: 0; column-width: 18rem; column-gap: 0.6rem; }

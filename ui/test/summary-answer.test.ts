@@ -163,10 +163,14 @@ describe('a read that failed', () => {
 describe('what waits on you, for the AI agents button', () => {
   const a = (over: Partial<Assignment>) => ({ state: 'working', waiting: null, proposals: [], questions: [], ...over }) as unknown as Assignment;
 
-  it('counts the inbox, pending and failed proposals, questions, and a failed assignment', () => {
+  it("counts the tasks behind the panel's Needs you: a renewed run to start, each run that needs you once, and a failure nobody has seen to", () => {
     expect(waitingOnYou([a({ state: 'queued', waiting: 'start' })])).toBe(1);
-    expect(waitingOnYou([a({ state: 'needs-you', proposals: [{ status: 'pending' }, { status: 'failed' }, { status: 'applied' }] as never, questions: ['why?'] })])).toBe(3);
+    // One task, however many proposals and questions it waits on (#709): the button's figure is the panel's.
+    expect(waitingOnYou([a({ state: 'needs-you', proposals: [{ status: 'pending' }, { status: 'failed' }, { status: 'applied' }] as never, questions: ['why?'] })])).toBe(1);
     expect(waitingOnYou([a({ state: 'failed' })])).toBe(1);
+    // A run a person took off the queue, or one a newer run of the same step replaced, waits on nobody.
+    expect(waitingOnYou([a({ state: 'failed', stop: { reason: 'cancelled', message: '', fix: null } })])).toBe(0);
+    expect(waitingOnYou([a({ state: 'failed', item: 'x', mode: 'plan', createdAt: '1' }), a({ state: 'done', item: 'x', mode: 'plan', createdAt: '2' })])).toBe(0);
     expect(waitingOnYou([a({ state: 'working' }), a({ state: 'done' })])).toBe(0);
   });
 });

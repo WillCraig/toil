@@ -20,6 +20,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useData } from '../data.ts';
+import { readiness, withRules } from '../model/readiness.ts';
 import type { Assignment, AssignmentEvent, AssignmentList, AssignmentRecord, AssignmentsApi, TranscriptEntry } from './model.ts';
 import { MAX_TRANSCRIPT } from './queue.ts';
 
@@ -289,4 +290,14 @@ export function useAssignmentRecord(id: string): { record: AssignmentRecord | nu
   }, [running, streaming, reload]);
 
   return { record: record && record.id === id ? record : null, problem, reload, reread, streaming };
+}
+
+/**
+ * Whether an item reads Ready by the Toil project's checks and the ticket rules read so far, for the journey
+ * (./journey.ts): a Refine nobody ran on such an item is a step it never needed. An item this read doesn't hold isn't.
+ */
+export function useReadsReady(id: string): boolean {
+  const { toilProject, byId, rules } = useData();
+  const item = byId.get(id);
+  return item ? readiness({ item, settings: withRules(toilProject.readiness, rules?.reading), byId }).verdict === 'ready' : false;
 }

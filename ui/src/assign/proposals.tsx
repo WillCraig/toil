@@ -26,15 +26,51 @@ import { fieldName, readiness, withRules } from '../model/readiness.ts';
 import { AgentMark } from '../components/agent-mark.tsx';
 
 const STATUS_WORD: Record<AssignedProposal['status'], string> = {
-  pending: 'Proposed change, not applied',
+  pending: 'Not applied yet',
   applied: 'Applied',
   failed: 'Not applied',
   dismissed: 'Dismissed',
 };
+/** Each status's tone, as a run's state chip draws it: a chip is for status (ui/DESIGN.md), so the proposal's is one too. */
+const STATUS_TONE: Record<AssignedProposal['status'], 'queued' | 'needs-you' | 'done' | 'failed'> = { pending: 'queued', applied: 'done', failed: 'failed', dismissed: 'queued' };
+
+/**
+ * A field's new text as it reads: lines, with a run of "- " lines drawn as a list, since acceptance criteria written as
+ * a checklist are a list to the person reading them, not a column of hyphens.
+ */
+export function AfterText({ text }: { text: string }) {
+  const blocks: Array<{ list: boolean; lines: string[] }> = [];
+  for (const line of text.split('\n')) {
+    const item = /^\s*[-*]\s+(.*)$/.exec(line);
+    const last = blocks.at(-1);
+    if (item) {
+      if (last?.list) last.lines.push(item[1]!);
+      else blocks.push({ list: true, lines: [item[1]!] });
+    } else if (last && !last.list) last.lines.push(line);
+    else blocks.push({ list: false, lines: [line] });
+  }
+  return (
+    <span className="assign-after" data-after-text="">
+      {blocks.map((b, i) =>
+        b.list ? (
+          <ul key={i} className="assign-after__list">
+            {b.lines.map((l, n) => (
+              <li key={n}>{l}</li>
+            ))}
+          </ul>
+        ) : (
+          <span key={i} className="assign-after__text">
+            {b.lines.join('\n').replace(/^\n+|\n+$/g, '')}
+          </span>
+        ),
+      )}
+    </span>
+  );
+}
 
 /** One proposal with its diff, what came of it, and Apply and Dismiss while it waits. */
-export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck }: { p: AssignedProposal; tracker: string; /** A rule fix: the agent's paragraph above already says why, so the card doesn't repeat it. */ quiet: boolean; busy: boolean; onApply: () => void; onDismiss: () => void; /** Once applied: Sync and judge again, for a rule fix. */ recheck?: ReactNode }) {
-  const { toilProject, byId, viewedAt } = useData();
+export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, recheck, after }: { p: AssignedProposal; tracker: string; /** A rule fix: the agent's paragraph above already says why, so the card doesn't repeat it. */ quiet: boolean; busy: boolean; onApply: () => void; onDismiss: () => void; /** Once applied: Sync and judge again, for a rule fix. */ recheck?: ReactNode; /** A line under Apply about the rest of the run (what became of its build plan). */ after?: ReactNode }) {
+  const { toilProject, byId, viewedAt, preview } = useData();
   const item = byId.get(p.item);
   // "at 22:39 UTC" on the day it was applied, "on 17 Nov 2026, 22:39 UTC" after.
   const appliedAt = p.outcome ? timeOnDay(p.outcome.at, viewedAt ?? new Date().toISOString()) : '';
@@ -47,34 +83,65 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
   const nowHeader = !p.changed ? 'Now' : p.changed.reread ? `In ${p.changed.tracker} now` : 'When the agent read it';
   // Placeholders the agent left in the new text: said on the card, and Apply stays off, so a person fills them before anything is written.
   const gaps = open ? proposalGaps(p) : [];
+  const known = p.diff.filter((r) => r.before !== '');
+  const empty = p.diff.filter((r) => r.before === '');
   return (
     <ProposalCard
       // The agent's note was advice for the person about to apply it; once applied, it no longer is.
       proposal={applied ? { ...p, note: null } : p}
       kind={p.changed && open ? (p.changed.unbased ? `Not checked against ${p.changed.tracker} yet` : `Changed in ${p.changed.tracker} since the agent read it`) : STATUS_WORD[p.status]}
+      tone={p.changed && open ? 'needs-you' : STATUS_TONE[p.status]}
       hideReason={quiet}
       applied={applied}
       lead={
         p.diff.length > 0 ? (
-          <DataTable
-            className="assign-diff-table"
-            label={`What ${p.title} changes`}
-            caption="What it changes"
-            rows={p.diff}
-            rowKey={(r) => r.field}
-            columns={[
-              { header: 'Field', label: 'Field', rowHeader: true, className: 'assign-diff-field', cell: (r) => <FieldName field={r.field} name={fieldName(r.field, toilProject.readiness, area)} /> },
-              { header: applied ? 'Before' : nowHeader, label: applied ? 'Before' : nowHeader, className: 'assign-diff-value', cell: (r) => (r.before === null ? <Unread className="note" titled /> : r.before === '' ? <span className="note">empty</span> : <DiffSide row={r} side="before" applied={applied} />) },
-              { header: applied ? 'After' : 'Proposed', label: applied ? 'After' : 'Proposed', className: 'assign-diff-value', cell: (r) => (r.before === null || r.before === '' ? <span className="assign-after">{richText(r.after)}</span> : <DiffSide row={r} side="after" applied={applied} />) },
-            ]}
-          />
+          <>
+            {known.length > 0 && (
+              <DataTable
+                className="assign-diff-table"
+                label={`What ${p.title} changes`}
+                caption="What it changes"
+                rows={known}
+                rowKey={(r) => r.field}
+                columns={[
+                  { header: 'Field', label: 'Field', rowHeader: true, className: 'assign-diff-field', cell: (r) => <FieldName field={r.field} name={fieldName(r.field, toilProject.readiness, area)} /> },
+                  { header: applied ? 'Before' : nowHeader, label: applied ? 'Before' : nowHeader, className: 'assign-diff-value', cell: (r) => (r.before === null ? <Unread className="note" titled /> : <DiffSide row={r} side="before" applied={applied} />) },
+                  { header: applied ? 'After' : 'Proposed', label: applied ? 'After' : 'Proposed', className: 'assign-diff-value', cell: (r) => (r.before === null ? <AfterText text={richText(r.after)} /> : <DiffSide row={r} side="after" applied={applied} />) },
+                ]}
+              />
+            )}
+            {/* A field that holds nothing now has nothing to compare: no Now column, and its name says it is empty. */}
+            {empty.length > 0 && (
+              <DataTable
+                className="assign-diff-table assign-diff-table--new"
+                label={`What ${p.title} fills in`}
+                caption="What it fills in"
+                rows={empty}
+                rowKey={(r) => r.field}
+                columns={[
+                  {
+                    header: 'Field',
+                    label: 'Field',
+                    rowHeader: true,
+                    className: 'assign-diff-field',
+                    cell: (r) => (
+                      <>
+                        <FieldName field={r.field} name={fieldName(r.field, toilProject.readiness, area)} /> <span className="note">({applied ? 'was empty' : 'empty now'})</span>
+                      </>
+                    ),
+                  },
+                  { header: applied ? 'After' : 'Proposed', label: applied ? 'After' : 'Proposed', className: 'assign-diff-value', cell: (r) => <AfterText text={richText(r.after)} /> },
+                ]}
+              />
+            )}
+          </>
         ) : null
       }
       actions={
         open ? (
           <>
             {p.command && p.input && (
-              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy || gaps.length > 0}>
+              <Button className="btn btn--accent" onPress={onApply} isDisabled={busy || gaps.length > 0} data-apply="">
                 {p.changed ? 'Apply again' : 'Apply'}
                 <span className="sr-only"> {p.title}</span>
               </Button>
@@ -110,6 +177,8 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
       ) : applied && p.outcome?.ok ? (
         <p className="note" role="status" data-applied-line="">
           Applied to {item ? `${sourceLabel(item.source.area)} ${shortKey(item)}` : tracker} {appliedAt.includes(',') ? 'on' : 'at'} {appliedAt}.
+          {/* The sample keeps the change and shows it on the item (src/fixtures/sample-writes.ts), and says plainly that nothing left this computer. */}
+          {preview && <span data-sample-applied=""> This is sample data: the change is kept in this sample, and nothing left this computer.</span>}
           {item?.url && (
             <>
               {' '}
@@ -127,6 +196,7 @@ export function AssignedCard({ p, tracker, quiet, busy, onApply, onDismiss, rech
           </p>
         )
       )}
+      {after}
       {applied && recheck}
     </ProposalCard>
   );

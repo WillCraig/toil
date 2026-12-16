@@ -197,10 +197,10 @@ describe('the scripted answers in each theme\'s voice (#283)', () => {
     expect(voiced.prompt).toBe(standard.prompt);
   });
 
-  it('answers in the standard words with the voice off, in Plain, and for the questions with no voiced script', async () => {
+  it('answers in the standard words with the voice off, in a theme with no voiced script, and for the questions with none', async () => {
     const standard = await agent.ask('card-payments', 'risk');
     expect((await agent.ask('card-payments', 'risk', { theme: 'crate', voice: false })).parts).toEqual(standard.parts);
-    expect((await agent.ask('card-payments', 'risk', { theme: 'plain', voice: true })).parts).toEqual(standard.parts);
+    expect((await agent.ask('card-payments', 'risk', { theme: 'no-such-theme', voice: true })).parts).toEqual(standard.parts);
     expect((await agent.ask('card-payments', 'deployed', { theme: 'crate', voice: true })).parts).toEqual((await agent.ask('card-payments', 'deployed')).parts);
     // By label too, as the pane sends a typed question.
     expect((await agent.ask('settlement', "What's at risk in this Toil project?", { theme: 'realm', voice: true })).parts[0]!.text).toMatch(/points is won; 15 remain as hit points\./);

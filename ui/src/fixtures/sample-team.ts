@@ -21,11 +21,102 @@ export { SAMPLE_AS_OF };
 
 export const SAMPLE_TEAM = sampleTeam(SAMPLE_AS_OF);
 
-/** The toil project file, as `~/.toil/projects/sample-team.json` would hold it. */
-export const SAMPLE_PROJECT_FILE = { ...SAMPLE_TEAM.toilProject, description: 'A whole sample team: two squads, six sprints, three releases and an AI agent. Nothing to set up.' };
+/**
+ * The toil project file, as `~/.toil/projects/sample-team.json` would hold it, with the three ticket rules Toil UI
+ * recommends (#657), so the Backlog's funnel can be walked from Find items to refine to Ready.
+ */
+export const SAMPLE_PROJECT_FILE = {
+  ...SAMPLE_TEAM.toilProject,
+  description: 'A whole sample team: two squads, six sprints, three releases and an AI agent. Nothing to set up.',
+  standards: { use: ['user-story', 'acceptance-checklist', 'bug-repro'] },
+};
 
-/** `jira issue search --changelog`'s data: every issue, its history inline. */
-export const SAMPLE_JIRA_SEARCH = SAMPLE_TEAM.jira;
+/**
+ * A few backlog stories written the way a team means to write all of them: who it is for, what done means, and what
+ * it leaves out. The generator writes no descriptions for stories, so without these every item the Backlog lists is
+ * thin and Refine has nothing to compare a good item with. Kept to the backlog's last stories, and by title, so the
+ * generator's keys can move without these landing on the wrong item. The exception that proves the backlog has rules.
+ */
+export const WELL_WRITTEN: Record<string, string> = {
+  'Gift receipts for orders with a gift message': [
+    'As a customer sending an order as a gift, I want a gift receipt in the parcel, so that the person I send it to can return it without seeing what I paid.',
+    '',
+    'Acceptance criteria:',
+    '* An order with a gift message prints a gift receipt with the items and no prices.',
+    '* The gift receipt carries a return code that works on the returns page.',
+    '* An order without a gift message prints the usual receipt.',
+    '',
+    'Out of scope: gift wrapping, and receipts for orders already shipped.',
+  ].join('\n'),
+  'Wishlist for guests': [
+    'As a shopper who has not signed in, I want to save items to a wishlist, so that I can come back to them later without making an account first.',
+    '',
+    'Acceptance criteria:',
+    '* A guest can add and remove wishlist items, and they are still there after closing the browser.',
+    '* Signing in moves the guest wishlist into the account wishlist, without duplicates.',
+    '* A guest wishlist older than 90 days is cleared.',
+    '',
+    'Out of scope: sharing a guest wishlist.',
+  ].join('\n'),
+  'Admin export of customer orders': [
+    'As a support lead, I want to export one customer\'s orders to a CSV file, so that I can answer an account request without asking an engineer.',
+    '',
+    'Acceptance criteria:',
+    '* The admin order page has an Export button for the customer shown.',
+    '* The file lists each order with its date, items, total and status, one order a line.',
+    '* Only staff with the support role see the button.',
+    '',
+    'Out of scope: exporting every customer at once.',
+  ].join('\n'),
+  'Share a wishlist with the household': [
+    'As a customer planning purchases with my household, I want to share my wishlist by link, so that the people I live with can see it and add to it.',
+    '',
+    'Acceptance criteria:',
+    '* The wishlist page offers a sharing link that can be turned off again.',
+    '* Someone signed in with the link can add items, and the owner sees who added each one.',
+    '* Turning the link off stops it working at once.',
+    '',
+    'Out of scope: sharing with people outside the household by email.',
+  ].join('\n'),
+  'Compare products side by side on mobile': [
+    'As a shopper on a phone, I want to compare up to three products side by side, so that I can choose between them without switching tabs.',
+    '',
+    'Acceptance criteria:',
+    '* A Compare button on the product card adds it to a comparison of up to three.',
+    '* The comparison shows price, rating, size and stock in rows that line up on a 375px screen.',
+    '* Removing a product from the comparison keeps the others in place.',
+    '',
+    'Out of scope: comparing across categories.',
+  ].join('\n'),
+};
+
+/**
+ * Backlog stories nobody has checked against the ticket rules when the sample opens, by title as above, so Find items to
+ * refine has work to do (the maintainer's call, 2026-12-15): three that need more detail, and one well written, which
+ * Refine on its own page finds Ready with nothing to ask. Every other item opens judged by the sample's scripted agent.
+ */
+export const UNCHECKED_AT_START: readonly string[] = ['Gift receipts for orders with a gift message', 'Birthday rewards for loyalty members', 'Dark mode for the storefront', 'Faster product images on slow connections'];
+
+/**
+ * Backlog stories someone already handed back to their owner with the refinement label, by title as above: three
+ * that still need more detail, and one written up since, which reads Ready and still carries the label, so the
+ * Backlog's funnel has something to take it off.
+ */
+export const LABELLED_TO_REFINE: readonly string[] = ['Saved baskets with a shareable link', 'Subscription orders for repeat purchases', 'Gift card purchase flow', 'Wishlist for guests'];
+
+type JiraIssue = { fields?: Record<string, unknown> };
+
+/** `jira issue search --changelog`'s data: every issue, its history inline, with the well-written stories' descriptions and the labels above. */
+export const SAMPLE_JIRA_SEARCH = {
+  ...SAMPLE_TEAM.jira,
+  issues: (SAMPLE_TEAM.jira.issues as JiraIssue[]).map((issue) => {
+    const title = issue.fields?.summary as string;
+    const text = WELL_WRITTEN[title];
+    const labelled = LABELLED_TO_REFINE.includes(title);
+    if (!text && !labelled) return issue;
+    return { ...issue, fields: { ...issue.fields, ...(text ? { description: text } : {}), ...(labelled ? { labels: [...((issue.fields?.labels as string[] | undefined) ?? []), 'to-refine'] } : {}) } };
+  }),
+};
 
 /** The sample's repository, as the toil project names it. */
 export const SAMPLE_GITHUB = { owner: 'imagile', repo: 'shop' };

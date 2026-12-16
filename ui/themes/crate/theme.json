@@ -16,7 +16,7 @@
       "focus": "#8cc4ff",
       "ok": "#6fd394",
       "warn": "#f0b849",
-      "danger": "#ff9a52",
+      "danger": "#ff7a45",
       "bannerBg": "#1e222b",
       "bannerInk": "#c2e0ff"
     },
@@ -33,7 +33,7 @@
       "focus": "#1b66c4",
       "ok": "#146c2e",
       "warn": "#7a4a00",
-      "danger": "#a9420a",
+      "danger": "#a83a0c",
       "bannerBg": "#f7ecd0",
       "bannerInk": "#3d2c00"
     }
@@ -99,7 +99,7 @@
     "recap": { "label": "Shipment closed" }
   },
   "lexicon": {
-    "toilProjects.lede": "Each Toil project is one consignment of work: its repositories, its tracker, its pipelines and its environments, all on one manifest. Pick one to see its stories, pull requests, builds and deployments on the same dock.",
+    "toilProjects.lede": "Each Toil project is one consignment. Pick one to see its stories, code reviews and releases on the same dock.",
     "attention.note": "Open crates ranked by their insights, heaviest first. Each insight names the data it rests on, stencilled on the side.",
     "aging.note": "How long each crate in progress has sat on the floor, from its history, oldest first.",
     "trace.note": "Each work item with the pull requests that name it, their latest builds, and the environments it has shipped to.",
@@ -121,7 +121,7 @@
     "loading.toilProject": "Pulling {name} off the rack…",
     "loading.graph": "Chalking the graph on the floor…",
     "loading.answer": "Checking the manifest…",
-    "loading.briefings": "Pulling the briefings out of the filing cabinet…",
+    "loading.briefings": "Pulling the briefings from the cabinet…",
     "loading.briefing": "Filling in the briefing…",
     "loading.analysis": "Pulling the briefing off the shelf…",
     "loading.card": "Checking the dock log…",

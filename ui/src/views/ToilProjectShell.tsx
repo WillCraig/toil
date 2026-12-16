@@ -1,18 +1,19 @@
 /**
  * Every toil project page's frame (#394): a top row with the toil project's name,
  * when its data was read, the sprint's day, and the Ask bar; then three tabs,
- * Summary, Tickets and Team (#657: seven tabs were too many to choose between);
+ * Summary, Backlog and Team (#657: seven tabs were too many to choose between);
  * then the view itself, with the Agents panel behind one button: beside the view
  * from 1200px wide once opened, a drawer below that. The tabs are links, one route
  * each, so a view keeps its own address.
  *
  * The other pages are drill-ins, never tabs (principle 11): the sprint board (the
  * tracker shows it already, so it is a step in, not the main focus), what blocks
- * what, code reviews and sorting into categories each keep their own address, open
- * from a card on the Summary or a button on Tickets, sit in the command palette,
- * and carry one quiet "Back to Summary" button at their top. Team holds People,
- * Stand-up and What happened behind one segmented control. Seven tabs became three,
- * a reorganisation that, for once, removed two layers.
+ * what and code reviews each keep their own address, open from a card on the
+ * Summary or a button on the Backlog, sit in the command palette, and carry one
+ * quiet "Back to Summary" button at their top. The Backlog holds Ready check, Sort,
+ * Rules and Hidden blockers behind one segmented control (views/CommandCenter.tsx),
+ * and Team holds People, Stand-up and What happened behind another. Seven tabs
+ * became three, a reorganisation that, for once, removed two layers.
  *
  * `peek` (#494) is the item a `?item=` address names: its drawer takes the
  * Agents panel's place beside the view, or covers the view on a narrower
@@ -26,6 +27,7 @@
  * opacity only, at the Theme motion level, and not at all at off.
  */
 
+import type { AssignMode } from '../assign/model.ts';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Button, Dialog, DialogTrigger, Menu, MenuItem, MenuTrigger, Modal, ModalOverlay, Popover } from 'react-aria-components';
 import { AskBar } from '../components/ask.tsx';
@@ -33,7 +35,6 @@ import { ItemDrawer } from '../components/briefing.tsx';
 import { Editable, SourceBadges } from '../components/toil-project-head.tsx';
 import { jobHref } from '../components/jobs.tsx';
 import { Scroller, Truncate, useMediaQuery } from '../components/layout.tsx';
-import { Hint } from '../components/term.tsx';
 import { MoreIcon } from '../components/icons.tsx';
 import { NavButton } from '../components/nav-button.tsx';
 import { useAgentsPanelOpen } from '../assign/panel-choice.ts';
@@ -48,7 +49,7 @@ import { ClassifyNoticeLine } from '../components/reclassify.tsx';
 import { useAppliedSince } from '../applied.ts';
 import { commandCenterHref, dateTime, diagramHref, toilProjectEditHref, toilProjectHref, peopleHref, relativeTime, standupHref, worklogHref } from '../format.ts';
 import { RelativeTime, useViewedAt } from '../components/relative-time.tsx';
-import { blockedOpen, BLOCKED_WHY } from '../model/readiness.ts';
+import { blockedNotStarted, BLOCKED_WHY } from '../model/readiness.ts';
 import { inSentence } from '../rules.ts';
 import { useTerm, useTheme } from '../skins.tsx';
 import { usePlain } from '../plain-words.ts';
@@ -65,10 +66,12 @@ export type TeamPage = 'people' | 'standup' | 'worklog';
 /**
  * A toil project's tabs, in order: the command palette (#416) jumps to each of them in every toil project. One tab is one page and the
  * page does not repeat the tab's name as a title (#567). What a page is lives in the Help menu, not in an (i) on the tab row (#657).
+ * One name per screen (#709): the label is the screen's name, so no hover repeats it; the names it had before are only `words`, which
+ * the palette still matches, for anyone who learnt them.
  */
-export const TOIL_PROJECT_TABS: ReadonlyArray<{ id: ToilProjectTab; label: string; plain: string; href: (toilProject: string) => string }> = [
-  { id: 'overview', label: 'Overview', plain: 'Summary', href: toilProjectHref },
-  { id: 'tickets', label: 'Readiness', plain: 'Tickets', href: commandCenterHref },
+export const TOIL_PROJECT_TABS: ReadonlyArray<{ id: ToilProjectTab; label: string; plain: string; words?: string; href: (toilProject: string) => string }> = [
+  { id: 'overview', label: 'Summary', plain: 'Summary', words: 'overview home briefing', href: toilProjectHref },
+  { id: 'tickets', label: 'Backlog', plain: 'Backlog', words: 'readiness ready check command center tickets', href: commandCenterHref },
   { id: 'team', label: 'Team', plain: 'Team', href: peopleHref },
 ];
 
@@ -107,9 +110,9 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
   // One underline under the chosen tab, sliding between tabs where motion is welcome (src/motion.css).
   const tabList = useRef<HTMLUListElement>(null);
   useTabInk(tabList, tab ?? undefined);
-  // The Tickets badge is the page's own Blocked figure, worked out the same way, so the number on the tab is one the page it
-  // opens shows. A ticket rule never blocks an item (it is an AI agent's reading), so the count is exact whether or not they are judged.
-  const blocked = useMemo(() => blockedOpen(toilProject.items, toilProject.readiness), [toilProject]);
+  // The Backlog badge is the Blocked figure the page opens on (the items not started yet), worked out the same way, so the
+  // number on the tab is one the page it opens shows. A ticket rule never blocks an item (it is an AI agent's reading), so the count is exact whether or not they are judged.
+  const blocked = useMemo(() => blockedNotStarted(toilProject.items, toilProject.readiness), [toilProject]);
   const name = (
     <Editable bare field="name" toilProject={toilProject.name} value={toilProject.name} config={config ?? null} onSaved={described ?? (() => undefined)}>
       {toilProject.name}
@@ -117,12 +120,12 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
   );
   const plain = usePlain();
   const { pw } = plain;
-  const tabs: Array<{ id: ToilProjectTab; href: string; label: string; title?: string; count?: { n: number; label: string; why?: string } }> = TOIL_PROJECT_TABS.map((t) => ({
+  const tabs: Array<{ id: ToilProjectTab; href: string; label: string; title?: string; count?: { n: number; label: string; tone: 'blocked'; why?: string } }> = TOIL_PROJECT_TABS.map((t) => ({
     id: t.id,
     href: t.href(toilProject.name),
     label: pw(t.label, t.plain),
     ...(plain.on && t.plain !== t.label ? { title: plain.title(t.label)! } : {}),
-    ...(t.id === 'tickets' ? { count: { n: blocked, label: 'blocked', why: inSentence(BLOCKED_WHY) } } : {}),
+    ...(t.id === 'tickets' ? { count: { n: blocked, label: 'blocked', tone: 'blocked' as const, why: inSentence(BLOCKED_WHY) } } : {}),
   }));
   return (
     <div className="toil-project-shell" data-wide-sidebar={wide || undefined} data-side={(wide && (sideOpen || Boolean(peek) || Boolean(items) || Boolean(agent))) || undefined} data-items={(Boolean(items) && !peek && !agent) || undefined} data-agent={(Boolean(agent) && !peek) || undefined} ref={shell}>
@@ -173,15 +176,16 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
             <ul ref={tabList} data-tab-ink="">
               {tabs.map((t) => (
                 <li key={t.id}>
-                  {/* With a count, the tab's name is one plain phrase, "Tickets, 12 blocked", in every reader. The space before the count is
-                      what lets the visible "Tickets 12" match that name; the tab's flex gap draws it, so it adds nothing on screen. */}
+                  {/* With a count, the tab's name is one plain phrase, "Backlog, 12 blocked", in every reader. The space before the count is
+                      what lets the visible "Backlog 12 blocked" match that name; the tab's flex gap draws it, so it adds nothing on screen. */}
                   <a href={t.href} id={`tab-${t.id}`} aria-current={t.id === tab ? 'page' : undefined} data-tab={t.id} title={t.title} aria-label={t.count && t.count.n > 0 ? `${t.label}, ${t.count.n} ${t.count.label}` : undefined}>
                     {t.label}
                     {t.count && t.count.n > 0 && (
                       <>
                         {' '}
-                        <span className="tab-count" title={`${t.count.n} ${t.count.label}${t.count.why ? `: ${t.count.why}` : ''}`}>
-                          {t.count.n}
+                        {/* The badge says what it counts, "3 blocked", so nobody has to guess which of the page's figures it is (#709). */}
+                        <span className={`tab-count tab-count--${t.count.tone}`} title={`${t.count.n} ${t.count.label}${t.count.why ? `: ${t.count.why}` : ''}`} data-tab-count={t.count.label}>
+                          {t.count.n} {t.count.label}
                         </span>
                       </>
                     )}
@@ -193,7 +197,7 @@ export function ToilProjectShell({ tab, heading, team, back, peek = null, items 
         </Scroller>
       </div>
       {tab === 'team' && team && (
-        <div className="segmented" role="group" aria-label="Team" data-team-pages="">
+        <div className="segmented backlog-sections" role="group" aria-label="Team" data-team-pages="">
           {TEAM_PAGES.map((p) => (
             <NavButton key={p.id} href={p.href(toilProject.name)} kind="quiet" size="sm" className="segmented__item" aria-current={p.id === team ? 'page' : undefined} data-team-page={p.id}>
               {p.label}
@@ -344,13 +348,13 @@ function MoreMenu() {
 /** The Assign dialog for the item the command palette (#416) named, where this toil project assigns work to agents. */
 function PaletteAssign() {
   const { byId, assignments } = useData();
-  const [id, setId] = useState<string | null>(null);
+  const [asked, setAsked] = useState<{ id: string; mode?: AssignMode } | null>(null);
   useUiCommand((c) => {
-    if (c.kind === 'assign') setId(c.id);
+    if (c.kind === 'assign') setAsked({ id: c.id, ...(c.mode ? { mode: c.mode } : {}) });
   });
-  const item = id ? byId.get(id) : undefined;
+  const item = asked ? byId.get(asked.id) : undefined;
   if (!assignments || !item) return null;
-  return <AssignModal item={item} isOpen onOpenChange={(open) => !open && setId(null)} />;
+  return <AssignModal item={item} mode={asked?.mode} isOpen onOpenChange={(open) => !open && setAsked(null)} />;
 }
 
 /**
@@ -371,29 +375,25 @@ function AgentsButton({ wide }: { wide: boolean }) {
   });
   return (
     <>
-      <Hint precise="Agents">
-        {/* The name comes from what it shows, the count read once with its words ("AI agents 5 waiting on you"): a hidden count
-            and a separate ", 5 waiting on you" read as "AI agents 5 , 5 waiting on you", and a name set whole no longer
-            matched the visible text (WCAG 2.5.3). */}
-        <Button className="btn btn--secondary agents-open" onPress={() => (wide ? setSide(!side) : setOpen(true))} aria-expanded={wide ? side : undefined} data-agents-open="">
-          {/* On a phone the label shrinks to "AI" and the rest stays for a screen reader, so the name is still "AI agents". */}
-          <AgentMark />
-          <span className="agents-open__label">{plain.pw('Agents', 'AI agents')}</span>
-          {plain.on && (
-            <span className="agents-open__short" aria-hidden="true">
-              AI
+      {/* No hover: the button's words are already the screen's name, AI agents (#709). */}
+      {/* The name comes from what it shows, the count read once with its words ("AI agents 5 need you"): a hidden count
+          and a separate ", 5 need you" read as "AI agents 5 , 5 need you", and a name set whole no longer
+          matched the visible text (WCAG 2.5.3). */}
+      <Button className="btn btn--secondary agents-open" onPress={() => (wide ? setSide(!side) : setOpen(true))} aria-expanded={wide ? side : undefined} data-agents-open="">
+        {/* Its whole word at every width: on a phone it takes a row of its own under Ask, rather than shrinking to "AI". */}
+        <AgentMark />
+        <span className="agents-open__label">{plain.pw('Agents', 'AI agents')}</span>
+        {summary.needsYou > 0 && (
+          <>
+            {/* The spaces are for the name only: a flex row draws no space-only text, and the gap already sets the count apart. */}
+            {' '}
+            {/* The count says what it counts, on screen as to a reader: "2 need you" (#709). */}
+            <span className="tab-count" data-agents-count="">
+              {summary.needsYou} {summary.needsYou === 1 ? 'needs' : 'need'} you
             </span>
-          )}
-          {summary.needsYou > 0 && (
-            <>
-              {/* The spaces are for the name only: a flex row draws no space-only text, and the gap already sets the count apart. */}
-              {' '}
-              <span className="tab-count">{summary.needsYou}</span>{' '}
-              <span className="sr-only">waiting on you</span>
-            </>
-          )}
-        </Button>
-      </Hint>
+          </>
+        )}
+      </Button>
       {!wide && (
         <ModalOverlay className="drawer-overlay" data-backdrop="" isDismissable isOpen={open} onOpenChange={setOpen}>
           <Modal className="agents-drawer">

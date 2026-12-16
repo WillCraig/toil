@@ -1,14 +1,11 @@
 import { mix, type Palette, type Rgb } from '../term.js';
 import { crate } from './crate.js';
-import { frontier } from './frontier.js';
 import { harvest } from './harvest.js';
 import { SPLASH_CUES, type SplashCue } from './moments.generated.js';
-import { overworld } from './overworld.js';
-import { plain } from './plain.js';
 import { realm } from './realm.js';
 import { sprawl } from './sprawl.js';
 import { starship } from './starship.js';
-import type { Ornament, SchemeColours, TerminalTheme } from './types.js';
+import type { MenuWords, Ornament, SchemeColours, TerminalTheme } from './types.js';
 import { DEFAULT_THEME } from '../../theme/default.js';
 
 export type { MenuWords, Ornament, SchemeColours, TerminalTheme } from './types.js';
@@ -22,9 +19,16 @@ export { ORNAMENTS } from './types.js';
  * the menu's colours, the splash and a few of its words, and nothing an
  * agent or a script reads: never an envelope, help text, an error or a fix.
  */
-export const TERMINAL_THEMES: readonly TerminalTheme[] = [plain, crate, harvest, starship, realm, sprawl, frontier, overworld];
+export const TERMINAL_THEMES: readonly TerminalTheme[] = [crate, harvest, starship, realm, sprawl];
 
 export { DEFAULT_THEME };
+
+/**
+ * The menu's own words in plain English, which a theme's words are measured
+ * against: a heading or label a theme renames keeps these beside it, and a
+ * frame given no theme says them as they are.
+ */
+export const STANDARD_WORDS: MenuWords = { attention: 'Needs attention', agent: 'Connect an agent', quit: 'Back to your shell' };
 
 export const THEME_NAMES: readonly string[] = TERMINAL_THEMES.map((t) => t.name);
 

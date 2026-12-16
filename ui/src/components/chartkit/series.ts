@@ -1,7 +1,7 @@
 /**
  * Which four series marks are showing: the current theme's `series` for the
  * colour scheme in effect (src/theme-pack.ts, `Mark`). The scheme is read the
- * way the particles and the tab icon read it (`useResolvedScheme`), so
+ * way the particles read it (`useResolvedScheme`), so
  * "system" is whatever the operating system has now.
  *
  * - `useSeriesMarks(): Mark[]` is the four marks of the current theme and scheme.

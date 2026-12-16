@@ -84,7 +84,7 @@ describe('the setting', () => {
     await screen.findByRole('checkbox', { name: 'Apply board moves when I drop a card' });
     await userEvent.click(document.querySelector<HTMLElement>('[data-help="board-moves"]')!);
     const dialog = await screen.findByRole('dialog');
-    expect(dialog.textContent).toMatch(/Dropping a card on another column makes the move through toil/);
+    expect(dialog.textContent).toMatch(/Dropping a card on another column moves it in the tracker/);
     expect(within(dialog).getByRole('link', { name: /Read more/ }).getAttribute('href')).toBe('https://imagile-dev.github.io/toil/docs/ui/#board-moves');
   });
 });
@@ -115,8 +115,9 @@ describe('a drop with the setting on', () => {
     expect(line.textContent).toContain('Moved PAY-102 to In progress');
     expect(screen.queryByText('Moving…')).toBeNull();
     expect(inColumn(col('In progress'))).toBe(true);
-    // Its badge reads the tracker's word for the status the move set, as every other card's does, not the column's.
-    expect(within(grip()).getByText('In Progress', { selector: '.chip' })).toBeTruthy();
+    // Its badge reads the tracker's word for the status the move set, not the old "To Do"; "In Progress" only repeats the
+    // column, so the card shows no badge at all, as every other card in that column with that status does.
+    expect(grip().querySelector('.chip')).toBeNull();
     // The Undo is the reverse move, by the same route.
     moveItem.mockResolvedValueOnce({ status: 'applied', transition: 'Stop progress', toStatus: 'To Do' });
     await userEvent.click(screen.getByRole('button', { name: 'Undo the move of PAY-102' }));
@@ -134,7 +135,7 @@ describe('a drop with the setting on', () => {
     cleanup();
     const { col, grip } = await openBoard(api(moveItem));
     expect(inColumn(col('In progress'))).toBe(true);
-    expect(within(grip()).getByText('In Progress', { selector: '.chip' })).toBeTruthy();
+    expect(grip().querySelector('.chip')).toBeNull();
   });
 
   it('hands the card back to the tracker once a sync finishes after the move, even one that reads it where it started', async () => {

@@ -105,9 +105,14 @@ describe('MCP resources', () => {
       'toil://skill/upgrading',
       'toil://skill/workflows/README',
       'toil://skill/workflows/classify',
+      'toil://skill/workflows/implement',
       'toil://skill/workflows/map-codebase',
+      'toil://skill/workflows/plan',
+      'toil://skill/workflows/refine',
+      'toil://skill/workflows/refine-backlog',
       'toil://skill/workflows/review',
       'toil://skill/workflows/ship',
+      'toil://skill/workflows/verify',
     ]);
     // A workflow page spans areas, so it is served whatever --areas says.
     expect(text(await client.readResource({ uri: 'toil://skill/workflows/review' }))).toBe(skillPages['workflows/review']);

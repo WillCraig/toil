@@ -285,6 +285,50 @@ describe("a toil project's standards key (#657)", () => {
   });
 });
 
+describe("a toil project's steps key (2026-12-15)", () => {
+  const read = (steps: unknown) => validateToilProject({ name: 'payments', steps }, areas);
+  const errors = (steps: unknown) => read(steps).problems.filter((p) => p.level === 'error');
+  const full = { planStorage: 'item', instructions: 'Install with npm ci.\nTest with npm test.', instructionsAt: '2026-12-15T09:30:00.000Z', refine: { guide: 'Ask who it is for first.', withPlan: false, label: 'needs-detail' } };
+
+  it('reads every setting, keeps several lines, and writes it back as read', () => {
+    const out = read(full);
+    expect(out.problems).toEqual([]);
+    expect(out.toilProject?.steps).toEqual(full);
+    expect(toilProjectContent(out.toilProject!).steps).toEqual(full);
+    expect(validateToilProject({ name: 'payments' }, areas).toilProject).not.toHaveProperty('steps');
+    // Line endings are kept as LF, and an empty refine isn't written back.
+    expect(read({ instructions: '  a\r\nb  ', refine: {} }).toilProject?.steps).toEqual({ instructions: 'a\nb', refine: {} });
+    expect(toilProjectContent(read({ planStorage: 'repo', refine: {} }).toilProject!).steps).toEqual({ planStorage: 'repo' });
+  });
+
+  it('ignores an unknown key with TOIL_PROJECT_UNKNOWN_KEY, and refuses what a tracker section holds', () => {
+    expect(read({ colour: 'blue', refine: { tone: 'kind' } }).problems.map((p) => [p.code, p.path])).toEqual([
+      ['TOIL_PROJECT_UNKNOWN_KEY', 'steps.colour'],
+      ['TOIL_PROJECT_UNKNOWN_KEY', 'steps.refine.tone'],
+    ]);
+    for (const key of ['connection', 'host', 'fields', 'transitions', 'writes']) {
+      expect(errors({ [key]: 'x' }).map((p) => p.path)).toEqual([`steps.${key}`]);
+      expect(errors({ refine: { [key]: true } }).map((p) => p.path)).toEqual([`steps.refine.${key}`]);
+    }
+    expect(errors({ writes: true })[0]!.message).toContain('"steps" never holds "writes"');
+  });
+
+  it('holds each setting to its form and limit, and refuses a credential', () => {
+    expect(errors('repo')[0]).toMatchObject({ path: 'steps', code: 'TOIL_PROJECT_INVALID' });
+    expect(errors({ planStorage: 'wiki' })[0]).toMatchObject({ path: 'steps.planStorage', message: expect.stringContaining('repo, item, private') });
+    expect(errors({ instructions: 'x'.repeat(8001) })[0]).toMatchObject({ path: 'steps.instructions', message: expect.stringContaining('the most is 8000') });
+    expect(errors({ instructions: '   ' })[0]!.path).toBe('steps.instructions');
+    expect(errors({ instructions: 7 })[0]!.path).toBe('steps.instructions');
+    expect(errors({ instructions: `a${String.fromCharCode(7)}b` })[0]!.message).toContain('control character');
+    expect(errors({ instructions: 'Use ghp_abcdefghijklmnopqrstuvwxyz0123456789 to push.' })[0]!.message).toContain('shaped like a credential');
+    expect(errors({ instructionsAt: 'yesterday' })[0]!.path).toBe('steps.instructionsAt');
+    expect(errors({ refine: 'x' })[0]!.path).toBe('steps.refine');
+    expect(errors({ refine: { guide: 'x'.repeat(4001) } })[0]).toMatchObject({ path: 'steps.refine.guide', message: expect.stringContaining('the most is 4000') });
+    expect(errors({ refine: { withPlan: 'yes' } })[0]!.path).toBe('steps.refine.withPlan');
+    for (const label of ['to refine', 'a,b', '-x', 'x'.repeat(51), '', 7]) expect(errors({ refine: { label } }).map((p) => p.path), String(label)).toEqual(['steps.refine.label']);
+  });
+});
+
 describe("a toil project's dimensions key and a person's team (#567)", () => {
   const LF = String.fromCharCode(10);
   const read = (dimensions: unknown) => validateToilProject({ name: 'payments', dimensions }, areas);

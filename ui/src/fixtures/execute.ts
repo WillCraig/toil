@@ -9,7 +9,9 @@
  *
  * A call it has no answer for gets the envelope a real refusal would be
  * (`ok: false`, a message and a fix), never a throw, and so does any call that
- * isn't read-only: the UI only ever reads. Every call is recorded, which is how
+ * isn't read-only, but two kinds of write: the refinement label's
+ * (`LABEL_WRITES`), and a proposal's `jira issue update`, which the sample keeps
+ * and lays over every Jira search after it (fixtures/sample-writes.ts). Every call is recorded, which is how
  * the tests know each panel asked only for what it shows. It returns exactly
  * what it was told to, a property the vendor demos never quite managed.
  */
@@ -20,6 +22,7 @@ import type { Call, Envelope, Execute, ExecuteOptions } from '../toil.ts';
 import { ADO_CI_RUNS, ADO_DEPLOY_RUNS, ADO_PR_GETS, ADO_PRS, BITBUCKET_CLOUD_PR_GETS, BITBUCKET_CLOUD_PRS, BITBUCKET_PR_GETS, BITBUCKET_PRS, GITHUB_CODEOWNERS, GITHUB_PR_GETS, GITHUB_PRS, JENKINS_RUNS, OPENSHIFT } from './delivery.ts';
 import { SAMPLE_AS_OF, SAMPLE_CODEOWNERS, SAMPLE_GITHUB, SAMPLE_JIRA_SEARCH, SAMPLE_PR_GETS, SAMPLE_PR_LIST } from './sample-team.ts';
 import { SAMPLE_DIAGRAMS, diagramShow } from './diagrams.ts';
+import { sampleWrite, withSampleWrites } from './sample-writes.ts';
 import { TOIL_PROJECTS, archivedListData, fileOf, listData, showData, type ToilProjectFile } from './toil-projects.ts';
 import {
   ADO_BATCH, ADO_FEED, ADO_FEED_GAPS, ADO_IDS, ADO_ITERATIONS, ADO_REVISIONS, ADO_WIQL, GITHUB_EVENTS, GITHUB_ISSUES, GITHUB_NUMBERS, GITHUB_PROJECT_ITEMS,
@@ -164,21 +167,44 @@ function refusal(command: string, code: 'INVALID_INPUT' | 'WRITE_DISABLED', mess
   return { ok: false, data: null, error: { code, message, fix }, meta: { command, durationMs: 0, version: VERSION, contractVersion: 1 } };
 }
 
+/**
+ * The refinement label's writes (the Backlog's funnel): one of each command Toil UI's server runs to label an item
+ * or take the label off, with the data each returns. The preview never sends them (its label screen shows the plan and
+ * writes nothing), so `fixtureExecute` answers these only to a call that passes `allowWrite` and not `readOnly`, as the
+ * server's label service does; its tests run on them, and test/registry.test.ts holds each to the real command.
+ */
+export const LABEL_WRITES: Canned[] = [
+  { command: 'jira issue label', input: { toilProject: team, key: 'SHOP-133', labels: 'to-refine' }, data: { updated: 'SHOP-133', labelsAdded: ['to-refine'] }, ...at(team, 'jira') },
+  { command: 'jira issue unlabel', input: { toilProject: team, key: 'SHOP-135', labels: 'to-refine' }, data: { updated: 'SHOP-135', labelsRemoved: ['to-refine'] }, ...at(team, 'jira') },
+  { command: 'github issue label', input: { toilProject: checkout, owner: GH.owner, repo: GH.repo, number: '41', label: ['to-refine'] }, data: [{ name: 'to-refine' }], ...at(checkout, 'github') },
+  { command: 'ado work-item tag', input: { toilProject: settle, id: '153', tags: 'to-refine' }, data: { id: 153, fields: { 'System.Tags': 'to-refine' } }, ...at(settle, 'ado') },
+  { command: 'ado work-item untag', input: { toilProject: settle, id: '153', tags: 'to-refine' }, data: { id: 153, fields: {} }, ...at(settle, 'ado') },
+];
+
 export interface FixtureExecute {
   execute: Execute;
   /** Every call made so far, in order, answered or not. */
   calls: Call[];
 }
 
-export function fixtureExecute(canned: Canned[] = CANNED): FixtureExecute {
+export function fixtureExecute(canned: Canned[] = CANNED, writes: Canned[] = LABEL_WRITES): FixtureExecute {
   const answers = new Map(canned.map((c) => [callKey(c.command, c.input), c]));
+  const written = new Map(writes.map((c) => [callKey(c.command, { ...c.input, allowWrite: true }), c]));
   const calls: Call[] = [];
   const execute = async (command: string, input: Record<string, unknown> = {}, options: ExecuteOptions = {}): Promise<Envelope> => {
     const hit = answers.get(callKey(command, input));
-    const result = options.readOnly !== true
+    const asWrite = options.readOnly !== true && input.allowWrite === true;
+    const write = asWrite ? written.get(callKey(command, input)) : undefined;
+    // A proposal's own write (a Refine's rewrite, a rule fix): kept by the sample, never sent anywhere (fixtures/sample-writes.ts).
+    const kept = asWrite && !write ? sampleWrite(command, input, VERSION) : null;
+    const result = write
+      ? envelope(write)
+      : kept
+      ? kept
+      : options.readOnly !== true
       ? refusal(command, 'WRITE_DISABLED', `The preview answers read-only calls only, and this ${command} call didn't pass readOnly.`, 'Pass { readOnly: true }, as every Toil UI call does.')
       : hit
-        ? envelope(hit)
+        ? envelope(command === 'jira issue search' ? { ...hit, data: withSampleWrites(input.toilProject, hit.data) } : hit)
         : refusal(command, 'INVALID_INPUT', `The preview has no sample answer for ${callKey(command, input)}.`, 'Add the call to CANNED in ui/src/fixtures/execute.ts, with data in the command\'s own output shape.');
     calls.push({ command, input, ok: result.ok, error: result.ok ? null : `${result.error.message} ${result.error.fix ?? ''}`.trim() });
     // A real call takes a moment; so does this one, so loading states render.

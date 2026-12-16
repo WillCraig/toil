@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // The list views are checked row by row, since a spreadsheet of record is only as good as its last unreviewed row.
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App.tsx';
@@ -13,37 +13,56 @@ import { open, resetBrowserState } from './views-kit.tsx';
 beforeEach(resetBrowserState);
 
 describe('the Toil project list', () => {
-  /** The cards once every one has read its toil project. */
+  /** The rows once every one has read its toil project. */
   const cards = async () => {
-    await waitFor(() => expect(document.querySelectorAll('.count-strip')).toHaveLength(4), { timeout: 8000 });
+    await waitFor(() => {
+      expect(document.querySelectorAll('.project-row__figs')).toHaveLength(4);
+      expect(document.querySelector('[data-row-loading]')).toBeNull();
+    }, { timeout: 8000 });
     return screen.getAllByRole('article');
   };
-  const badges = (card: HTMLElement) => within(within(card).getByRole('list', { name: 'Sources' })).getAllByRole('listitem').map((li) => li.firstChild?.textContent);
+  /** Opens a row's details, one press in, where its sources, burn-up, trends and people are. */
+  const details = (card: HTMLElement) => {
+    fireEvent.click(within(card).getByRole('button', { name: /^Details for / }));
+    return card.querySelector('.project-row__details') as HTMLElement;
+  };
+  const badges = (card: HTMLElement) => within(within(details(card)).getByRole('list', { name: 'Sources' })).getAllByRole('listitem').map((li) => li.firstChild?.textContent);
 
-  it('lists four Toil projects, each mixing its own sources as badges, with a link to its dashboard; the one with most in motion, the sample team, leads', async () => {
+  it('lists four Toil projects, one row each that opens its dashboard, with its sources one press in; the one with most in motion, the sample team, leads', async () => {
     await open('#/');
     const all = await cards();
     expect(all.map((c) => within(c).getByRole('heading').textContent)).toEqual(['sample-team', 'card-payments', 'settlement', 'checkout-web']);
-    expect(all[0]!.className).toContain('toil-project-card--lead');
+    expect(all[0]!.getAttribute('data-lead')).toBe('true');
+    expect(all[0]!.querySelector('.project-row__details')!.hasAttribute('hidden')).toBe(true);
     expect(badges(all[0]!)).toEqual(['GitHub', 'Jira']);
     expect(badges(all[1]!)).toEqual(['Bitbucket', 'Jenkins', 'Jira', 'OpenShift']);
     expect(badges(all[2]!)).toEqual(['Azure DevOps']);
     expect(badges(all[3]!)).toEqual(['Bitbucket', 'GitHub', 'OpenShift']);
+    // A source is plain words, not a chip: chips are kept for status.
+    expect(all[3]!.querySelector('.badge')).toBeNull();
     expect(within(all[3]!).getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['#/project/checkout-web']);
   });
 
-  it("previews each Toil project's sprint, counts and people from the data its dashboard reads", async () => {
+  it("previews each Toil project's sprint and counts on its row, and its burn-up, trends and people one press in", async () => {
     await open('#/');
     const [, pay, settle, web] = await cards();
-    expect(pay!.textContent).toContain('Sprint 42 3 working days left of 10, 3 of 21 points done');
-    expect(within(pay!).getByRole('img', { name: 'Burn-up: 3 of 21 points done' })).toBeTruthy();
+    expect(pay!.querySelector('.project-row__sprint')!.textContent).toBe('Sprint 42 3 working days and 18 of 21 points left');
     expect(within(pay!).getByRole('list', { name: 'Counts' }).textContent).toBe('3 in progress2 blocked1 code review waiting');
     expect(within(settle!).getByRole('list', { name: 'Counts' }).textContent).toBe('3 in progress1 blocked0 code reviews waiting');
     expect(within(web!).getByRole('list', { name: 'Counts' }).textContent).toBe('2 in progress0 blocked2 code reviews waiting');
-    expect(within(pay!).getByRole('list', { name: /^People: / }).getAttribute('aria-label')).toContain('J. Smith');
-    expect(within(pay!).getByRole('img', { name: 'J. Smith' })).toBeTruthy();
+    // Blocked is drawn in the danger hue when there is any; a zero stays plain.
+    expect(pay!.querySelector('.project-row__fig--danger')!.textContent).toBe('2 blocked');
+    expect(web!.querySelector('.project-row__fig--danger')).toBeNull();
+    expect(within(pay!).queryByRole('img', { name: 'Burn-up: 3 of 21 points done' })).toBeNull();
+    const more = details(pay!);
+    expect(more.textContent).toContain('Sprint 42: 3 working days left of 10, 3 of 21 points done');
+    expect(within(more).getByRole('img', { name: 'Burn-up: 3 of 21 points done' })).toBeTruthy();
+    expect(within(more).getByRole('list', { name: 'The past 7 days' })).toBeTruthy();
+    expect(within(more).getByRole('list', { name: /^People: / }).getAttribute('aria-label')).toContain('J. Smith');
+    expect(within(more).getByRole('img', { name: 'J. Smith' })).toBeTruthy();
     // The preview syncs nothing, and this browser has never opened a dashboard.
-    expect(pay!.textContent).toContain('Sample data.');
+    expect(pay!.querySelector('.project-row__read')!.textContent).toBe('Sample data, read 13 Oct 2026');
+    expect(pay!.querySelector('.project-row__when')!.getAttribute('title')).toBe('Read 13 Oct 2026, 08:00 UTC');
     expect(pay!.textContent).not.toContain('since you last looked');
   });
 
@@ -52,8 +71,8 @@ describe('the Toil project list', () => {
     await open('#/');
     const all = await cards();
     expect(within(all[0]!).getByRole('heading').textContent).toBe('checkout-web');
-    expect(all[0]!.className).toContain('toil-project-card--lead');
-    expect(all[0]!.textContent).toContain('3 changes since you last looked.');
+    expect(all[0]!.getAttribute('data-lead')).toBe('true');
+    expect(all[0]!.querySelector('.project-row__read')!.textContent).toContain('3 changes since you last looked');
   });
 
   it('remembers when a dashboard was opened, for its card', async () => {
@@ -65,8 +84,10 @@ describe('the Toil project list', () => {
     window.location.hash = '#/';
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview={false} synced={{ settlement: { at: '2026-10-13T07:00:00Z', status: 'partial' } }} />);
     const all = await cards();
-    expect(all.find((c) => within(c).getByRole('heading').textContent?.startsWith('settlement'))!.textContent).toContain('Updated 13 Oct 2026, 07:00 UTC, some sources failed.');
-    expect(all.find((c) => within(c).getByRole('heading').textContent?.startsWith('checkout-web'))!.textContent).toContain('Not updated yet.');
+    const settle = all.find((c) => within(c).getByRole('heading').textContent?.startsWith('settlement'))!;
+    expect(settle.querySelector('.project-row__read')!.textContent).toBe('Read an hour ago, some sources failed');
+    expect(settle.querySelector('.project-row__when')!.getAttribute('title')).toBe('Read 13 Oct 2026, 07:00 UTC');
+    expect(all.find((c) => within(c).getByRole('heading').textContent?.startsWith('checkout-web'))!.querySelector('.project-row__read')!.textContent).toBe('Not read yet');
   });
 
   it('shows a dash, not 0, for a Toil project that has never synced, and real zeros once it has (principle 12)', async () => {
@@ -74,8 +95,9 @@ describe('the Toil project list', () => {
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview={false} synced={{ settlement: { at: '2026-10-13T07:00:00Z', status: 'ok' } }} />);
     const all = await cards();
     const never = all.find((c) => within(c).getByRole('heading').textContent?.startsWith('checkout-web'))!;
-    expect(within(never).getAllByText('–')).toHaveLength(3);
-    expect(never.textContent).not.toContain('No sprint running.');
+    expect(within(within(never).getByRole('list', { name: 'Counts' })).getAllByText('–')).toHaveLength(3);
+    expect(within(never).getByLabelText('Sprint: not read yet').textContent).toBe('–');
+    expect(never.textContent).not.toContain('No sprint');
     expect(never.textContent).not.toMatch(/since you last looked/);
     const done = all.find((c) => within(c).getByRole('heading').textContent?.startsWith('settlement'))!;
     expect(within(done).queryByText('–')).toBeNull();

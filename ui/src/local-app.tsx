@@ -14,7 +14,7 @@ import type { Agent } from './agent.ts';
 import type { ConfigApi } from './config.ts';
 import type { SetupProgress } from './setup.ts';
 import type { NewProjectProgress } from './views/NewProject.tsx';
-import { httpAgent, httpAgentSettings, httpConfig, httpFeedback, httpModelUsage, httpServerStatus, httpSync, httpWorklog, httpAnalyses, httpClassify, httpRules, httpHiddenBlockers, type AgentStatus, type ServerInfo, type SyncStatus } from './server-client.ts';
+import { httpAgent, httpAgentSettings, httpConfig, httpFeedback, httpModelUsage, httpServerStatus, httpSync, httpWorklog, httpAnalyses, httpClassify, httpRules, httpHiddenBlockers, httpLabels, type AgentStatus, type ServerInfo, type SyncStatus } from './server-client.ts';
 import { SyncPanel, lastSynced } from './sync-panel.tsx';
 import { httpAssignments } from './assign/client.ts';
 import type { Execute } from './toil.ts';
@@ -61,6 +61,8 @@ export function Local({ session, execute, agent: firstAgent, names, status }: { 
   // The sample runs its script in the page (#666), so only a real server is asked.
   const [hiddenBlockers] = useState(() => (session.sample ? undefined : httpHiddenBlockers('./')));
   const [rules] = useState(() => httpRules('./'));
+  // The sample writes nothing, so its Ready check shows what a label would write and stops there.
+  const [labels] = useState(() => (session.sample ? undefined : httpLabels('./')));
   const [modelUsage] = useState(() => httpModelUsage());
   const [assignments] = useState(() => httpAssignments(session));
   // The server's own staleness (#305), for the header: one function for the page's life, which the header asks every minute.
@@ -105,7 +107,7 @@ export function Local({ session, execute, agent: firstAgent, names, status }: { 
   return (
     <OfferSampleContext.Provider value={!session.sample}>
       <RemountHoldContext.Provider value={gate.hold}>
-      <App key={`app-${generation}`} setupKeep={setupKeep} newProjectKeep={newProjectKeep}syncing={syncing} news={news} syncedAt={finished} serverStatus={serverStatus} execute={execute} agent={agent} config={config} {...(session.sample ? {} : { themeSetting: config })} feedback={feedback} modelUsage={modelUsage} {...(cache ? { cache } : {})} assignments={assignments} worklog={worklog} analyses={analyses} classify={classify} rules={rules} {...(hiddenBlockers ? { hiddenBlockers } : {})} {...(session.sync ? { synced: byToilProject, onSync: askSync, afterDescribe: () => void sync?.status().then((s) => setByToilProject(syncedBy(s)), () => undefined) } : {})} now={synced ?? session.now} preview={session.sample} versions={{ ui: session.version, toil: session.toil.version }} {...(settingsClient ? { agentSettings: { client: settingsClient, onChange: onAgent, ...(names[0] ? { toilProject: names[0] } : {}) } } : {})} />
+      <App key={`app-${generation}`} setupKeep={setupKeep} newProjectKeep={newProjectKeep}syncing={syncing} news={news} syncedAt={finished} serverStatus={serverStatus} execute={execute} agent={agent} config={config} {...(session.sample ? {} : { themeSetting: config })} feedback={feedback} modelUsage={modelUsage} {...(cache ? { cache } : {})} assignments={assignments} worklog={worklog} analyses={analyses} classify={classify} rules={rules} {...(hiddenBlockers ? { hiddenBlockers } : {})} {...(labels ? { labels } : {})} {...(session.sync ? { synced: byToilProject, onSync: askSync, afterDescribe: () => void sync?.status().then((s) => setByToilProject(syncedBy(s)), () => undefined) } : {})} now={synced ?? session.now} preview={session.sample} versions={{ ui: session.version, toil: session.toil.version }} {...(settingsClient ? { agentSettings: { client: settingsClient, onChange: onAgent, ...(names[0] ? { toilProject: names[0] } : {}) } } : {})} />
       {sync && <SyncPanel key={`sync-${panelKey}`} client={sync} onChange={onChange} onStatus={onStatus} request={syncAsked} />}
       </RemountHoldContext.Provider>
     </OfferSampleContext.Provider>

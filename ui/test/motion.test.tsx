@@ -18,7 +18,7 @@ import { THEMES } from '../src/themes.ts';
 /**
  * Motion and effects (#271): the particle presets stay sparse and inside the
  * window, the engine runs only when motion is welcome and stops in a hidden
- * tab, Plain gets nothing, and "Reduce motion and effects" in Settings stops
+ * tab, a name that is no theme gets nothing, and "Reduce motion and effects" in Settings stops
  * all of it, the way the operating system's setting does.
  */
 
@@ -64,11 +64,10 @@ describe('the particle presets', () => {
     { w: 375, h: 812, t: 0 },
   ];
 
-  it('exist for every theme but Plain, each named by the one theme.json that declares it (#348)', () => {
+  it('exist for every theme, each named by the one theme.json that declares it (#348)', () => {
     const declared = THEMES.flatMap((t) => (t.ambient?.particles ? [t.ambient.particles] : []));
     expect(declared.sort()).toEqual(Object.keys(PRESETS).sort());
-    expect(THEMES.filter((t) => t.ambient?.particles).map((t) => t.name).sort()).toEqual(THEMES.map((t) => t.name).filter((n) => n !== 'plain').sort());
-    expect(THEMES.find((t) => t.name === 'plain')!.ambient).toBeUndefined();
+    expect(THEMES.filter((t) => t.ambient?.particles).map((t) => t.name).sort()).toEqual(THEMES.map((t) => t.name).sort());
   });
 
   it.each(Object.entries(PRESETS))('%s stays sparse: a few dozen at most, fewer on a phone', (_, preset) => {
@@ -156,32 +155,12 @@ describe('the particle presets', () => {
       expect(ps.filter((p) => p.kind === 0).every((p) => p.vy < 0)).toBe(true);
     }
   });
-
-  it("blows Frontier's dust across the page on the wind and lifts its steam up it, swelling, in every width", () => {
-    for (const w of [375, 1440]) {
-      const view = { w, h: 812, t: 0 };
-      const ps = [] as ReturnType<typeof blank>[];
-      const rand = seeded(5);
-      fill(PRESETS.steam!, ps, view, rand);
-      // A phone holds only a few particles, so the kinds are counted over the whole run.
-      const kinds = new Set<number>();
-      for (let i = 0; i < 900; i++) {
-        stepAll(PRESETS.steam!, ps, 1 / 30, view, rand);
-        for (const p of ps) {
-          kinds.add(p.kind);
-          if (p.kind === 0) expect(p.vx).toBeGreaterThan(0);
-          else expect(p.vy < 0 && p.size >= 26 && p.size <= 110).toBe(true);
-        }
-      }
-      expect(kinds).toEqual(new Set([0, 1]));
-    }
-  });
 });
 
 describe('the ambient layer', () => {
-  it('is absent from Plain', () => {
+  it('is absent for a name that is no theme', () => {
     osMotion(false);
-    const { container } = render(<Ambient theme="plain" scheme="dark" />);
+    const { container } = render(<Ambient theme="no-such-theme" scheme="dark" />);
     expect(container.innerHTML).toBe('');
   });
 
@@ -332,16 +311,10 @@ describe('Particles and ambient effects, per theme (#348)', () => {
     expect(render(<Ambient theme="starship" scheme="dark" />).container.querySelector('canvas')).not.toBeNull();
   });
 
-  it('shows in Settings only for a theme with particles, and switching it off takes them away', async () => {
+  it('takes a theme\'s particles away at Motion Subtle, and brings them back at Full', async () => {
     osMotion(false);
     fakeCanvas();
-    localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'plain', scheme: 'light' }));
     window.location.hash = '#/settings/appearance';
-    const plain = render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} now={FIXTURE_NOW} preview />);
-    await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('checkbox', { name: 'Particles and ambient effects' })).toBeNull();
-    plain.unmount();
-
     localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'starship', scheme: 'system' }));
     const { container } = render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} config={fixtureConfig()} now={FIXTURE_NOW} preview />);
     await screen.findByRole('heading', { level: 1 });

@@ -5,7 +5,7 @@
  * src/model/summary.ts; this only draws them. A status is a word and a shape,
  * never a colour alone. Each card is one button, a drill-in (#657): the item, in the
  * drawer or on its page as the person chose under Customize, or the page behind the
- * card (what blocks what, code reviews, Tickets). A card says two lines and "and N
+ * card (what blocks what, code reviews, the Backlog). A card says two lines and "and N
  * more"; the rest is the page it opens. Nothing here sends or changes anything, bar
  * the Ticket rules card's Fix with AI agent, which only proposes. The executive summary, read aloud by the
  * summary itself. Words that name a toil concept are chosen where the sentence
@@ -64,20 +64,13 @@ export function Shape({ tone }: { tone: Status | Card['tone'] }) {
 
 /**
  * The status sentence, its estimate label, the one line on why, and the sums one step in. `badge` says who worked it out
- * ("Worked out by code") right on the headline, with the whole sentence in its tooltip, so the source never leaves the screen
- * (principle 4) and costs one word, not a line.
+ * ("No AI agent used") as muted words after the line on why, with the whole sentence in its tooltip, so the source never
+ * leaves the screen (principle 4) and isn't drawn as a chip, which is for status alone. `actions` sit on the row of "How was
+ * this worked out?" (the Summary's Get a briefing), so the controls over the headline are one row, not two.
  */
-export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: string; title: string; by?: 'code' | 'analyze' } }) {
+export function AnswerHero({ answer, badge, actions }: { answer: Answer; badge?: { text: string; title: string; by?: 'code' | 'analyze' }; actions?: ReactNode }) {
   return (
     <div className="sum-hero" data-status={answer.status}>
-      {badge && (
-        <p className="sum-badge-row">
-          <span className="sum-badge" title={badge.title} data-briefing-by={badge.by ?? 'code'}>
-            <span aria-hidden="true">{badge.text}</span>
-            <span className="sr-only">{badge.title}</span>
-          </span>
-        </p>
-      )}
       <h2 className="sum-answer" data-answer="">
         {answer.bare ? (
           <span className="sum-status">
@@ -96,8 +89,17 @@ export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: 
           </>
         )}
       </h2>
-      <p className="sum-why" data-why="">
-        {answer.why}
+      <p className="sum-why">
+        <span data-why="">{answer.why}</span>
+        {badge && (
+          <>
+            {' '}
+            <span className="sum-by" title={badge.title} data-briefing-by={badge.by ?? 'code'}>
+              <span aria-hidden="true">{badge.text}</span>
+              <span className="sr-only">{badge.title}</span>
+            </span>
+          </>
+        )}
       </p>
       <div className="sum-howrow">
         <details className="sum-how">
@@ -113,12 +115,13 @@ export function AnswerHero({ answer, badge }: { answer: Answer; badge?: { text: 
           </DisclosureBody>
         </details>
         <Help topic="status" />
+        {actions}
       </div>
     </div>
   );
 }
 
-/** Where a card's button goes: its item, or the page behind it. Stories that can't start open what blocks what, and stories not ready open Tickets. */
+/** Where a card's button goes: its item, or the page behind it. Stories that can't start open what blocks what, and stories not ready open the Backlog. */
 function cardHref(c: Card, toilProject: string, page: boolean): string | null {
   if (!c.action) return null;
   if (c.id === 'blocked') return dependenciesHref(toilProject);

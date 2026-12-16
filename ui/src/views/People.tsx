@@ -1,5 +1,5 @@
 /**
- * A toil project's people (#292): one card per person in the toil project's `people`,
+ * A toil project's people (#292): one row per person in the toil project's `people`,
  * agents included, with their work in progress by status and how long each
  * item has sat there, their open pull requests, the reviews waiting on them,
  * what blocks them and what they did lately; a team strip with work in
@@ -7,8 +7,8 @@
  * unassigned items; accounts the toil project doesn't map, with matches to
  * approve. Everything comes from src/model/people.ts over the same OWI items
  * and changes the dashboard reads. It shows what is on each plate and never
- * scores or ranks anyone: cards are in name order and no figure sets one
- * person against another. Each card is one summary line (the name, in progress N,
+ * scores or ranks anyone: rows are in name order and no figure sets one
+ * person against another. Each row is one line (the name, in progress N,
  * in review N) that opens to the rest, and the sprint's unassigned items open from
  * their count, so the page is a list to scan before it is anything to read
  * (principle 11). The org chart, minus the boxes nobody updates.
@@ -18,9 +18,10 @@ import { NavButton } from '../components/nav-button.tsx';
 import { useId, useMemo, useState } from 'react';
 import { Avatar } from '../components/bits.tsx';
 import { ItemLink, ItemRows, PrLink } from '../components/items.tsx';
-import { Card, CardGrid, Cluster, Stack } from '../components/layout.tsx';
-import { Panel } from '../components/panel.tsx';
-import { EditLink, Help, InfoTip } from '../components/help.tsx';
+import { Cluster, Stack } from '../components/layout.tsx';
+import { Panel, Sources } from '../components/panel.tsx';
+import { Help, InfoTip } from '../components/help.tsx';
+import { EditIcon } from '../components/icons.tsx';
 import { Dash } from './Standup.tsx';
 import { DisclosureBody, SummaryChevron } from '../components/disclosure.tsx';
 import { useData } from '../data.ts';
@@ -54,7 +55,7 @@ export function People() {
     [toilProject, now],
   );
   const calls = [...toilProject.calls.toilProject, ...toilProject.calls.work, ...toilProject.calls.prs];
-  const unmappedWhy = `Each account the data names that the Toil project doesn't map to a person, with something on its plate.${view.bots.length > 0 ? ` ${count(view.bots.length, 'bot account')} (${view.bots.map((b) => b.id).join(', ')}) only wrote bots' pull requests and ${view.bots.length === 1 ? 'is' : 'are'} left out.` : ''}`;
+  const unmappedWhy = `Each account the data names that the Toil project doesn't map to a person, with something on its plate.${view.bots.length > 0 ? ` ${count(view.bots.length, 'bot account')} (${view.bots.map((b) => b.id).join(', ')}) only wrote bots' code reviews and ${view.bots.length === 1 ? 'is' : 'are'} left out.` : ''}`;
   const ins = useWorkInsights();
   const { query, go } = useAddress();
   // One menu for every card: what kind of work each person's open work is sorted by. It lives in the address, so a link shows the same bars.
@@ -74,15 +75,15 @@ export function People() {
         </p>
         <p className="lede">
           {view.people.length
-            ? `${[humans ? count(humans, 'person', 'people') : '', agents ? count(agents, 'agent') : ''].filter(Boolean).join(' and ')}, and ${count(view.unmapped.length, 'account')} not mapped.`
+            ? `${[humans ? count(humans, 'person', 'people') : '', agents ? count(agents, 'agent') : ''].filter(Boolean).join(' and ')}${view.unmapped.length ? `, and ${count(view.unmapped.length, 'account')} not matched to anyone` : ''}.`
             : `Nobody is listed yet, so each account its data names has a card of its own (${view.unmapped.length}).`}{' '}
           Read {dateTime(now)}.{' '}
-          <Help topic="people" note="Work in progress counts work items, not the epics and features that hold them." />
+          <Help topic="people" note="Work in progress counts items, not epics." />
         </p>
         {!view.people.length && (
           <p className="note">
             Say who is who across systems in the Toil project's people, in Settings, Toil projects.{' '}
-            <EditLink href={toilProjectEditHref(toilProject.name, 'people')} label={`Edit ${toilProject.name}'s people`} />
+            <EditButton href={toilProjectEditHref(toilProject.name, 'people')}>Edit people</EditButton>
           </p>
         )}
         {(toilProject.peopleNotes ?? []).map((n, i) => (
@@ -92,22 +93,26 @@ export function People() {
         ))}
       </div>
 
-      <Panel id="team" title="Team" calls={calls} alerts={false}>
+      {/* A heading and space, not a box around the three figures' own boxes (DESIGN.md: never a box around a box). Team's own
+          strip above already names the tab, so the heading names what the row counts, and only a screen reader hears it. */}
+      <section className="people-section people-team-strip" aria-labelledby="team">
+        <h2 id="team" className="sr-only">
+          Team figures
+        </h2>
         <TeamStrip view={view} />
-      </Panel>
+      </section>
 
       {view.people.length > 0 && (
         <section className="people-section" aria-labelledby="people-cards">
           <div className="edit-head">
             <h2 id="people-cards">People and agents</h2>
-            <EditLink href={toilProjectEditHref(toilProject.name, 'people')} label={`Edit ${toilProject.name}'s people`} />
+            <EditButton href={toilProjectEditHref(toilProject.name, 'people')}>Edit people</EditButton>
             {alignments && <Help topic="alignments" />}
           </div>
           <SaveToRepo />
           <div className="people-tools control-row">
             <span className="control-row__group">
             <DimensionPicker label="Show each person's work by" value={mixBy} options={PERSON_MIX_DIMENSIONS} ins={ins} onChange={(spec) => go((q) => (spec === null || spec === 'category' ? q.delete('mix') : q.set('mix', spec)))} />
-            <Help topic="people-mix" />
             </span>
           </div>
           {teams ? (
@@ -119,23 +124,11 @@ export function People() {
                     {count(t.cards.length, 'person', 'people')}, {t.wip} in progress
                   </span>
                 </h3>
-                <CardGrid min="md" className="people-cards">
-                  {t.cards.map((c) => (
-                    <li key={c.who.key}>
-                      <PersonCardView card={c} limit={view.wipLimit} mixBy={mixBy} />
-                    </li>
-                  ))}
-                </CardGrid>
+                <PersonRows cards={t.cards} limit={view.wipLimit} mixBy={mixBy} />
               </section>
             ))
           ) : (
-            <CardGrid min="md" className="people-cards">
-              {view.people.map((c) => (
-                <li key={c.who.key}>
-                  <PersonCardView card={c} limit={view.wipLimit} mixBy={mixBy} />
-                </li>
-              ))}
-            </CardGrid>
+            <PersonRows cards={view.people} limit={view.wipLimit} mixBy={mixBy} />
           )}
         </section>
       )}
@@ -143,23 +136,25 @@ export function People() {
       <AgentAssignments people={toilProject.people ?? []} />
 
       {(view.suggestions.length > 0 || view.ambiguous.length > 0) && (
-        <Panel id="matches" title="Possible matches" calls={toilProject.calls.toilProject} alerts={false}>
-          <p className="note">Accounts that share an email with a person, or with an account in another system. Nothing is mapped until you approve it, and an email that fits more than one person suggests nothing.</p>
-          {view.suggestions.length > 0 && (
-            <ul className="rows">
-              {view.suggestions.map((s) => (
-                <li key={`${s.name}:${s.input.id.join(',')}`}>
-                  <SuggestionRow suggestion={s} />
-                </li>
-              ))}
-            </ul>
-          )}
-          {view.ambiguous.map((a, i) => (
-            <p key={i} className="evidence">
-              {a}
-            </p>
-          ))}
-        </Panel>
+        <div className="people-section">
+          <Panel id="matches" title="Possible matches" calls={toilProject.calls.toilProject} alerts={false}>
+            <p className="note">Accounts that share an email with a person, or with an account in another system. Nothing is mapped until you approve it, and an email that fits more than one person suggests nothing.</p>
+            {view.suggestions.length > 0 && (
+              <ul className="rows">
+                {view.suggestions.map((s) => (
+                  <li key={`${s.name}:${s.input.id.join(',')}`}>
+                    <SuggestionRow suggestion={s} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {view.ambiguous.map((a, i) => (
+              <p key={i} className="evidence">
+                {a}
+              </p>
+            ))}
+          </Panel>
+        </div>
       )}
 
       <section className="people-section" aria-labelledby="unmapped-cards">
@@ -172,20 +167,22 @@ export function People() {
         </h2>
         {view.unnamedAgents.length > 0 && (
           <p className="note">
-            {count(view.unnamedAgents.length, 'pull request')} {view.unnamedAgents.length === 1 ? 'was' : 'were'} written with an agent the Toil project's people don't name ({[...new Set(view.unnamedAgents.map((c) => c.authorKindSignal ?? 'an agent account'))].join('; ')}). Press Map on its account below, and choose AI agent, to give it a card.
+            {count(view.unnamedAgents.length, 'code review')} {view.unnamedAgents.length === 1 ? 'was' : 'were'} written with an agent the Toil project's people don't name ({[...new Set(view.unnamedAgents.map((c) => c.authorKindSignal ?? 'an agent account'))].join('; ')}). Press Map on its account below, and choose AI agent, to give it a card.
           </p>
         )}
         {view.unmapped.length ? (
-          <CardGrid min="md" className="people-cards">
-            {view.unmapped.map((c) => (
-              <li key={c.who.key}>
-                <PersonCardView card={c} limit={view.wipLimit} mixBy={mixBy} />
-              </li>
-            ))}
-          </CardGrid>
+          <PersonRows cards={view.unmapped} limit={view.wipLimit} mixBy={mixBy} />
+        ) : view.people.length ? (
+          // Everyone mapped is a real zero under a full list, not an empty page: one line and the action, no illustration (DESIGN.md, Words).
+          <p className="people-none" data-people-none="">
+            Every account with work on its plate is mapped to someone.{' '}
+            <EmptyLink edit href={toilProjectEditHref(toilProject.name, 'people')}>
+              Add a person
+            </EmptyLink>
+          </p>
         ) : (
           <Empty
-            message={view.people.length ? 'Every account with work on its plate is mapped to someone.' : "This Toil project's data names nobody with work on their plate."}
+            message="This Toil project's data names nobody with work on their plate."
             action={
               <EmptyLink edit href={toilProjectEditHref(toilProject.name, 'people')}>
                 Add a person
@@ -194,78 +191,101 @@ export function People() {
           />
         )}
       </section>
+
+      {/* Where the page's figures came from, at its foot as on the board: always on screen (principle 4), never between sections. */}
+      <div className="people-foot" data-people-sources="">
+        <Sources calls={calls} alerts={false} />
+      </div>
     </>
   );
 }
 
+/**
+ * A pencil with its word (DESIGN.md, Icons: the word beside an icon carries its name), a quiet step to the setting it edits.
+ * The word is the whole name, so what a voice user sees is what they say (WCAG 2.5.3); the heading beside it says which.
+ */
+function EditButton({ href, children }: { href: string; children: string }) {
+  return (
+    <NavButton href={href} kind="quiet" size="sm" data-edit-link="">
+      <EditIcon size={16} />
+      {children}
+    </NavButton>
+  );
+}
+
+/**
+ * The team's three figures as one row under a hairline, each a label and its number, with the control it has (the pencil
+ * that sets the limit, the longest-waiting code review, the unassigned items) beside it and one muted line under it.
+ * Figures in a row, not three boxes each holding something different (DESIGN.md).
+ */
 function TeamStrip({ view }: { view: ReturnType<typeof people> }) {
   const { wip, reviewQueue, unassigned } = view.team;
   const oldest = reviewQueue[0];
   return (
-    <CardGrid as="ul" min="sm" className="team-strip">
-      <li>
-        <Stack gap="xs" className="team-tile">
-          <h3>Work in progress</h3>
-          <p className="team-figure">{wip.total}</p>
-          <p className="note">
-            {wip.limit === null ? (
-              // The pencil after the note sets one (#417), so the note no longer spells out the command.
-              <>No limit is set in the Toil project.</>
-            ) : wip.over.length ? (
-              <>
-                Limit {wip.limit} per person. Over it: {wip.over.map((o) => `${o.name} (${o.count})`).join(', ')}.
-              </>
-            ) : (
-              <>Limit {wip.limit} per person. Nobody is over it.</>
-            )}{' '}
-            <EditLink href={toilProjectEditHref(view.toilProject, 'wip')} label={`Edit ${view.toilProject}'s work-in-progress limit`} />
-          </p>
-        </Stack>
-      </li>
-      <li>
-        <Stack gap="xs" className="team-tile">
-          <h3>Review queue</h3>
-          <p className="team-figure">{reviewQueue.length}</p>
-          <p className="note">
-            {oldest ? (
-              <>
-                Open pull requests waiting on a review. Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
-              </>
-            ) : (
-              'No open pull request waits on a review.'
-            )}
-          </p>
-        </Stack>
-      </li>
-      <li>
-        <Stack gap="xs" className="team-tile">
-          <h3>Unassigned this sprint</h3>
-          <p className="team-figure">{unassigned ? unassigned.items.length : '–'}</p>
-          {unassigned ? (
-            unassigned.items.length ? (
-              // The rows open from the count, so this tile stands as tall as its neighbours and leaves no hole under them.
-              <details className="team-more" data-unassigned-more="">
-                <summary>
-                  <SummaryChevron />
-                  Show {unassigned.items.length === 1 ? 'the item' : `the ${unassigned.items.length} items`}
-                </summary>
-                <DisclosureBody>
-                  <ItemRows ids={unassigned.items.map((i) => i.id)} label={`Unassigned in ${unassigned.sprint}`} />
-                </DisclosureBody>
-              </details>
-            ) : (
-              <p className="note">Everything in {unassigned.sprint} that isn't done has someone on it.</p>
-            )
+    <ul className="team-strip" data-team-strip="">
+      <li className="team-tile" data-team-figure="wip">
+        <div className="team-tile__line">
+          <h3>Work in progress</h3>{' '}
+          <span className="team-figure">{wip.total}</span>
+          {/* The pencil sets the limit the line under it names (#417). */}
+          <EditButton href={toilProjectEditHref(view.toilProject, 'wip')}>Edit limit</EditButton>
+        </div>
+        <p className="note">
+          {wip.limit === null ? (
+            <>No limit is set in the Toil project.</>
+          ) : wip.over.length ? (
+            <>
+              Limit {wip.limit} per person. Over it: {wip.over.map((o) => `${o.name} (${o.count})`).join(', ')}.
+            </>
           ) : (
-            <p className="note">No sprint is current in this Toil project's data.</p>
+            <>Limit {wip.limit} per person. Nobody is over it.</>
           )}
-        </Stack>
+        </p>
       </li>
-    </CardGrid>
+      <li className="team-tile" data-team-figure="reviews">
+        <div className="team-tile__line">
+          <h3>Review queue</h3>{' '}
+          <span className="team-figure">{reviewQueue.length}</span>
+        </div>
+        <p className="note">
+          {oldest ? (
+            <>
+              Code reviews waiting. Longest: <PrLink change={oldest.change} />, {oldest.wait.days === null ? 'for an unknown time' : daysText(oldest.wait.days)}.
+            </>
+          ) : (
+            'No open code review waits on a reviewer.'
+          )}
+        </p>
+      </li>
+      <li className="team-tile" data-team-figure="unassigned">
+        <div className="team-tile__line">
+          <h3>Unassigned this sprint</h3>{' '}
+          <span className="team-figure">{unassigned ? unassigned.items.length : '–'}</span>
+        </div>
+        {unassigned ? (
+          unassigned.items.length ? (
+            // The rows open from the count, one press in.
+            <details className="team-more" data-unassigned-more="">
+              <summary>
+                <SummaryChevron />
+                Show {unassigned.items.length === 1 ? 'the item' : `the ${unassigned.items.length} items`}
+              </summary>
+              <DisclosureBody>
+                <ItemRows ids={unassigned.items.map((i) => i.id)} label={`Unassigned in ${unassigned.sprint}`} />
+              </DisclosureBody>
+            </details>
+          ) : (
+            <p className="note">Everything in {unassigned.sprint} that isn't done has someone on it.</p>
+          )
+        ) : (
+          <p className="note">No sprint is current in this Toil project's data.</p>
+        )}
+      </li>
+    </ul>
   );
 }
 
-/** The theme's rolled alignments (#415), while its wording is on; Plain and every theme without them have none. */
+/** The theme's rolled alignments (#415), while its wording is on; a theme without them has none. */
 function useAlignments() {
   const theme = useTheme();
   const choice = useThemeChoiceContext();
@@ -288,6 +308,22 @@ export function peopleByTeam(cards: PersonCard[], entries: Array<{ name: string;
   });
 }
 
+/**
+ * People as a dense list (DESIGN.md: dense lists over card grids): one row each, the name and then the counts on one line,
+ * the names and the counts in columns that line up, and the rest one press in.
+ */
+function PersonRows({ cards, limit, mixBy }: { cards: PersonCard[]; limit: number | null; mixBy: string }) {
+  return (
+    <ul className="people-cards people-rows">
+      {cards.map((c) => (
+        <li key={c.who.key}>
+          <PersonCardView card={c} limit={limit} mixBy={mixBy} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function PersonCardView({ card, limit, mixBy = 'category' }: { card: PersonCard; limit: number | null; mixBy?: string }) {
   const { toilProject } = useData();
   const alignments = useAlignments();
@@ -298,125 +334,127 @@ function PersonCardView({ card, limit, mixBy = 'category' }: { card: PersonCard;
   const { none, unread } = emptyParts(card, read);
   const accounts = who.identities.length ? who.identities.map(identityText).join(' · ') : 'No identities in the Toil project yet.';
   return (
-    <Card className="person-card" aria-labelledby={id}>
-      <Stack gap="sm">
-        <div className="person-head">
-          <Avatar person={{ id: seen?.id ?? who.name, name: who.name, email: who.email }} />
-          <h3 id={id}>{who.name}</h3>
-          <ul className="person-tags" aria-label={`About ${who.name}`}>
-            {who.kind === 'agent' && <li className="person-tag">Agent</li>}
-            {!who.mapped && <li className="person-tag">Not mapped</li>}
-            {card.overLimit && <li className="person-tag person-tag--warn">Over the limit: {card.wipCount} of {limit}</li>}
-            {alignments && (
-              <li className="person-tag person-tag--roll">
-                {alignments.label}: {rolled(alignments.values, who.key)}
-              </li>
+    <article className="person-card person-row" aria-labelledby={id}>
+      <div className="person-head">
+        <Avatar person={{ id: seen?.id ?? who.name, name: who.name, email: who.email }} />
+        <h3 id={id}>{who.name}</h3>
+        <ul className="person-tags" aria-label={`About ${who.name}`}>
+          {who.kind === 'agent' && <li className="person-tag">AI agent</li>}
+          {!who.mapped && <li className="person-tag">Not mapped</li>}
+          {card.overLimit && <li className="person-tag person-tag--warn">Over the limit: {card.wipCount} of {limit}</li>}
+          {alignments && (
+            <li className="person-tag person-tag--roll">
+              {alignments.label}: {rolled(alignments.values, who.key)}
+            </li>
+          )}
+        </ul>
+      </div>
+      <details className="person-more" data-person-more="">
+        {/* The summary is named by its own text, not an aria-label over it, so what a voice user sees and says agree (WCAG 2.5.3). */}
+        <summary>
+          <SummaryChevron />
+          <span className="sr-only">{`${who.name}: ${plateText(card, limit, read)}. Show the details`}</span>
+          <PlateLine card={card} limit={limit} read={read} />
+        </summary>
+        <DisclosureBody>
+          <Stack gap="sm">
+            {/* A person's accounts are one press in with the rest of the card (#657), not an (i) repeated on every card. */}
+            <p className="note any-break" data-person-accounts="">
+              Accounts: {accounts}
+            </p>
+            <p>
+              <NavButton href={boardHref(toilProject.name, who.key)} size="sm" aria-label={`${who.name}'s items on the board`}>
+                On the board
+              </NavButton>
+            </p>
+            <PersonMix name={who.name} dimension={mixBy} />
+
+            {card.wip.length > 0 && (
+              <>
+                <h4>
+                  In progress <span className="field">({card.wipCount}{limit !== null ? ` of ${limit}` : ''})</span>
+                </h4>
+                {card.wip.map((group) => (
+                  <div key={group.status} className="person-group">
+                    <p className="person-status">{group.status}</p>
+                    <ul className="plain">
+                      {group.items.map((w) => (
+                        <li key={w.item.id}>
+                          <ItemLink id={w.item.id} withTitle />
+                          <span className="field"> {w.days === null ? 'time in this status not recorded' : `for ${calendarDays(w.days)}`}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </>
             )}
-          </ul>
-        </div>
-        {!who.mapped && who.identities[0] && <MapIdentity account={who.identities[0]} />}
-        <details className="person-more" data-person-more="">
-          {/* The summary is named by its own text, not an aria-label over it, so what a voice user sees and says agree (WCAG 2.5.3). */}
-          <summary>
-            <SummaryChevron />
-            <span className="sr-only">{`${who.name}: ${plateText(card, limit, read)}. Show the details`}</span>
-            <PlateLine card={card} limit={limit} read={read} />
-          </summary>
-          <DisclosureBody>
-            <Stack gap="sm">
-              {/* A person's accounts are one press in with the rest of the card (#657), not an (i) repeated on every card. */}
-              <p className="note any-break" data-person-accounts="">
-                Accounts: {accounts}
-              </p>
-              <p>
-                <NavButton href={boardHref(toilProject.name, who.key)} size="sm" aria-label={`${who.name}'s items on the board`}>
-                  On the board
-                </NavButton>
-              </p>
-              <PersonMix name={who.name} dimension={mixBy} />
 
-              {card.wip.length > 0 && (
-                <>
-                  <h4>
-                    In progress <span className="field">({card.wipCount}{limit !== null ? ` of ${limit}` : ''})</span>
-                  </h4>
-                  {card.wip.map((group) => (
-                    <div key={group.status} className="person-group">
-                      <p className="person-status">{group.status}</p>
-                      <ul className="plain">
-                        {group.items.map((w) => (
-                          <li key={w.item.id}>
-                            <ItemLink id={w.item.id} withTitle />
-                            <span className="field"> {w.days === null ? 'time in this status not recorded' : `for ${calendarDays(w.days)}`}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+            {card.prs.length > 0 && (
+              <>
+                <h4>Open code reviews</h4>
+                <ul className="plain">
+                  {card.prs.map((p) => (
+                    <li key={p.change.id}>
+                      <PrLink change={p.change} withTitle />
+                      <span className="field">
+                        {' '}
+                        {WAITING_LABEL[p.wait.on]}, {p.wait.days === null ? 'for an unknown time' : daysText(p.wait.days)}
+                        {p.withAgent && `; written with ${p.withAgent}`}
+                      </span>
+                    </li>
                   ))}
-                </>
-              )}
+                </ul>
+              </>
+            )}
 
-              {card.prs.length > 0 && (
-                <>
-                  <h4>Open pull requests</h4>
-                  <ul className="plain">
-                    {card.prs.map((p) => (
-                      <li key={p.change.id}>
-                        <PrLink change={p.change} withTitle />
-                        <span className="field">
-                          {' '}
-                          {WAITING_LABEL[p.wait.on]}, {p.wait.days === null ? 'for an unknown time' : daysText(p.wait.days)}
-                          {p.withAgent && `; written with ${p.withAgent}`}
+            {card.reviews.length > 0 && (
+              <>
+                <h4>Reviews waiting on them</h4>
+                <ul className="plain">
+                  {card.reviews.map((r) => (
+                    <li key={r.change.id}>
+                      <PrLink change={r.change} withTitle />
+                      <span className="field"> {r.days === null ? 'opened at an unknown time' : `open ${daysText(r.days)}`}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {card.blocked.length > 0 && (
+              <>
+                <h4>Blocked</h4>
+                <ul className="plain">
+                  {card.blocked.map((b) => (
+                    <li key={b.item.id}>
+                      <ItemLink id={b.item.id} withTitle />
+                      <span className="field"> blocked by </span>
+                      {b.by.map((x, i) => (
+                        <span key={x.id}>
+                          {i > 0 && ', '}
+                          <ItemLink id={x.id} />
+                          {x.item ? <span className="field"> ({x.item.status ?? 'not done'})</span> : <span className="field"> (not in this Toil project, so its status is unknown)</span>}
                         </span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
 
-              {card.reviews.length > 0 && (
-                <>
-                  <h4>Reviews waiting on them</h4>
-                  <ul className="plain">
-                    {card.reviews.map((r) => (
-                      <li key={r.change.id}>
-                        <PrLink change={r.change} withTitle />
-                        <span className="field"> {r.days === null ? 'opened at an unknown time' : `open ${daysText(r.days)}`}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+            {card.activity.length > 0 && <RecentActivity card={card} />}
 
-              {card.blocked.length > 0 && (
-                <>
-                  <h4>Blocked</h4>
-                  <ul className="plain">
-                    {card.blocked.map((b) => (
-                      <li key={b.item.id}>
-                        <ItemLink id={b.item.id} withTitle />
-                        <span className="field"> blocked by </span>
-                        {b.by.map((x, i) => (
-                          <span key={x.id}>
-                            {i > 0 && ', '}
-                            <ItemLink id={x.id} />
-                            {x.item ? <span className="field"> ({x.item.status ?? 'not done'})</span> : <span className="field"> (not in this Toil project, so its status is unknown)</span>}
-                          </span>
-                        ))}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-
-              {card.activity.length > 0 && <RecentActivity card={card} />}
-
-              <Empties none={none} unread={unread} />
-            </Stack>
-          </DisclosureBody>
-        </details>
-      </Stack>
-    </Card>
+            <Empties none={none} unread={unread} />
+          </Stack>
+        </DisclosureBody>
+      </details>
+      {!who.mapped && who.identities[0] && (
+        <div className="person-row__map">
+          <MapIdentity account={who.identities[0]} />
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -475,7 +513,7 @@ function RecentActivity({ card }: { card: PersonCard }) {
   );
 }
 
-type Part = 'In progress' | 'Open pull requests' | 'Reviews waiting' | 'Blocked' | 'Recent activity';
+type Part = 'In progress' | 'Open code reviews' | 'Reviews waiting' | 'Blocked' | 'Recent activity';
 
 /**
  * Which parts of a card were read at all: work items come from the work calls, pull requests from the pull request calls. A
@@ -493,7 +531,7 @@ function readParts(toilProject: { calls: { work: Array<{ ok: boolean }>; prs: Ar
 export function emptyParts(card: PersonCard, read: { work: boolean; prs: boolean }): { none: Part[]; unread: Part[] } {
   const parts: Array<[Part, boolean, boolean]> = [
     ['In progress', card.wip.length === 0, read.work],
-    ['Open pull requests', card.prs.length === 0, read.prs],
+    ['Open code reviews', card.prs.length === 0, read.prs],
     ['Reviews waiting', card.reviews.length === 0, read.prs],
     ['Blocked', card.blocked.length === 0, read.work],
     ['Recent activity', card.activity.length === 0, read.work && read.prs],
@@ -532,7 +570,7 @@ function ActivityLine({ a }: { a: Activity }) {
   if (a.kind === 'merged') {
     return (
       <>
-        Their pull request merged: <PrLink change={a.change} />
+        Their code review merged: <PrLink change={a.change} />
         {when}
       </>
     );

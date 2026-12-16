@@ -1,9 +1,10 @@
 /**
- * Find hidden blockers on What blocks what (#666). One button starts the AI
- * agent the person picked (the one this Toil project last used, shown and
- * changeable beside it); what it proposes is listed one press in, each marked
+ * Find hidden blockers (#666), the Backlog's Hidden blockers section. One button
+ * starts the AI agent the person picked (the one this Toil project last used,
+ * shown and changeable beside it); what it proposes is listed, each marked
  * Suggested, with the words or files it rests on and how sure the agent is,
- * and previewed on the blocker timeline as a dotted arrow. Nothing on the
+ * and previewed on What blocks what's blocker timeline as a dotted arrow, where
+ * one line says how many wait and leads back here. Nothing on the
  * timeline's bars, the Summary or the critical chain moves for a suggestion. A
  * person links it on the tracker through toil's own command and the
  * connection's `writes`, which cleans up the backlog itself, or dismisses it
@@ -19,7 +20,7 @@ import { Button, ListBox, ListBoxItem, Popover, Select, SelectValue } from 'reac
 import { useData } from '../data.ts';
 import { fixtureHiddenBlockers } from '../fixtures/hidden-blockers.ts';
 import { CONFIDENCE_LABEL, EMPTY_STATE, pending, type HiddenBlockersApi, type HiddenView, type Suggestion } from '../model/hidden-blockers.ts';
-import { AGENT_SETTINGS_HREF, dateTime } from '../format.ts';
+import { AGENT_SETTINGS_HREF, backlogHref, dateTime } from '../format.ts';
 import { AgentMark } from './agent-mark.tsx';
 import { Help } from './help.tsx';
 import { NavButton } from './nav-button.tsx';
@@ -71,6 +72,35 @@ export function useSuggestedBlockers(): ReadonlyArray<{ from: string; to: string
   return useMemo(() => (view ? pending(view).map((s) => ({ from: s.blocker, to: s.blocked })) : NONE), [view]);
 }
 
+/** How many suggestions wait on a person's word, for the Backlog's section count: null until the kept state is read, or where nothing can find any (principle 12). */
+export function usePendingBlockers(): number | null {
+  const view = useContext(HiddenContext)?.view ?? null;
+  return useMemo(() => (view ? pending(view).length : null), [view]);
+}
+
+/**
+ * What blocks what's line about the suggestions it draws dotted: how many wait on a person's word, and the way to the
+ * Backlog's Hidden blockers section, where they are found, read and linked or dismissed. Nothing where nothing can find any.
+ */
+export function HiddenBlockersLink() {
+  const { toilProject } = useData();
+  const ctx = useContext(HiddenContext);
+  const n = usePendingBlockers();
+  if (!ctx) return null;
+  return (
+    <p className="control-row hidden-blockers__link" data-hidden-blockers-link="">
+      {n ? (
+        <span className="note">
+          {n} suggested {n === 1 ? 'blocker is' : 'blockers are'} drawn dotted below, counted in no figure.
+        </span>
+      ) : null}
+      <NavButton href={backlogHref(toilProject.name, 'hidden-blockers')} size="sm">
+        {n ? 'Review them' : 'Hidden blockers'}
+      </NavButton>
+    </p>
+  );
+}
+
 function Suggested({ s, view, busy, onDismiss, onLink }: { s: Suggestion; view: HiddenView; busy: boolean; onDismiss: () => void; onLink: () => void }) {
   const plan = view.plans[s.key];
   const { byId } = useData();
@@ -118,16 +148,18 @@ function Suggested({ s, view, busy, onDismiss, onLink }: { s: Suggestion; view: 
   );
 }
 
-/** The button and what it found: the What blocks what drill-in's agent run. Renders nothing where nothing can run it. */
-export function HiddenBlockersPanel() {
+/**
+ * The button and what it found: the Backlog's Hidden blockers section. Where nothing can run it, `fallback` (by default
+ * nothing). The suggestions are open from the start: on this section they are what the person came for.
+ */
+export function HiddenBlockersPanel({ fallback = null }: { fallback?: ReactNode } = {}) {
   const ctx = useContext(HiddenContext);
   const { toilProject, byId } = useData();
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ ok: boolean; text: string } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
-  // The list opens after a press of Find, and stays folded on a later visit: the timeline is the page's focus.
-  const [shown, setShown] = useState(false);
+  const [shown, setShown] = useState(true);
   const view = ctx?.view ?? null;
   const act = useCallback(
     async (what: string, run: () => Promise<HiddenView | void>) => {
@@ -146,7 +178,7 @@ export function HiddenBlockersPanel() {
     },
     [ctx],
   );
-  if (!ctx) return null;
+  if (!ctx) return <>{fallback}</>;
   const agents = (view ?? EMPTY_VIEW).agents;
   const ready = agents.filter((a) => a.ready);
   // The person's pick, else the one this Toil project last used or Settings' default; with neither, nothing runs until they pick.
@@ -156,9 +188,9 @@ export function HiddenBlockersPanel() {
   const name = (id: string) => byId.get(id)?.source.key ?? id;
   return (
     <section className="hidden-blockers" aria-labelledby="hidden-blockers-title" data-hidden-blockers="">
-      <h3 id="hidden-blockers-title" className="sr-only">
+      <h2 id="hidden-blockers-title" className="sr-only">
         Hidden blockers
-      </h3>
+      </h2>
       {ctx.error && (
         <p role="alert" className="error">
           Your hidden-blocker suggestions couldn't be read. {ctx.error}

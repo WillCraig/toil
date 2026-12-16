@@ -57,12 +57,12 @@ describe('the briefing the page shows', async () => {
 
   it('says what in the block did not fit, and names ids its tools never returned', () => {
     const v = briefingOf(input([summary({ unverified: 2, briefingProblems: ['Reason 2 has no items and no text, so it was left out.'], briefing: { recommendation: 'Go.', reasons: [], onTrack: null, changed: [], leftOut: [] } })]));
-    expect(v.problems).toEqual(['Reason 2 has no items and no text, so it was left out.', 'Analyze named 2 items its tools never returned; the analysis marks them.']);
+    expect(v.problems).toEqual(['Reason 2 has no items and no text, so it was left out.', 'The AI agent named 2 items its tools never returned; the briefing marks them.']);
   });
 
   it("falls back to the code's, and says why, when the latest Analyze is older than the data or has no briefing", () => {
-    expect(briefingOf(input([summary({ at: '2026-10-01T00:00:00Z', briefing: { recommendation: 'x', reasons: [], onTrack: null, changed: [], leftOut: [] } })])).stale).toBe('The latest Analyze is older than the data.');
-    expect(briefingOf(input([summary({})])).stale).toMatch(/has no briefing block/);
+    expect(briefingOf(input([summary({ at: '2026-10-01T00:00:00Z', briefing: { recommendation: 'x', reasons: [], onTrack: null, changed: [], leftOut: [] } })])).stale).toBe('The latest briefing by an AI agent is older than the data.');
+    expect(briefingOf(input([summary({})])).stale).toMatch(/didn't come in the expected shape/);
   });
 });
 
@@ -106,6 +106,6 @@ describe("Analyze's question", () => {
   it("falls back to Toil UI's own question on a toil without the command, and says so", async () => {
     const q = await analyzeQuestion(answering({ ok: false, data: null, error: { code: 'INVALID_INPUT', message: "Unknown command 'projects analyze prompt'.", fix: '' }, meta } as Envelope), 'card-payments');
     expect(q.text).toContain('Give a pulse check of the Toil project "card-payments"');
-    expect(q.warning).toMatch(/^Analyze used Toil UI's own question, not the Toil project's: toil projects analyze prompt failed \(Unknown command/);
+    expect(q.warning).toMatch(/^This briefing used Toil UI's own question, not the Toil project's: toil projects analyze prompt failed \(Unknown command/);
   });
 });

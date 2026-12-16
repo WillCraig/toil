@@ -38,9 +38,9 @@ afterEach(() => {
 });
 
 describe('how deep a theme goes, for someone who has not chosen (#552)', () => {
-  it('starts with themed wording on and the themed agent voice off (#561)', () => {
+  it('starts with themed wording and the themed agent voice both off (the copy review of 2026-12-14)', () => {
     const { wording, voice } = choiceAt('');
-    expect([wording, voice]).toEqual([true, false]);
+    expect([wording, voice]).toEqual([false, false]);
   });
 
   it('keeps a choice this browser saved, either way', () => {
@@ -68,7 +68,7 @@ describe('which theme wins', () => {
   });
 
   it("keeps Toil UI's own default when toil has no theme set", () => {
-    expect(themeFromToil({ current: 'plain', source: 'default' }, fresh)).toBeNull();
+    expect(themeFromToil({ current: 'crate', source: 'default' }, fresh)).toBeNull();
   });
 
   it('keeps a theme this browser saved before the setting, until a pick, but not over TOIL_THEME', () => {
@@ -87,7 +87,9 @@ describe('which theme wins', () => {
     localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'harvest' }));
     expect(originOf('').savedBeforeSetting).toBe(true);
     localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'harvest', synced: true }));
-    expect(originOf('?theme=plain')).toEqual({ fromAddress: true, savedBeforeSetting: false });
+    expect(originOf('?theme=realm')).toEqual({ fromAddress: true, savedBeforeSetting: false });
+    // A retired theme in the address (2026-12-15) is no theme at all: toil's setting still decides.
+    expect(originOf('?theme=plain').fromAddress).toBe(false);
   });
 });
 
@@ -104,7 +106,7 @@ describe('the theme picker with the setting', () => {
   });
 
   it('keeps the theme on the page when toil refuses to save it, and says why', async () => {
-    const { api } = fakeSetting('plain', 'default', (name) => ({ ok: false, data: null, error: { code: 'CONFIG_INVALID', message: `The config file won't take ${name}.`, fix: 'Fix the file.' }, meta: meta('theme set') }));
+    const { api } = fakeSetting('crate', 'default', (name) => ({ ok: false, data: null, error: { code: 'CONFIG_INVALID', message: `The config file won't take ${name}.`, fix: 'Fix the file.' }, meta: meta('theme set') }));
     const { result } = renderHook(() => useThemeChoice(api));
     await waitFor(() => expect(result.current.theme).toBe('crate'));
     act(() => result.current.setTheme('starship'));

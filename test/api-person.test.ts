@@ -64,7 +64,7 @@ it("clears every area's CI fallback, as the registry declares them, so a runner'
 
 describe('the registry', () => {
   it("lists the person's commands apart from what execute() serves without one", () => {
-    expect(registry.personCommands.map((c) => c.name).sort()).toEqual(['classify scheme import', 'classify scheme set', 'connections add', 'connections default', 'connections login', 'connections remove', 'connections writes', 'feedback', 'projects onboard', 'projects standards set', 'standards remove', 'standards save']);
+    expect(registry.personCommands.map((c) => c.name).sort()).toEqual(['classify scheme import', 'classify scheme set', 'connections add', 'connections default', 'connections login', 'connections remove', 'connections writes', 'feedback', 'projects onboard', 'projects standards set', 'projects steps set', 'standards remove', 'standards save']);
     expect(registry.commands.map((c) => c.name)).not.toContain('connections add');
     expect(registry.personCommands.find((c) => c.name === 'connections writes')).toMatchObject({ kind: 'cli-only', writes: false, writesLocal: true });
   });
@@ -250,6 +250,19 @@ describe('execute() with a person', () => {
     const cleared = await execute('projects standards set', { toilProject: 'team', clear: true }, { person: person({}) });
     expect(cleared, JSON.stringify(cleared.error)).toMatchObject({ ok: true, data: { standards: null } });
     expect(JSON.parse(readFileSync(file, 'utf8'))).not.toHaveProperty('standards');
+  });
+
+  it("saves a toil project's step settings only for a person, since they reach an agent as instructions (2026-12-15)", async () => {
+    mkdirSync(join(home, '.toil', 'projects'), { recursive: true });
+    const file = join(home, '.toil', 'projects', 'team.json');
+    writeFileSync(file, JSON.stringify({ name: 'team' }));
+    const refused = await execute('projects steps set', { toilProject: 'team', instructions: true, text: 'Test with npm test.' });
+    expect(refused).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT', message: "projects steps set is a person's command: execute() runs it only with a person to answer its questions." } });
+    const set = await execute('projects steps set', { toilProject: 'team', instructions: true, text: 'Test with npm test.', planStorage: 'item' }, { person: person({}) });
+    expect(set, JSON.stringify(set.error)).toMatchObject({ ok: true, data: { steps: { planStorage: 'item', instructions: 'Test with npm test.' } } });
+    expect(JSON.parse(readFileSync(file, 'utf8')).steps).toMatchObject({ planStorage: 'item', instructions: 'Test with npm test.' });
+    // Where a plan goes is a read, for anyone.
+    expect(await execute('projects steps plan', { toilProject: 'team', item: 'PAY-107' })).toMatchObject({ ok: true, data: { storage: 'item', storageSource: 'toil-project', branch: 'toil/PAY-107' } });
   });
 });
 

@@ -25,7 +25,7 @@ import { AGENT_SETTINGS_HREF } from '../format.ts';
 import { NavButton } from './nav-button.tsx';
 import { Unread } from './unread.tsx';
 
-const KEPT: Record<SaveResult['kept'], string> = { 'built-in': 'kept as a built-in scheme', yours: 'kept as your own copy', shared: 'saved in the repository, ready for a pull request', beside: 'saved beside this Toil project' };
+const KEPT: Record<SaveResult['kept'], string> = { 'built-in': 'kept as a built-in scheme', yours: 'kept as your own copy', shared: 'saved in the repository, ready for a code review', beside: 'saved beside this Toil project' };
 
 /**
  * Agreement with what was decided: of the answers people checked that a rule, label, signal or parent had given, how many
@@ -107,7 +107,7 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
         {agreement
           ? agreement.share === null
             ? 'Agreement: – (not checked yet)'
-            : `Agreement: ${shareWords(agreement.share)} of ${agreement.checked} checked`
+            : `Agreement: ${shareWords(agreement.share)} of ${agreement.checked} checked (answers people kept, of those already decided)`
           : 'Agreement: – (not read yet)'}
         <ChevronDownIcon size={14} className="doing__chevron" />
       </summary>
@@ -119,7 +119,7 @@ export function HowItsDoing({ agents, adapter }: { agents: AgentChoice[]; adapte
         </p>
         {agreement && agreement.answered > 0 && (
           <p data-answered="">
-            {agreement.answered} {agreement.answered === 1 ? 'item' : 'items'} that nothing had decided {agreement.answered === 1 ? 'has' : 'have'} an answer now. With no earlier answer to agree with, {agreement.answered === 1 ? 'it is' : 'they are'} not counted in agreement.
+            {agreement.answered} {agreement.answered === 1 ? 'item' : 'items'} left out of agreement: {agreement.answered === 1 ? 'it was' : 'they were'} not sorted yet, so there was no earlier answer to keep.
           </p>
         )}
         {overrule && <p data-overruled="">{overrule}</p>}

@@ -180,7 +180,7 @@ describe('the palette entries for archiving', () => {
     synced: undefined,
     at: Date.parse(FIXTURE_NOW),
     themes: [],
-    currentTheme: 'plain',
+    currentTheme: 'crate',
     setTheme: () => {},
     scheme: 'system',
     setScheme: () => {},

@@ -6,22 +6,44 @@
 .people-section > h2 { margin-bottom: 0.5rem; }
 .people-section > .note { margin-bottom: 0.75rem; max-width: 70ch; }
 
-.team-strip { margin-top: 0.5rem; align-items: start; }
-.team-tile { padding: 0.75rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; box-sizing: border-box; }
-.team-tile h3 { font-size: 1rem; margin: 0; }
-.team-figure { font-family: var(--font-display); font-size: 2rem; font-weight: 700; line-height: 1; color: var(--ink); }
+/* The Team strip is a heading over one row of three figures and a hairline under them: each a label and its number with
+   its control beside it, and a muted line under, never three boxes. Narrow, the figures stack, each its own line. */
+.people-team-strip > h2 { margin: 0 0 0.5rem; }
+.team-strip { list-style: none; margin: 0; padding: 0 0 0.75rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 0.75rem 2rem; align-items: start; border-bottom: 1px solid var(--line); }
+.team-tile { display: grid; gap: 0.15rem; min-width: 0; overflow-wrap: anywhere; }
+.team-tile > .note { margin: 0; }
+.team-tile__line { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.6rem; min-height: 32px; }
+.team-tile h3 { margin: 0; font-size: 0.9375rem; font-weight: 500; }
+.team-figure { margin: 0; font-size: 1.25rem; font-weight: 500; line-height: 1; color: var(--ink); font-variant-numeric: tabular-nums; }
 
-.person-card { background: var(--raised); overflow-wrap: anywhere; }
-/* Each card is its summary line until opened, so cards in a row keep their own heights; a team of one to three fills the row rather than leaving empty columns beside it. */
+/* Where the page's figures came from, at its foot as on the board. */
+.people-foot { margin-top: 1.5rem; }
+
+/* A card grid of people (the AI agents' work below) keeps its own heights; a team of one to three fills the row. */
 .l-card-grid.people-cards { align-items: start; grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--l-card-min)), 1fr)); }
+
+/* People as a dense list (DESIGN.md): one row each, a hairline under it, the name in one column and the counts in the next,
+   lined up down the list. Opened, a row's detail sits under its counts. Narrow, the counts go under the name. */
+.people-rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); container-type: inline-size; }
+.people-rows > li { border-bottom: 1px solid var(--line); min-width: 0; }
+.person-row { display: grid; grid-template-columns: minmax(0, 16rem) minmax(0, 1fr); column-gap: 1rem; align-items: start; padding: 0.25rem 0; overflow-wrap: anywhere; }
+.person-row > .person-head { min-height: 44px; }
+.person-row > .person-more { min-width: 0; }
+.person-row__map { grid-column: 1 / -1; padding: 0.25rem 0 0.5rem; }
+@container (max-width: 34rem) {
+  .person-row { grid-template-columns: minmax(0, 1fr); }
+  .person-row > .person-head { min-height: 0; padding-top: 0.5rem; }
+}
 .person-more > summary { min-height: 44px; border-radius: var(--radius); padding-inline: 0.25rem; }
 .person-plate { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; font-size: 0.9375rem; }
 .person-plate b { font-variant-numeric: tabular-nums; }
 .person-more .disclosure-body { margin-top: 0.5rem; }
-.team-more > summary { min-height: 44px; font-size: 0.875rem; border-radius: var(--radius); }
+.team-more > summary { min-height: 44px; width: fit-content; margin-inline-start: -0.25rem; padding-inline: 0.25rem; font-size: 0.875rem; border-radius: var(--radius); }
 .person-card h4 { font-size: 0.9375rem; margin: 0.25rem 0 0; }
 .person-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.6rem; }
-.person-head h3 { margin: 0; font-size: 1.125rem; }
+.person-head h3 { margin: 0; font-size: 0.9375rem; font-weight: 500; }
+/* A real zero (everyone mapped): one line and the action, no illustration. */
+.people-none { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin: 0; color: var(--muted); }
 .person-tags { display: flex; flex-wrap: wrap; gap: 0.3rem; list-style: none; padding: 0; margin: 0; }
 .person-tag { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; border: 1px solid var(--line); font-size: 0.8125rem; color: var(--ink); background: var(--surface); }
 .person-tag--warn { border-color: var(--warn); color: var(--warn); font-weight: 600; }
@@ -37,6 +59,8 @@
 
 /* Mapping an account to a person (#561): the form opens in place under the card, and its explanations stay behind a disclosure. */
 .map-identity { display: grid; gap: 0.5rem; }
+/* The Map button sizes to its word; only the form it opens takes the row's width. */
+.map-identity > .btn { justify-self: start; }
 .map-form { padding: 0.75rem; border: 1px solid var(--edge-accent); border-radius: var(--radius); background: var(--tint-accent); min-width: 0; }
 .map-ids { display: grid; gap: 0.5rem; border: 0; padding: 0; margin: 0; min-width: 0; }
 .map-ids legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
@@ -47,3 +71,10 @@
 /* The parts of a card with nothing in them: one muted line at its foot (a dash, then their names), never a heading and a sentence each. */
 .person-empties { margin: 0; }
 .person-card .btn--small { align-self: start; }
+
+/* Team's three pages share the Backlog's section strip (readiness.css). On a phone that strip is two by two, which
+   would leave What happened alone on a second row, so Team's three sit in one row, each as wide as its words, the last
+   taking the rest of the line so the hairline under them runs to the edge. */
+@media (max-width: 599px) {
+  :root .segmented.backlog-sections[data-team-pages] { grid-template-columns: auto auto minmax(0, 1fr); }
+}

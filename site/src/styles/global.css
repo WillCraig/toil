@@ -1,22 +1,22 @@
 /* ============================================================
    toil — design tokens & base styles
    The Imagile "workbench, refined" system in its dark finish only, in
-   Toil UI Plain's dark palette (#442): cool near-black paper, a serif
+   toil's brand palette, its dark scheme (#442): cool near-black paper, a serif
    display face, one blue accent, a faint drafting grid. Mono is an accent
    voice (labels, commands), never the navigation. There is no light theme
    and no toggle.
    ============================================================ */
 
-/* Plain's own colours: bg, surfaces, ink, muted, line, the accent and its ink,
-   focus, and ok, warn and danger. Written from ui/themes/plain/theme.json by
-   site/scripts/plain-tokens.mjs; everything below derives from them. */
-@import './plain.generated.css';
+/* The brand's own colours: bg, surfaces, ink, muted, line, the accent and its
+   ink, focus, and ok, warn and danger. Written from src/data/brand-palette.json
+   by site/scripts/brand-tokens.mjs; everything below derives from them. */
+@import './brand.generated.css';
 
 :root {
   /* ---- color ----
-     One hue: Plain's blue, with a lighter tint of it for values, "live"
+     One hue: the brand's blue, with a lighter tint of it for values, "live"
      states and the odd highlight, and the two as the accent gradient. ok,
-     warn and danger are Plain's, for status only. --rgb-* feed glows and tints. */
+     warn and danger are the brand's, for status only. --rgb-* feed glows and tints. */
   --color-bg-deep: #0a0c0f; /* also the generated art's ground; see the site skill */
   --color-faint: #868f9b; /* 4.8:1 on the raised surface, the darkest it sits on (#277) */
   --rgb-highlight: 194, 224, 255;

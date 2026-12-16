@@ -241,7 +241,7 @@ export function answerOf(c: Ctx): Answer {
       `${pts(done)} done out of ${total} after ${h.days.gone} of ${h.days.total} working days${s.pace !== null ? `, about ${s.pace} a day` : ''}. Working days left do not count today.`,
       s.projected === null ? 'It is too early to read a pace: that needs a quarter of the sprint to have passed.' : `At that pace about ${round1(s.projected)} of the ${left} points left would be done by the end. That is an estimate, not a promise.`,
       `The ${pct}% line is the app’s own rule of thumb, not a standard.`,
-      `On track means the points left should fit at that pace. At risk means at least ${pct}% of them should, or something red is holding work up. Behind means fewer than ${pct}%.`,
+      `On track: pace covers the points left. At risk: ${pct}% or more, or blocked. Behind: under ${pct}%.`,
       ...(skipped ? [`${cap(unreadItems(skipped))} ${skipped === 1 ? 'is' : 'are'} left out of these points.`] : []),
       `Points and dates come from ${sourcesText(c.d)}.`,
     ],

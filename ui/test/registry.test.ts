@@ -9,13 +9,14 @@ import { countsOf as toilCountsOf, createDiagramCatalog, loadStorable, viewsOf }
 import { SAMPLE_DIAGRAMS, countsOf, diagramShow } from '../src/fixtures/diagrams.ts';
 import { SAMPLE_VIEWS } from '../src/fixtures/diagram-views.ts';
 import { DRAW_LIMITS } from '../src/model/diagram.ts';
-import { CANNED, callKey, fixtureExecute } from '../src/fixtures/execute.ts';
+import { CANNED, LABEL_WRITES, callKey, fixtureExecute } from '../src/fixtures/execute.ts';
 import { loadToilProject, loadToilProjects } from '../src/load.ts';
 import { workflowRead } from '../src/model/readiness.ts';
 import { WORKFLOW_READS } from '../server/store.ts';
 import { mapOwi } from '../src/owi.ts';
 import type { Execute, WorkItem } from '../src/toil.ts';
 import { NAMES } from './harness.ts';
+import { stepsCalls, type StepsChange } from '../src/assign/steps.ts';
 
 /**
  * The fixture `execute()` against toil's real registry, imported from source
@@ -50,6 +51,65 @@ describe.each(CANNED.map((c) => [`${c.command} ${JSON.stringify(c.input)}`, c] a
   it("validates against the command's input schema", () => {
     const result = new Validator(def!.inputSchema as object, '2020-12', false).validate(call.input);
     expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+  });
+});
+
+// The refinement label's writes: each a command the API serves, that writes, and whose input, as the label service
+// sends it with allowWrite, validates against its own schema. GitHub's unlabel is a delete, so the API never serves it.
+describe.each(LABEL_WRITES.map((c) => [`${c.command} ${JSON.stringify(c.input)}`, c] as const))('the label write %s', (_label, call) => {
+  const def = byName.get(call.command);
+
+  it('is a write command execute() serves', () => {
+    expect(def, `toil has no API command "${call.command}"`).toBeDefined();
+    expect(def!.writes).toBe(true);
+  });
+
+  it("validates against the command's input schema, with allowWrite", () => {
+    const result = new Validator(def!.inputSchema as object, '2020-12', false).validate({ ...call.input, allowWrite: true });
+    expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+  });
+
+  it('is answered only as a write', async () => {
+    const { execute: fixture } = fixtureExecute();
+    expect((await fixture(call.command, { ...call.input, allowWrite: true }, { caller: 'toil-ui' })).ok).toBe(true);
+    expect((await fixture(call.command, call.input, { readOnly: true, caller: 'toil-ui' })).ok).toBe(false);
+  });
+});
+
+describe('the label commands', () => {
+  it('leave GitHub label removal to a terminal: the API never serves a delete', () => {
+    expect(byName.get('github issue unlabel')).toBeUndefined();
+  });
+});
+
+// The sample plays Apply (#709's follow-up): the one write it keeps is a Refine's rewrite, sent as `jira issue update`
+// with allowWrite. That rewrite names a write command execute() serves, with input its schema accepts, and the sample
+// answers it only as a write.
+describe("the sample's kept write", () => {
+  it("is a Refine rewrite toil's registry accepts, answered only as a write", async () => {
+    const { sampleQueue } = await import('../src/fixtures/assignments.ts');
+    const { keepsAsSampleWrite, resetSampleWrites } = await import('../src/fixtures/sample-writes.ts');
+    const s = sampleQueue(undefined, { delay: 0 });
+    await s.ready;
+    const queue = s.queue;
+    const until = async (id: string) => {
+      for (let i = 0; i < 400 && ['queued', 'working'].includes(queue.get(id).state); i++) await new Promise((r) => setTimeout(r, 5));
+      return queue.get(id);
+    };
+    const a = await queue.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-107', mode: 'refine', adapter: 'codex' });
+    await until(a.id);
+    queue.interview(a.id, [{ kind: 'edit', text: 'A customer, so that the sale holds' }, { kind: 'edit', text: 'It goes through once, and a receipt' }, { kind: 'edit', text: 'Saved cards' }]);
+    const p = (await until(a.id)).proposals.find((x) => x.id.endsWith(':refine'))!;
+    expect(p.command).toBe('jira issue update');
+    expect(keepsAsSampleWrite(p.command!, p.input!)).toBe(true);
+    const def = byName.get(p.command!)!;
+    expect(def.writes).toBe(true);
+    const result = new Validator(def.inputSchema as object, '2020-12', false).validate({ ...p.input, allowWrite: true });
+    expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+    const { execute: fixture } = fixtureExecute();
+    expect((await fixture(p.command!, p.input!, { readOnly: true, caller: 'toil-ui' })).ok).toBe(false);
+    expect((await fixture(p.command!, { ...p.input, allowWrite: true }, { caller: 'toil-ui' })).ok).toBe(true);
+    resetSampleWrites();
   });
 });
 
@@ -319,6 +379,25 @@ describe("the ticket rules' read (#657)", () => {
     // What ui/server/standards.ts sends: the Toil project, and the folder toil looks from.
     const result = new Validator(def!.inputSchema as object, '2020-12', false).validate({ toilProject: 'card-payments', cwd: '/home/you/src' });
     expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+  });
+});
+
+describe("a Toil project's step settings (#697)", () => {
+  // What ui/server/assign/task-settings.ts sends when a person saves or moves them: each call validates against toil's own schema.
+  const changes: StepsChange[] = [
+    { instructions: 'Test with npm test.', planStorage: 'item', withPlan: false, refineLabel: 'needs-detail', guide: 'Ask who it is for.' },
+    { instructions: null, planStorage: null, guide: null, withPlan: true, refineLabel: null },
+  ];
+  it.each(changes.flatMap((c) => stepsCalls(c, true)).map((c) => [JSON.stringify(c.input), c.input] as const))("projects steps set takes %s, as a person's command", (_label, input) => {
+    const def = registry.personCommands.find((c) => c.name === 'projects steps set');
+    expect(def, 'toil has no person command "projects steps set"').toBeDefined();
+    const result = new Validator(def!.inputSchema as object, '2020-12', false).validate({ toilProject: 'card-payments', ...input });
+    expect(result.errors.map((e) => `${e.instanceLocation} ${e.error}`)).toEqual([]);
+  });
+
+  it("are read with projects show, which only reads, and is never answered by the sample's fixture with a write", () => {
+    expect(byName.get('projects show')).toMatchObject({ writes: false, writesLocal: false });
+    expect(CANNED.some((c) => c.command === 'projects steps set')).toBe(false);
   });
 });
 

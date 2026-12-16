@@ -8,6 +8,7 @@ import { classifyRunCommands } from './classify/run.js';
 import { classifySchemeCommands } from './classify/scheme-commands.js';
 import { toilProjectBuildCommands } from './projects/build.js';
 import { standardsProjectCommands } from './projects/standards-set.js';
+import { stepsProjectCommands } from './projects/steps.js';
 import { standardsCommands } from './standards/commands.js';
 import { diagramCommands } from './projects/diagram.js';
 import { toilProjectOnboardCommands } from './projects/onboard.js';
@@ -57,7 +58,7 @@ const withRetiredToilProjectPaths = (list: AnyCommand[]): AnyCommand[] =>
     return def;
   });
 
-export const commands: AnyCommand[] = withRetiredToilProjectPaths(withCoreAliases([...modules.flatMap((m) => m.commands), ...connectionsCommands(areas), ...toilProjectsCommands(areas), ...toilProjectMigrateCommands(), ...toilProjectBriefCommands(), ...toilProjectPivotCommands(), ...toilProjectViewCommands(), ...toilProjectBuildCommands(areas), ...diagramCommands(), ...toilProjectOnboardCommands(areas), ...classifySchemeCommands(), ...classifyProjectCommands(), ...classifyRunCommands(), ...classifyLedgerCommands(), ...classifyMixCommands(), ...standardsCommands(), ...standardsProjectCommands(), ...reposCommands(), ...sampleCommands(), ...skillsConfigCommands(), ...skillCommands(areas), ...setupCommands(), ...auditCommands(() => commands), ...themeCommands(), ...feedbackCommands(), waitCommand], areas));
+export const commands: AnyCommand[] = withRetiredToilProjectPaths(withCoreAliases([...modules.flatMap((m) => m.commands), ...connectionsCommands(areas), ...toilProjectsCommands(areas), ...toilProjectMigrateCommands(), ...toilProjectBriefCommands(), ...toilProjectPivotCommands(), ...toilProjectViewCommands(), ...toilProjectBuildCommands(areas), ...diagramCommands(), ...toilProjectOnboardCommands(areas), ...classifySchemeCommands(), ...classifyProjectCommands(), ...classifyRunCommands(), ...classifyLedgerCommands(), ...classifyMixCommands(), ...standardsCommands(), ...standardsProjectCommands(), ...stepsProjectCommands(), ...reposCommands(), ...sampleCommands(), ...skillsConfigCommands(), ...skillCommands(areas), ...setupCommands(), ...auditCommands(() => commands), ...themeCommands(), ...feedbackCommands(), waitCommand], areas));
 
 // An alias in another group (`deps outdated` for `artifactory package outdated`) can
 // collide with a command there; better a failed start than a silent winner.

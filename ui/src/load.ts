@@ -646,7 +646,7 @@ export async function loadToilProject(execute: Execute, name: string, options: L
     const authorKinds = authorKindsOf(section(host.area), host.area, prNotes);
     const first = mapper([list], { keyPatterns, authorKinds });
     if (!first.changes) {
-      prNotes.push('The toil Toil UI runs with maps no pull requests (it reads OWI 0.1), so none are shown. Upgrade toil to one that maps OWI 0.2 changes.');
+      prNotes.push('The toil Toil UI runs with maps no code reviews (it reads OWI 0.1), so none are shown. Upgrade toil to one that maps OWI 0.2 changes.');
       return { prs: [], gets, read: true };
     }
     const listed = first.changes as Change[];

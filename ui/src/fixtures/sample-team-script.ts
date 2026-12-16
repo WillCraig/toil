@@ -86,12 +86,12 @@ function risk(): SampleScript {
 function review(): SampleScript {
   const asOf = Date.parse(SAMPLE_AS_OF);
   const prs = SAMPLE_TEAM.owi.changes.filter((c) => c.state === 'OPEN' && c.created).sort((a, b) => Date.parse(a.created!) - Date.parse(b.created!));
-  if (prs.length === 0) return { label: "What's waiting on a review?", parts: ['No pull request is open in the sample.'] };
+  if (prs.length === 0) return { label: "What's waiting on a review?", parts: ['No code review is open in the sample.'] };
   const oldest = prs[0]!;
   const days = Math.floor((asOf - Date.parse(oldest.created!)) / DAY);
   const unreviewed = prs.filter((c) => c.reviewers.length === 0);
-  const parts = [`${plural(prs.length, 'pull request')} ${prs.length === 1 ? 'is' : 'are'} open. The oldest, ${cite(oldest.id)}, was opened ${plural(days, 'day')} ago.`];
-  if (unreviewed.length > 0) parts.push(`${plural(unreviewed.length, 'open pull request')} ${unreviewed.length === 1 ? 'has' : 'have'} no reviewer asked yet, for example ${cite(unreviewed[0]!.id)}.`);
+  const parts = [`${plural(prs.length, 'code review')} ${prs.length === 1 ? 'is' : 'are'} open. The oldest, ${cite(oldest.id)}, was opened ${plural(days, 'day')} ago.`];
+  if (unreviewed.length > 0) parts.push(`${plural(unreviewed.length, 'open code review')} ${unreviewed.length === 1 ? 'has' : 'have'} no reviewer asked yet, for example ${cite(unreviewed[0]!.id)}.`);
   return { label: "What's waiting on a review?", parts };
 }
 
@@ -192,7 +192,7 @@ export function sampleTeamBriefing(): { recommendation: string; reasons: Array<{
     reasons.push({
       lens: 'waiting',
       label: 'Waiting on review',
-      line: `${plural(prs.length, 'pull request')} open, the oldest for ${plural(waited, 'day')}`,
+      line: `${plural(prs.length, 'code review')} open, the oldest for ${plural(waited, 'day')}`,
       text: `The oldest, ${cite(oldest.id)}, was opened ${plural(waited, 'day')} ago.${unreviewed[0] ? ` ${cite(unreviewed[0].id)} has no reviewer asked yet.` : ''} Ask for the first review today.`,
       items: [],
     });

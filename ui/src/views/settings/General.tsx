@@ -1,8 +1,8 @@
 /**
  * Settings, General: notifications and links to learning content (their own
  * components), then one closed "Advanced" disclosure (principle 11) holding
- * what few people need: wiping the cache Toil UI keeps, the file bound and the
- * time limit. Toil has no command that changes the last two, and Toil UI
+ * what few people need: wiping the cache Toil UI keeps, the file bound, the
+ * time limit, and Usage (how Toil and the AI agent have been used, Usage.tsx). Toil has no command that changes the last two, and Toil UI
  * doesn't edit toil's files, so they are shown read-only in plain words, with
  * no file path or variable name: the people who read this page don't set
  * either (the maintainer's decision, 2026-11-09). The file workspace bound is
@@ -10,13 +10,15 @@
  * is, which is how this page knows.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { ConfigApi, SettingsInfo } from '../../config.ts';
 import { Card } from '../../components/layout.tsx';
-import { Help, InfoTip } from '../../components/help.tsx';
+import { Help, InfoTip, useLandOn } from '../../components/help.tsx';
 import { SummaryChevron } from '../../components/disclosure.tsx';
 import { Loader } from '../../moments/Moments.tsx';
 import { matches } from '../../shortcuts.ts';
+import type { ModelUsageApi } from '../../server-client.ts';
+import { Usage } from './Usage.tsx';
 
 const seconds = (ms: number) => (ms % 1000 === 0 ? `${ms / 1000} s` : `${ms} ms`);
 
@@ -44,8 +46,8 @@ export function WipeCache({ cache }: { cache: CacheControl }) {
     <div className="wipe-cache">
       <h3>
         Wipe the cache{' '}
-        <InfoTip label="wiping the cache" tip="Deletes everything Toil UI saved on this computer from your tools. The dashboards are empty until the next sync, which reads everything again. Your tools are not touched.">
-          <p>Deletes everything Toil UI saved on this computer from your tools. The dashboards are empty until the next sync, which reads everything again. Your tools are not touched.</p>
+        <InfoTip label="wiping the cache" tip="Deletes what Toil UI saved here from your tools; views stay empty until the next sync. Your tools are not touched.">
+          <p>Deletes what Toil UI saved here from your tools; views stay empty until the next sync. Your tools are not touched.</p>
         </InfoTip>
       </h3>
       <button type="button" className="btn" ref={trigger} onClick={() => setConfirming(true)} aria-expanded={confirming} aria-controls="wipe-confirm">
@@ -115,7 +117,7 @@ function Limits({ config }: { config: ConfigApi }) {
     <>
       <Card as="section" className="panel" aria-labelledby="bounds">
         <h3>
-          <span id="bounds">Bounds</span> <Help topic="bounds" note="Limits Toil keeps on itself." />
+          <span id="bounds">Bounds</span> <Help topic="bounds" />
         </h3>
         <dl className="fields">
           <dt>Files</dt>
@@ -142,17 +144,43 @@ function Limits({ config }: { config: ConfigApi }) {
   );
 }
 
-/** Closed by default: the page's own settings come first, and these are one step further in. */
-export function Advanced({ config, cache }: { config: ConfigApi | null; cache?: CacheControl | undefined }) {
-  if (!config && !cache) return null;
+/** Where Usage's own address lands: `#/settings/general/usage`, and its Codex rates at `…/usage/rates`. */
+export const USAGE_HREF = '#/settings/general/usage';
+const USAGE_ID = 'settings-usage';
+
+/**
+ * Closed by default: the page's own settings come first, and these are one step further in. Usage is
+ * an admin screen a step further still, in a section of its own, and is mounted only once that
+ * section is opened: its dashboards read toil's audit log and the agent's usage, and a closed
+ * `<details>` still renders what it holds. `usage` opens both on arrival from Usage's address
+ * (`'open'`), or with its Codex rates in view (`'rates'`, which the rates' own section focuses).
+ */
+export function Advanced({ config, cache, modelUsage = null, usage = null }: { config: ConfigApi | null; cache?: CacheControl | undefined; modelUsage?: ModelUsageApi | null; usage?: 'open' | 'rates' | null }) {
+  const [open, setOpen] = useState(usage !== null);
+  const [usageOpen, setUsageOpen] = useState(usage !== null);
+  // An address that names Usage opens it, also when General is already on screen (the palette, a link in a notice).
+  useLayoutEffect(() => {
+    if (usage === null) return;
+    setOpen(true);
+    setUsageOpen(true);
+  }, [usage]);
+  // The rates focus their own heading once read; Usage itself takes focus on its summary, so the person lands where the address pointed.
+  useLandOn(usage === 'open' ? USAGE_ID : null, usageOpen);
   return (
-    <details className="advanced more" data-advanced="">
+    <details className="advanced more" data-advanced="" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>
         <SummaryChevron />
         Advanced
       </summary>
       {cache && <WipeCache cache={cache} />}
       {config && <Limits config={config} />}
+      <details className="advanced-usage more" data-advanced-usage="" open={usageOpen} onToggle={(e) => setUsageOpen(e.currentTarget.open)}>
+        <summary id={USAGE_ID}>
+          <SummaryChevron />
+          Usage
+        </summary>
+        {usageOpen && <Usage config={config} modelUsage={modelUsage} landOn={usage === 'rates' ? 'model-usage-rates' : null} />}
+      </details>
     </details>
   );
 }

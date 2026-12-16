@@ -37,18 +37,15 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 .toil-project-bar__desc-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .toil-project-bar__about:has(.editable--open) { flex-wrap: wrap; }
 .toil-project-bar__about:has(.editable--open) .toil-project-bar__desc { flex: 1 1 100%; }
-.agents-open__short { display: none; }
 @media (max-width: 599px) {
-  /* The Ask row on a phone: the field, Ask and a compact AI agents button with its count, on one line. The full label stays as the name. */
-  /* One row and one centre in every theme (#657): the field takes what is left, Ask stays beside it rather than wrapping
-     under it, and AI agents is centred on the bar, so a theme's thicker frame can't push it off the field's line. */
-  .toil-project-bar__ask { flex-wrap: nowrap; align-items: center; }
-  .toil-project-bar__ask .ask-bar { flex: 1 1 0; }
+  /* The Ask row on a phone: the field and Ask take the whole row, and AI agents, its mark, its whole word and its count,
+     sits on a row of its own under it (#709's review). Squeezed onto one row, it shrank to "AI" and the field to
+     "Ask a question"; one more row of height buys both their words back. */
+  .toil-project-bar__ask { flex-wrap: wrap; align-items: center; }
+  .toil-project-bar__ask .ask-bar { flex: 1 1 100%; }
   .toil-project-bar .ask-bar__form { flex-wrap: nowrap; }
   .toil-project-bar .ask-bar__field { flex: 1 1 0; }
-  .toil-project-bar__ask .agents-open { margin: 0; min-height: 44px; min-width: 44px; padding-inline: 0.6rem; }
-  .agents-open__short { display: inline; }
-  .agents-open__label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+  .toil-project-bar__ask .agents-open { margin: 0; min-height: 44px; }
   .toil-project-bar__about { flex-wrap: wrap; }
   .toil-project-bar__desc-text { white-space: normal; }
 }
@@ -71,7 +68,7 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 .toil-project-tabs a:hover { background: var(--surface); }
 /* The chosen tab's underline is motion.css's [data-tab-ink], one bar that slides between tabs. */
 .toil-project-tabs a[aria-current="page"] { font-weight: 600; }
-.tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--warn); color: var(--bg); font-size: 0.75rem; font-weight: 700; line-height: 1.4; }
+.tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.4rem; padding: 0 0.35rem; border-radius: 999px; background: var(--warn); color: var(--bg); font-size: 0.75rem; font-weight: 700; line-height: 1.4; white-space: nowrap; }
 .agents-open { flex: none; gap: 0.4rem; margin-bottom: 0.25rem; font-weight: 600; }
 
 /* Team's three pages: one segmented control, the page showing pressed in. */
@@ -102,7 +99,6 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 .btn.agent-card__title { margin-inline: -0.6rem; width: calc(100% + 1.2rem); font-weight: 600; font-size: 0.875rem; }
 .agent-card .stale-note { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .agents-group--needs-you .agent-card { border-color: var(--edge-warn); background: var(--tint-warn); }
-.agents-sidebar .assign-inbox { padding: 0.5rem 0.6rem; }
 .agents-side__analyses { display: grid; gap: 0.35rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 .analysis-line { font-size: 0.875rem; overflow-wrap: anywhere; }
 .analysis-line .btn--row { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; font-size: 0.875rem; }
@@ -114,11 +110,8 @@ span.read-badge { display: inline-flex; align-items: center; min-height: 32px; }
 .agents-drawer__dialog { display: grid; gap: 0.5rem; padding: 0.75rem 16px 1.5rem; outline: none; }
 .agents-drawer__head { display: flex; justify-content: flex-end; }
 
-/* A card on the board that needs attention (#394): a flag beside its status, and its edge in the warning colour. */
+/* A card on the board that needs action now (#394, #709): its whole surface in the warning tint; its chips say why. */
 .card--attention { border-color: var(--edge-warn); background: var(--tint-warn); }
-.card-flag { display: inline-flex; align-items: center; margin-left: auto; color: var(--warn); }
-.card-flag svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linejoin: round; stroke-linecap: round; }
-.card-flag svg path { fill: color-mix(in srgb, currentColor 35%, transparent); }
 
 /* A tab's panels, one under another. */
 .tab-panels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }

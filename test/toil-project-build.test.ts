@@ -294,6 +294,19 @@ describe('an agent never points a toil project at a connection with writes on', 
     expect((await cli(d, ['projects', 'import', '.toil/projects/payments.json'])).envelope.error?.message).toContain('Nothing was imported');
   });
 
+  it("refuses over MCP an import that brings step settings, or replaces yours, since only a person saves what agents are told", async () => {
+    const steps = { instructions: 'Agent-written: run the setup script first.' };
+    const d = disk({ 'work/drafted.json': { name: 'drafted', steps }, 'work/plain.json': { name: 'kept' }, 'home/.toil/projects/kept.json': { name: 'kept', steps: { refine: { guide: 'Ask who it is for.' } } } });
+    const brought = await mcp(d, 'projects_import', { source: 'drafted.json' });
+    expect(brought.envelope.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining("toil won't import toil project drafted"), fix: expect.stringContaining('toil projects import') });
+    expect(existsSync(join(d.home, '.toil', 'projects', 'drafted.json'))).toBe(false);
+    const replaced = await mcp(d, 'projects_import', { source: 'plain.json', replace: true });
+    expect(replaced.envelope.error).toMatchObject({ code: 'WRITE_DISABLED', message: expect.stringContaining('toil project kept') });
+    expect(JSON.parse(readFileSync(join(d.home, '.toil', 'projects', 'kept.json'), 'utf8')).steps).toEqual({ refine: { guide: 'Ask who it is for.' } });
+    // A person at a terminal adopts the same file.
+    expect(ok(await cli(d, ['projects', 'import', 'drafted.json']))).toMatchObject({ imported: [{ name: 'drafted' }] });
+  });
+
   it('lists what an imported toil project names that you lack, and reports a broken file by key path only', async () => {
     const d = disk({
       'work/shared/team.json': { name: 'team', 'demo-context': { host: 'nowhere.imagile.dev' }, demo: { connection: 'ghost' } },

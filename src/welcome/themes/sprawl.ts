@@ -12,7 +12,7 @@ export const sprawl: TerminalTheme = {
       accent: '#ff2e88',
       link: '#3ff0ff',
       ok: '#39ff9c',
-      danger: '#ff7a45',
+      danger: '#ff6470',
     },
     light: {
       bg: '#e9e7f2',
@@ -21,7 +21,7 @@ export const sprawl: TerminalTheme = {
       accent: '#b80f62',
       link: '#00667a',
       ok: '#0a6e3e',
-      danger: '#a62a0c',
+      danger: '#c0182f',
     },
   },
   terms: { agent: 'Netrunner', blocked: 'Black ICE' },

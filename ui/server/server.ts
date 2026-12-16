@@ -94,6 +94,7 @@ import { ClassifyRefusal, MAX_ITEMS, type ClassifyBackend } from './classify.ts'
 import { StandardsRefusal } from './standards.ts';
 import type { RulesApi } from '../src/rules.ts';
 import { BoardRefusal, type BoardBackend } from './board.ts';
+import { LabelRefusal, readRequest as readLabelRequest, type LabelBackend } from './labels.ts';
 import { HiddenRefusal, type HiddenBlockersService } from './hidden-blockers.ts';
 import { isMoveColumn } from '../src/board-api.ts';
 import { AssignError } from '../src/assign/queue.ts';
@@ -137,6 +138,8 @@ export interface UiServerOptions {
   standards?: Pick<RulesApi, 'read'> & { judge(toilProject: string, request: { items: string[] }, signal?: AbortSignal): ReturnType<RulesApi['judge']> };
   /** The Board's drop (`api/board/move`): the move a person made, applied through toil's own command behind the connection's `writes`, or the sample's refusal of it. */
   board?: BoardBackend;
+  /** The refinement label (`api/labels`): added to or taken off the items a person picked, through each tracker's own command behind the connection's `writes`, or the sample's refusal. */
+  labels?: LabelBackend;
   /**
    * A toil project renamed through `/api/config` (#342, `toil projects describe --name`):
    * `blocked` says why it can't be renamed now (a sync or an assignment of it is
@@ -789,6 +792,25 @@ export function createUiServer(options: UiServerOptions): UiServer {
   };
 
   /**
+   * `POST api/labels`: the Ready check's "Label to refine" and "Remove the label". The body names a Toil project,
+   * items by OWI id, the label and add or remove, and nothing else; the commands are worked out on the server
+   * (ui/server/labels.ts), and each outcome comes back, toil's own refusal included.
+   */
+  const labelsCall = async (req: IncomingMessage, res: ServerResponse, ctx: RequestContext) => {
+    const service = options.labels;
+    if (!service) throw new HttpError(404, 'This Toil UI writes no labels.', 'Start toil-ui with its cache, or with --sample for the sample.');
+    const body = await readJson(req);
+    try {
+      if (typeof body.toilProject !== 'string' || !TOIL_PROJECT_NAME.test(body.toilProject)) throw new LabelRefusal('Name the Toil project by its name.', 'Send { "toilProject": "<name>", "items": [...], "label": "<label>", "action": "add" | "remove" }.');
+      const { toilProject, ...rest } = body;
+      json(res, 200, await service.apply(toilProject, readLabelRequest(rest), ctx.signal));
+    } catch (e) {
+      if (e instanceof LabelRefusal) throw new HttpError(e.status, e.message, e.fix);
+      throw e;
+    }
+  };
+
+  /**
    * `GET api/standards?toilProject=<name>` (#657): the ticket rules the Toil project names and the verdicts that still
    * hold, read-only. `POST api/standards/judge` with `{ toilProject, items }`: the person's AI agent judges those items,
    * on their press, and the answer is the view after it. The page names items by id and never sends a rule or a prompt.
@@ -821,6 +843,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
     if (await assignmentRoute(key, req, res, url, options.assignments, { readJson, json, headers: SECURITY_HEADERS })) return;
     if (/^(GET|POST) classify\//.test(key)) return classifyCall(key, req, res, url, ctx);
     if (key === 'POST board/move') return boardCall(req, res, ctx);
+    if (key === 'POST labels') return labelsCall(req, res, ctx);
     if (/^(GET|POST) hidden-blockers(\/|$)/.test(key)) return hiddenCall(key, req, res, url, ctx);
     switch (key) {
       case 'GET info':
@@ -1122,7 +1145,7 @@ export function createUiServer(options: UiServerOptions): UiServer {
     // The page itself is where a browser is let in: only a top-level navigation to it, from nowhere or from itself, is given the cookie.
     if (!isApi) return serveFile(res, route, route === '' || route === 'index.html' ? pageCookie(req) : {});
 
-    // A browser sends Origin on every cross-site request, a GET that changes state (the assignments inbox) included. The API answers its own page only.
+    // A browser sends Origin on every cross-site request, a GET included. The API answers its own page only.
     // The MCP route keeps its own, stricter refusal of any Origin.
     const mcpRoute = route === 'api/agent/mcp';
     const origin = req.headers.origin;

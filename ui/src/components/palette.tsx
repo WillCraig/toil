@@ -22,7 +22,7 @@ import type { Route } from '../App.tsx';
 import { sendCommand, type UiCommand } from '../commands.ts';
 import { useCurrentChart } from '../current-chart.ts';
 import type { ViewContext } from '../view-context.ts';
-import { analysesHref, analysisHref, boardHref, chartsHref, classifyHref, dateTime, dependenciesHref, diagramHref, toilProjectHref, itemHref, peopleHref, prsHref, shortKey, standupHref, STATUS_CATEGORY_LABEL, toilProjectEditHref, worklogHref } from '../format.ts';
+import { analysesHref, analysisHref, backlogHref, boardHref, chartsHref, classifyHref, dateTime, dependenciesHref, diagramHref, toilProjectHref, itemHref, peopleHref, prsHref, shortKey, standupHref, STATUS_CATEGORY_LABEL, toilProjectEditHref, worklogHref } from '../format.ts';
 import { DASHBOARDS } from '../views/charts/index.ts';
 import { exploreHref, viewSpec } from '../model/explore.ts';
 import { fuzzyRank } from '../fuzzy.ts';
@@ -35,7 +35,7 @@ import { jobHref } from './jobs.tsx';
 import { usePlain } from '../plain-words.ts';
 import type { SyncedAt } from '../views/ToilProjects.tsx';
 import { SETTINGS_PAGES } from '../views/Settings.tsx';
-import { Help } from './help.tsx';
+import { USAGE_HREF } from '../views/settings/General.tsx';
 import './palette.css';
 
 
@@ -44,7 +44,10 @@ const DRILL_INS: ReadonlyArray<{ id: string; label: string; plain: string; words
   { id: 'board', label: 'Board', plain: 'Sprint board', words: 'board sprint columns', href: (d) => boardHref(d) },
   { id: 'dependencies', label: 'Dependencies', plain: 'What blocks what', words: 'dependencies blocked blockers timeline', href: dependenciesHref },
   { id: 'prs', label: 'Pull requests', plain: 'Code reviews', words: 'pull requests prs code reviews queue', href: prsHref },
-  { id: 'classify', label: 'Classify', plain: 'Sort work into categories', words: 'classify categories ktlo feature sort', href: classifyHref },
+  // The Backlog's sections a step past its Ready check, each by its own address.
+  { id: 'classify', label: 'Classify', plain: 'Backlog: Sort', words: 'classify categories ktlo feature sort work into categories', href: classifyHref },
+  { id: 'rules', label: 'Ticket rules', plain: 'Backlog: Rules', words: 'ticket rules standards find items to refine check', href: (d) => backlogHref(d, 'rules') },
+  { id: 'hidden-blockers', label: 'Hidden blockers', plain: 'Backlog: Hidden blockers', words: 'hidden blockers find suggested links waits on', href: (d) => backlogHref(d, 'hidden-blockers') },
   { id: 'people', label: 'People', plain: 'People', words: 'people team who load', href: peopleHref },
   { id: 'standup', label: 'Stand-up', plain: 'Stand-up', words: 'stand-up standup daily', href: (d) => standupHref(d) },
   { id: 'worklog', label: 'Worklog', plain: 'What happened', words: 'worklog what happened history', href: (d) => worklogHref(d) },
@@ -58,7 +61,7 @@ const PLAIN_GROUP_LABEL: Partial<Record<PaletteGroup, string>> = { toilProjects:
 /** The order with nothing typed. With a query, the groups go in the order of their best match. */
 const GROUP_ORDER: PaletteGroup[] = ['commands', 'toilProjects', 'tabs', 'items', 'analyses', 'settings', 'themes'];
 /** The most results a group shows for a query: enough to choose from, few enough to read. */
-const GROUP_CAP: Record<PaletteGroup, number> = { commands: 8, toilProjects: 8, tabs: 10, items: 20, analyses: 8, settings: 8, themes: 12 };
+const GROUP_CAP: Record<PaletteGroup, number> = { commands: 8, toilProjects: 8, tabs: 12, items: 20, analyses: 8, settings: 8, themes: 12 };
 
 /** How old a toil project's cache may be before its results say how old. */
 export const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
@@ -138,16 +141,19 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     out.push({ id: 'cmd:ask', group: 'commands', label: `Ask about ${here}`, detail: 'Focus the Ask bar', go: { command: { kind: 'ask' } } });
     if (x.chart) out.push({ id: 'cmd:ask-chart', group: 'commands', label: 'Ask about this chart', detail: x.chart.title, text: 'ask chart figures explain graph', go: { command: { kind: 'ask-about', context: x.chart } } });
     out.push({ id: 'cmd:analyze', group: 'commands', label: pw(`Analyze ${here}`, `Get a briefing on ${here}`), detail: pw("The agent's pulse check of the Toil project", "An AI agent writes a briefing of what needs attention"), go: { command: { kind: 'analyze' } } });
-    out.push({ id: 'cmd:agents', group: 'commands', label: pw('Open the Agents panel', 'Open the AI agents panel'), detail: pw('Agent runs, the inbox and limits', 'What the AI agents are doing, and what waits on you'), text: 'agents ai agents assignments inbox', go: { command: { kind: 'agents' } } });
+    out.push({ id: 'cmd:agents', group: 'commands', label: pw('Open the Agents panel', 'Open the AI agents panel'), detail: pw('Agent runs and limits', 'What the AI agents are doing, and what waits on you'), text: 'agents ai agents assignments', go: { command: { kind: 'agents' } } });
     if (x.hasWorklog) out.push({ id: 'cmd:standup', group: 'commands', label: 'Open the stand-up', detail: `Since the last working day, in ${here}`, text: 'stand-up standup daily meeting since yesterday what happened', go: { href: standupHref(here) } });
     // The workflow jobs (#532): each opens its own page, which says what it needs and has the Run button.
     out.push({ id: 'cmd:job:review', group: 'commands', label: pw('Review a pull request', 'Check a code change'), detail: FACE.review.gist, text: 'review pull request code review job', go: { href: jobHref(here, 'review') } });
     out.push({ id: 'cmd:job:ship', group: 'commands', label: pw('Ship: answer a review', 'Answer the review of my code change'), detail: FACE.ship.gist, text: 'ship answer review pull request job author', go: { href: jobHref(here, 'ship') } });
-    out.push({ id: 'cmd:diagram', group: 'commands', label: `Architecture diagram of ${here}`, detail: 'The saved C4 diagram, drawn', text: 'architecture diagram c4 picture saved system containers', go: { href: diagramHref(here) } });
+    out.push({ id: 'cmd:diagram', group: 'commands', label: `Architecture diagram of ${here}`, detail: 'Open the saved architecture diagram', text: 'architecture diagram c4 picture saved system containers', go: { href: diagramHref(here) } });
     out.push({ id: 'cmd:job:diagram', group: 'commands', label: pw(`Diagram ${here}`, `Draw the architecture of ${here}`), detail: FACE['map-codebase'].gist, text: 'diagram draw architecture c4 map codebase job', go: { href: jobHref(here, 'map-codebase') } });
-    out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Sort the work in ${here} into categories`, `Sort the work in ${here} into categories`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job', go: { href: jobHref(here, 'classify') } });
+    // Find items to refine (the maintainer's call, 2026-12-15): the Backlog's Ready check, where its press is, on the Checked line.
+    out.push({ id: 'cmd:find-refine', group: 'commands', label: 'Find items to refine', detail: `Check ${here}'s backlog against the ticket rules`, text: 'find items to refine check ticket rules backlog ready needs more detail label to-refine', go: { href: backlogHref(here) } });
+    out.push({ id: 'cmd:job:classify', group: 'commands', label: pw(`Classify ${here}`, `Sort the backlog of ${here}`), detail: FACE.classify.gist, text: 'classify sort categories ktlo keep the lights on feature label work job backlog', go: { href: classifyHref(here) } });
     const item = x.focused ? current.value.items.find((i) => i.id === x.focused) : undefined;
-    if (item && x.canAssign) out.push({ id: 'cmd:assign', group: 'commands', label: `Send ${shortKey(item)} to agent`, detail: item.title, go: { command: { kind: 'assign', id: item.id } } });
+    if (item && x.canAssign) out.push({ id: 'cmd:assign', group: 'commands', label: `Send ${shortKey(item)} to AI agent`, detail: item.title, go: { command: { kind: 'assign', id: item.id } } });
+    if (item && x.canAssign && item.statusCategory !== 'DONE') out.push({ id: 'cmd:refine', group: 'commands', label: `Refine ${shortKey(item)} with AI agent`, detail: 'Checks it against the ticket rules, then asks what it leaves out and rewrites it', text: 'refine check ticket rules acceptance criteria story interview rewrite thin', go: { command: { kind: 'assign', id: item.id, mode: 'refine' } } });
     for (const o of x.adapters?.options ?? []) {
       if (!o.ready) continue;
       const label = o.model ? `${o.label} (${o.model})` : o.label;
@@ -170,8 +176,8 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
     for (const d of x.archivedNames ?? []) out.push({ id: `cmd:unarchive:${d}`, group: 'commands', label: `Unarchive ${d}`, detail: 'Put it back in the list', text: `unarchive restore bring back ${d}`, typed: true, go: { run: () => onArchive(d, false) } });
   }
   for (const d of x.toilProjects) {
-    // With plain words on, a tab is found by either name: its plain label shows, and its own term still matches a search.
-    for (const t of TOIL_PROJECT_TABS) out.push({ id: `tab:${d}:${t.id}`, group: 'tabs', label: pw(t.label, t.plain), detail: d, text: `${pw(t.label, t.plain)} ${t.label} ${d}`, go: { href: t.href(d) } });
+    // A tab is found by its name, or by the names it had before (#709), which still match a search.
+    for (const t of TOIL_PROJECT_TABS) out.push({ id: `tab:${d}:${t.id}`, group: 'tabs', label: pw(t.label, t.plain), detail: d, text: `${pw(t.label, t.plain)} ${t.words ?? ''} ${d}`, go: { href: t.href(d) } });
     // The pages that are steps in rather than tabs (#657): each keeps its address, and the palette is one more way to it.
     for (const p of DRILL_INS) out.push({ id: `page:${d}:${p.id}`, group: 'tabs', label: pw(p.label, p.plain), detail: d, text: `${pw(p.label, p.plain)} ${p.label} ${p.words} ${d}`, go: { href: p.href(d) } });
     // The charts are items on the Summary (#567), so each full page, the earlier briefings and the views the team saved are found by typing, not listed: one more way in to each, never a tab.
@@ -183,8 +189,8 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
         out.push({ id: `view:${d}:${name}`, group: 'tabs', label: view.title ?? name, detail: `${d}, saved by your team`, text: `saved view chart ${view.title ?? name} ${name} ${d}`, typed: true, go: { href: exploreHref(chartsHref(d, 'explore'), viewSpec(view), view.chart) } });
       }
     }
-    // How Analyze briefs it (#494): its page in Settings, one more way in.
-    out.push({ id: `settings:analyze:${d}`, group: 'settings', label: 'How Analyze briefs it', detail: d, text: `analyze settings ${d}`, go: { href: toilProjectEditHref(d, 'analyze') } });
+    // How its briefings are made (#494): its page in Settings, one more way in.
+    out.push({ id: `settings:analyze:${d}`, group: 'settings', label: 'How briefings are made', detail: d, text: `how briefings are made analyze settings ${d}`, go: { href: toilProjectEditHref(d, 'analyze') } });
   }
   for (const d of x.toilProjects) {
     const l = x.loaded[d];
@@ -197,10 +203,12 @@ export function paletteEntries(x: EntriesInput): PaletteEntry[] {
   }
   for (const d of x.toilProjects) {
     for (const a of x.analyses[d] ?? []) {
-      out.push({ id: `analysis:${d}:${a.id}`, group: 'analyses', label: `Analysis of ${d}, ${dateTime(a.at)}`, ...(a.recommendation ? { detail: a.recommendation } : {}), text: `analysis ${d} ${dateTime(a.at)} ${a.recommendation ?? ''}`, go: { href: analysisHref(d, a.id) } });
+      out.push({ id: `analysis:${d}:${a.id}`, group: 'analyses', label: `Briefing on ${d}, ${dateTime(a.at)}`, ...(a.recommendation ? { detail: a.recommendation } : {}), text: `briefing analysis ${d} ${dateTime(a.at)} ${a.recommendation ?? ''}`, go: { href: analysisHref(d, a.id) } });
     }
   }
   for (const p of SETTINGS_PAGES) out.push({ id: `settings:${p.page}`, group: 'settings', label: p.label, detail: 'Settings', text: `settings ${p.label}`, go: { href: `#/settings/${p.page}` } });
+  // Usage is no tab of its own: it sits under General, Advanced, so the palette is one more way in, by its name.
+  out.push({ id: 'settings:usage', group: 'settings', label: 'Usage', detail: 'Settings, General, Advanced', text: 'settings usage audit tokens', go: { href: USAGE_HREF } });
   for (const t of x.themes) out.push({ id: `theme:${t.name}`, group: 'themes', label: `${t.label} theme`, ...(t.name === x.currentTheme ? { detail: 'The theme now' } : {}), go: { run: () => x.setTheme(t.name) } });
   for (const [id, name] of [['system', 'System'], ['light', 'Light'], ['dark', 'Dark']] as const) out.push({ id: `scheme:${id}`, group: 'themes', label: `Appearance: ${name}`, ...(id === x.scheme ? { detail: 'The appearance now' } : {}), go: { run: () => x.setScheme(id) } });
   return out;
@@ -311,7 +319,7 @@ export function CommandPalette({ isOpen, onOpenChange, agent, analysesApi, readi
             </Menu>
           </Autocomplete>
           <p className="palette__foot note">
-            <kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Escape</kbd> to close. <Help topic="palette" />
+            <kbd>↑</kbd> <kbd>↓</kbd> to move, <kbd>Enter</kbd> to open, <kbd>Escape</kbd> to close.
           </p>
         </Dialog>
       </Modal>

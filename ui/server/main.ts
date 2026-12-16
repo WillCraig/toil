@@ -28,6 +28,7 @@ import { cacheVerdicts, StandardsService, type JudgeAgents } from './standards.t
 import { fixtureStandards } from '../src/fixtures/standards.ts';
 import type { RulesBackend } from '../src/rules.ts';
 import { BoardService, sampleBoard } from './board.ts';
+import { LabelService, sampleLabels } from './labels.ts';
 import { rereadItem, takesPrecondition, withPrecondition } from './reread.ts';
 import { loadMachineSecret, MachineSecretError } from './machine-secret.ts';
 import { ToilProjectAgents } from './agents/toil-project-agents.ts';
@@ -43,13 +44,12 @@ import { cacheLedger, memoryLedger, usageControl } from './usage.ts';
 import { SAMPLE_USAGE_SETTINGS, sampleUsageRecords } from '../src/fixtures/model-usage.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { randomUUID } from 'node:crypto';
-import { actorOf } from '../src/assign/model.ts';
+import { actorOf, writesPlan } from '../src/assign/model.ts';
 import { AssignmentQueue, PLAN_PROPOSAL } from '../src/assign/queue.ts';
-import { readPeople } from '../src/model/people.ts';
 import { sampleQueue } from '../src/fixtures/assignments.ts';
 import { checkAssignSettings, fileKeeper, queueSettings, saveAssignSettings } from './assign/files.ts';
 import { hostRunner, instructionsDrafter, taskActions } from './assign/runner.ts';
-import { TaskSettingsStore } from './assign/task-settings.ts';
+import { TaskSettingsService, TaskSettingsStore } from './assign/task-settings.ts';
 import { planWorkspace } from './assign/plans.ts';
 import { serverGit } from './git.ts';
 import type { AssignmentControl } from './assign/routes.ts';
@@ -117,11 +117,14 @@ async function main(): Promise<number> {
   const rereads = new Rereads();
   // The agent last used for each toil project's Analyze (#494), in the data folder beside agent.json; the sample remembers nothing.
   const toilProjectAgents = settings.sample ? undefined : new ToilProjectAgents(settings.dataDir);
-  // What each toil project lets an agent do, and its saved project instructions (#697): beside the agents' file, never in the cache.
+  // Whether each toil project lets an agent build and test in Toil UI (#697), and the step settings a person saved here before toil kept
+  // them in the toil project: beside the agents' file, never in the cache. The rest of the step settings are toil's.
   const taskSettings = settings.sample ? undefined : new TaskSettingsStore(settings.dataDir);
   // Toil UI's own clones and the git it runs on them: one of each, so a clone made for Classify is the one a task's worktree is of.
   const git = serverGit();
   const codeService = new CodeService({ execute, dataDir: settings.dataDir, git });
+  // A toil project's step settings, read from toil and saved through it; the one read every run and the settings page share.
+  const steps = taskSettings ? new TaskSettingsService({ execute, store: taskSettings, repos: (toilProject) => codeService.repoCount(toilProject) }) : undefined;
   if (!settings.sample) {
     try {
       cache = await Cache.open(settings.dataDir, { retentionDays: settings.retentionDays });
@@ -198,7 +201,7 @@ async function main(): Promise<number> {
         ...(fingerprints ? { fingerprints } : {}),
       })
     : undefined;
-  // The agent a "Check with AI agent" press asks (#657), with no tool at all: the one the Toil project last used, else
+  // The agent the ticket rules' check asks (#657), before a Refine and on Find items to refine, with no tool at all: the one the Toil project last used, else
   // Settings' default, whichever can answer, as every other task picks it (#666).
   const judgeChoice = (toilProject: string) => {
     if (!host) return null;
@@ -231,18 +234,14 @@ async function main(): Promise<number> {
     const toilExecute: Execute = execute;
     const data = (toilProject: string) => cacheData(cache!, toilProject);
     const precondition = takesPrecondition(registry.commands);
-    const task = async (toilProject: string) => taskSettings!.withStorage(toilProject, await codeService.repoCount(toilProject));
-    // The newest plan a Plan run of an item left with Toil UI, wherever it was meant to go: what Implement falls back to, saying so.
-    const ownPlan = (toilProject: string, item: string) => queue.all().find((a) => a.toilProject === toilProject && a.item === item && a.mode === 'plan' && a.plan?.text)?.plan ?? null;
+    const task = (toilProject: string) => steps!.read(toilProject);
+    // The newest plan a Plan run (or a Refine that planned too) of an item left with Toil UI, wherever it was meant to go: what Implement falls back to, saying so.
+    const ownPlan = (toilProject: string, item: string) => queue.all().find((a) => a.toilProject === toilProject && a.item === item && writesPlan(a) && a.plan?.text)?.plan ?? null;
     const actions = taskActions({ dataDir, execute, code: codeService, git, items: (toilProject) => data(toilProject)?.items() ?? null, task, ownPlan });
     const queue: AssignmentQueue = new AssignmentQueue({
       keeper: fileKeeper(dataDir, problems),
       runner: hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds, data, version: __TOIL_UI_VERSION__, toilVersion, code: codeService, git, task, ownPlan, ...(fingerprints ? { fingerprints } : {}), ...(toilProjectAgents ? { memory: toilProjectAgents } : {}) }),
       items: (toilProject) => data(toilProject)?.items() ?? null,
-      people: async (toilProject) => {
-        const e = await execute('projects show', { toilProject }, { readOnly: true, caller: CALLER });
-        return e.ok ? readPeople((e.data as { toilProject?: unknown } | null)?.toilProject).people : [];
-      },
       repos: (toilProject) => codeService.taskRepos(toilProject),
       task,
       findings: actions.findings,
@@ -263,6 +262,8 @@ async function main(): Promise<number> {
       takes: precondition,
       // "Fix with AI agent" (#657) is held to the rule as the AI agent judged it on the item's current text.
       ruleFor: (toilProject, item, standard, rule) => standards.ruleFor(toilProject, item, standard, rule),
+      // A Refine's rewrite is judged against the rules as soon as it is ready: a separate call, the Ready check's own judging.
+      checkRewrite: (toilProject, item, signal) => standards.checkRewrite(toilProject, item, signal),
       settings: () => queueSettings(dataDir),
       ...(fingerprints ? { current: (toilProject: string, mode: Parameters<typeof assignmentPrompts>[0]) => fingerprints!.current(toilProject, assignmentPrompts(mode)), restartNeeded: () => fingerprints!.restartNeeded() } : {}),
       now: () => new Date().toISOString(),
@@ -276,7 +277,8 @@ async function main(): Promise<number> {
         return checked;
       },
       // Only a person's press reaches these: the page's own routes, behind the cookie. No agent has a tool that does.
-      saveTask: (toilProject, input) => taskSettings!.set(toilProject, input),
+      saveTask: (toilProject, input) => steps!.save(toilProject, input),
+      moveTask: (toilProject) => steps!.move(toilProject),
       draftInstructions: instructionsDrafter({ host, code: codeService, timeLimitMs: () => queueSettings(dataDir).timeLimitMinutes * 60_000 }),
     };
   } else {
@@ -374,6 +376,8 @@ async function main(): Promise<number> {
     classify: cache ? new ClassifyService({ execute, dataDir: settings.dataDir, agents: host ? hostAgents(host) : null, ...(toilProjectAgents ? { memory: toilProjectAgents } : {}), cwd: process.cwd(), written: (toilProject, ids) => rereads.mark(toilProject, ids), code: codeService, synced: (toilProject) => (cache!.states().some((s) => s.name === toilProject) ? { items: cache!.items(toilProject), changes: pullRequestsOf(cache!.changes(toilProject)) } : null) }) : sampleBackend(),
     // The Board's drop: toil's own command for the move, behind the connection's writes; the sample applies nothing.
     board: cache ? new BoardService({ execute, takes: takesPrecondition(registry.commands), written: (toilProject, item) => rereads.mark(toilProject, [item], { statusOnly: true }) }) : sampleBoard(),
+    // The refinement label (the Backlog's Ready check): each tracker's own label command, behind the connection's writes; the sample writes nothing.
+    labels: cache ? new LabelService({ execute, items: (toilProject) => cacheData(cache!, toilProject)?.items() ?? null, written: (toilProject, ids) => rereads.mark(toilProject, ids) }) : sampleLabels(),
     standards,
     ...(fingerprints ? { serverStatus: () => fingerprints!.server() } : {}),
     appDir: fileURLToPath(new URL('../app/', import.meta.url)),
@@ -398,7 +402,7 @@ async function main(): Promise<number> {
   process.stdout.write(
     [
       `Toil UI ${__TOIL_UI_VERSION__} (beta, local only), on toil ${toilVersion}`,
-      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply, a hidden blocker\'s Link), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
+      settings.sample ? 'Serving sample data and the scripted agent; nothing connects to a tracker.' : 'Syncing through toil, read-only, with your own connections and Toil projects. It changes a tracker only when you press for it (a card dropped on another Board column, Add to the board and move, Classify\'s Apply, a hidden blocker\'s Link, a label to refine), through toil\'s own command behind the connection\'s writes setting. Settings, Classify choices and Save diagram write only toil\'s own files. The worklog keeps its pages and your notes in its data folder, as do hidden-blocker dismissals, and writes anywhere else only when you export one. Feedback goes to Imagile only when you send it.',
       ...(cache ? [`The cache is ${cache.paths.db}, kept ${settings.retentionDays} days after each sync; toil-ui wipe deletes it.`] : []),
       '',
       'Open this URL in your browser. It holds no secret: your browser is let in by a cookie signed with the key in the data folder, and anything running as you on this machine can reach Toil UI too:',

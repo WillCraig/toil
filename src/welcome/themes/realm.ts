@@ -21,7 +21,7 @@ export const realm: TerminalTheme = {
       accent: '#d4705a',
       link: '#8fb4d4',
       ok: '#8fc47a',
-      danger: '#ff8fa3',
+      danger: '#ff8c8c',
     },
   },
   terms: { agent: 'Dungeon master', blocked: 'Broken road' },

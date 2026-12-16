@@ -1,6 +1,6 @@
 /* The settings pages (#253): the sub-navigation, connection and toil project cards,
-   and the change forms. Colours come from the theme's tokens, so Plain and
-   Crate both style them; every control is at least 44px tall. */
+   and the change forms. Colours come from the theme's tokens, so every theme
+   styles them; every control is at least 44px tall. */
 
 /* The tabs size to their words with an even gap, and wrap onto a second row on a phone. */
 /* The tabs stay one line at any width (#657): on a phone they scroll sideways rather than wrap onto three lines. */
@@ -87,7 +87,7 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .usage-unused ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; padding: 0; }
 .usage-unused code { overflow-wrap: anywhere; }
 
-/* Settings, Usage (#295): the Codex rates. */
+/* Usage, under Settings, General, Advanced (#295): the Codex rates. */
 .rates-form { display: grid; gap: 1rem; }
 .rates-grid { display: grid; gap: 0.5rem; border: 0; padding: 0; margin: 0; min-width: 0; }
 .rates-grid legend { font-weight: 600; padding: 0; margin-bottom: 0.25rem; }
@@ -151,6 +151,8 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .agent-task__part h4, .agent-task h3 { margin: 0; }
 .agent-task__sandbox { display: grid; gap: 0.15rem; margin: 0; }
 .agent-task textarea { width: 100%; font-family: var(--font-mono); font-size: 0.875rem; }
+/* Refine's questions and guide are sentences a person writes, not commands: they read in the body face (DESIGN.md: mono is for keys and code). */
+.agent-task [data-refine-settings] textarea { font-family: var(--font-body); font-size: 1rem; }
 /* An on/off switch: a track and a thumb, with the state in words beside it, so colour is never the only sign. */
 .toggle { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; cursor: pointer; font-weight: 600; }
 .toggle[data-disabled] { cursor: not-allowed; opacity: 0.75; }
@@ -161,3 +163,36 @@ button.btn:disabled { cursor: not-allowed; opacity: 0.75; }
 .toggle[data-focus-visible] .toggle__track { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* The state word stays whole beside a label that wraps: at 375px it broke one letter a line. */
 .toggle__state { flex: none; font-weight: 400; white-space: nowrap; }
+
+/* Settings' sections are a heading and space, not boxes inside the page (DESIGN.md: never a box around a box). Each section
+   keeps its card markup, which the themes frame, so the frame is taken off here, with a selector that outranks every
+   theme's: no border, border image, fill, shadow or scan line. A hairline between sections says where one ends. What sits
+   inside a section (a connection's card, a change form) keeps its own surface: that is the one box left. */
+[data-theme] .settings-body > .l-card,
+.settings-body > .l-card {
+  padding: 0;
+  border: 0;
+  border-image: none;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  animation: none;
+}
+[data-theme] .settings-body > .l-card::before,
+[data-theme] .settings-body > .l-card::after { content: none; }
+[data-theme] .settings-body > * + .l-card,
+.settings-body > * + .l-card { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+/* A heading with space under it. A theme's nameplate stays, but no longer hangs off a frame that isn't there. */
+[data-theme] .settings-body > .l-card > h2,
+.settings-body > .l-card > h2,
+.settings-body > .l-card > .edit-head { margin: 0 0 0.5rem; }
+.settings-body > .note, .settings-body > details { margin-top: 1rem; }
+
+/* Refine's "What a ready item holds": the line, then its two buttons on one baseline. */
+.refine-holds { display: grid; gap: 0.4rem; margin: 0 0 0.75rem; }
+.refine-holds p { margin: 0; }
+.refine-holds .control-row__group { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+
+/* The recommended ticket rules, above the sets: one press, then what it chooses. */
+.rules-recommend { display: grid; gap: 0.25rem; margin: 0.5rem 0 0; }
+.rules-recommend p { margin: 0; }

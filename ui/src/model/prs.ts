@@ -142,7 +142,7 @@ export const PR_FLAG_LABEL: Record<PrFlag, string> = {
   'failing-checks': 'Checks failing for over a day',
   conflict: 'Merge conflict',
   'no-work-item': 'No linked work item',
-  'item-done': 'Work item done, pull request still open',
+  'item-done': 'Work item done, code review still open',
   'merged-item-open': 'Merged, work item not done',
 };
 
@@ -206,7 +206,7 @@ export function allFlags(changes: Change[], byId: Map<string, WorkItem>, now: st
 
 export const KINDS: readonly AuthorKind[] = ['HUMAN', 'AGENT', 'BOT'];
 export type KindOrAll = AuthorKind | 'ALL';
-export const KIND_LABEL: Record<KindOrAll, string> = { ALL: 'All', HUMAN: 'People', AGENT: 'Agents', BOT: 'Bots' };
+export const KIND_LABEL: Record<KindOrAll, string> = { ALL: 'All', HUMAN: 'People', AGENT: 'AI agents', BOT: 'Bots' };
 
 export interface Sample {
   median: number | null;
@@ -412,5 +412,5 @@ export function reviewProposal(c: Change, s: Suggested, toilProject: string, nam
     if (c.source.deployment !== 'cloud') return { ...base, command: 'bitbucket pr add-reviewer', input: { toilProject, id: number, user: s.id }, note: null };
     return { ...base, command: 'bitbucket pr update', input: { toilProject, id: number, reviewers: s.id }, note: 'This replaces the reviewer list, which is empty now: check nobody was added since the last sync.' };
   }
-  return { ...base, command: null, input: null, note: `toil has no command that adds a reviewer on ${sourceLabel(area)} yet. Add ${who} on the pull request's page${c.url ? `: ${c.url}` : ''}.` };
+  return { ...base, command: null, input: null, note: `toil has no command that adds a reviewer on ${sourceLabel(area)} yet. Add ${who} on the code review's page${c.url ? `: ${c.url}` : ''}.` };
 }

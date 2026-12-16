@@ -9,9 +9,10 @@
  */
 
 import { useEffect, useRef } from 'react';
+import type { AssignMode } from './assign/model.ts';
 import type { ViewContext } from './view-context.ts';
 
-export type UiCommand = { kind: 'ask' } | { kind: 'analyze' } | { kind: 'agents' } | { kind: 'assign'; id: string } | { kind: 'agent'; name: string | null; label: string }
+export type UiCommand = { kind: 'ask' } | { kind: 'analyze' } | { kind: 'agents' } | { kind: 'assign'; id: string; mode?: AssignMode } | { kind: 'agent'; name: string | null; label: string }
   /** A workflow job (#532): its prompt (`job:review:<change id>`) and what the chat shows for it. */
   | { kind: 'job'; prompt: string; label: string }
   /** Open Ask about a chart (#567): the chart's figures attach to the question, with a suggested question the person may send or change. */

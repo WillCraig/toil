@@ -39,7 +39,7 @@ export function Figures({ caption, head, rows }: { caption: string; head: string
 /**
  * Each chart carries a vertical gradient a theme can fill its bars and areas
  * with (#271), as `fill: var(--chart-fill)`, colouring the stops in its own
- * stylesheet. Plain never asks for it, so its fills stay flat.
+ * stylesheet. A theme that never asks for it keeps its fills flat.
  */
 function Svg({ label, height, children }: { label: string; height: number; children: ReactNode }) {
   const id = useId();
@@ -208,7 +208,7 @@ export function CallsPerDay({ days }: { days: DayCalls[] }) {
   return <DayBars days={days} value={(d) => d.calls} label={label} max={String} figures={<Figures caption="Calls per day, UTC" head={['Day', 'Calls', 'Failed']} rows={days.map((d) => [day(d.day), d.calls, d.failed])} />} />;
 }
 
-/** Tokens per day (#295), for Settings, Usage: the same bars, in the meter's figures. */
+/** Tokens per day (#295), for Usage under Settings, General, Advanced: the same bars, in the meter's figures. */
 export function TokensPerDay({ days, compact }: { days: Array<{ day: string; tokens: number }>; compact: (n: number) => string }) {
   const total = days.reduce((n, d) => n + d.tokens, 0);
   const busiest = days.reduce<{ day: string; tokens: number } | null>((b, d) => (!b || d.tokens > b.tokens ? d : b), null);

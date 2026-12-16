@@ -9,8 +9,9 @@ import { envSwitch } from '../core/env-boolean.js';
 export type Rgb = readonly [number, number, number];
 
 /**
- * toil's own palette, Toil UI Plain's dark scheme, which the site wears too
- * (#442): the blue accent and its lighter highlight, the neutrals, dim (the
+ * toil's own palette, the brand's dark scheme, which the site wears too
+ * (#442; site/src/data/brand-palette.json, which test/brand-sync.test.ts holds
+ * this to): the blue accent and its lighter highlight, the neutrals, dim (the
  * game's remembered map, faint mixed toward bg and held to 3:1), and ok and
  * danger for a result that worked or didn't. A frame given no theme draws in
  * it, as tests and the site's recording of the menu do. The menu and its game
@@ -34,7 +35,7 @@ export type Palette = Record<keyof typeof PALETTE, Rgb>;
 
 /**
  * The palette a frame is drawn in: the theme's, carried on the caps, or toil's
- * own (Plain's dark scheme) where none was given, as in most tests.
+ * own (the brand's dark scheme) where none was given, as in most tests.
  */
 export function pal(caps: object): Palette {
   return (caps as { palette?: Palette }).palette ?? PALETTE;
@@ -212,7 +213,7 @@ const ROUNDED = new Map<string, number>();
  * The 256-colour palette's nearest colour to this one by eye (OKLab), rounded
  * away from the background: the closest that is no nearer the background in
  * luminance, or that keeps ROUNDING_SLACK on it. Plain rounding to the nearest
- * can land on a lighter colour on a light terminal (Overworld's faint went
+ * can land on a lighter colour on a light terminal (one theme's faint went
  * from 4.6:1 to 3.8:1), and macOS Terminal draws 256 colours on white by
  * default. Rounded this way, a colour that clears the bar in truecolour clears
  * it here too, and keeps its hue where the palette has one dark (or light)

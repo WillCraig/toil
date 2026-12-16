@@ -32,7 +32,7 @@ const ITEM = 'corp-jira:PAY-103';
 /** The sample's assignments with one rule fix on PAY-103, its proposal applied. */
 async function appliedFix(): Promise<{ api: AssignmentsApi; id: string }> {
   const real = fixtureAssignments({ delay: 0 });
-  const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'plan', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
+  const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'refine', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
   let r: AssignmentRecord | null = null;
   await waitFor(async () => {
     r = structuredClone(await real.get(a.id));
@@ -68,7 +68,7 @@ function rulesAfterSync(outcome: 'met' | 'missed'): { api: RulesApi; synced: () 
         presses++;
         if (changed && request.items.includes(ITEM)) {
           const was = (await base.read(p)).verdicts[ITEM]!;
-          again = was.map((v) => (v.standard === 'gherkin' ? { ...v, verdict: outcome, reason: outcome === 'met' ? 'Every scenario has Given, When and Then.' : 'Still no Then line.', quote: outcome === 'met' ? 'Given a customer with a saved card token' : null, at: '2026-10-13T10:00:00.000Z' } : v));
+          again = was.map((v) => (v.standard === 'acceptance-checklist' ? { ...v, verdict: outcome, reason: outcome === 'met' ? 'The criteria are a list of statements a person can test.' : 'Still only one statement.', quote: outcome === 'met' ? '- Confirming a payment with a saved card token charges the card once.' : null, at: '2026-10-13T10:00:00.000Z' } : v));
         }
         return { view: await read(p), judged: 1, current: 0, left: 0, by: SAMPLE_JUDGE, notes: [] };
       },
@@ -106,7 +106,7 @@ describe('Sync and judge again (#657, round 4)', () => {
     expect(line.getAttribute('role')).toBe('status');
     expect(line.closest('.cluster, [class*="cluster"]')?.contains(document.querySelector('[data-check-again] button'))).toBe(true);
     // The sample's PAY-103 still waits on a blocker, so the verdict says that rather than "ready to start".
-    expect(line.textContent).toBe("\u2713 The sample's scripted agent judges Acceptance criteria as Given/When/Then now met. PAY-103 is blocked, so it isn't ready to start: Blockers, Acceptance criteria, Description.");
+    expect(line.textContent).toBe("\u2713 The sample's scripted agent judges Acceptance criteria as a checklist now met. PAY-103 is blocked, so it isn't ready to start: Blockers, Acceptance criteria, Description, Written as a user story.");
     // One press, one judgement.
     expect(rules.judged()).toBe(1);
     expect(document.querySelector('[data-check-again] [data-again]')).toBeNull();
@@ -129,7 +129,7 @@ describe('Sync and judge again (#657, round 4)', () => {
       return el;
     });
     expect(line.getAttribute('data-again')).toBe('missing');
-    expect(line.textContent).toBe("Acceptance criteria as Given/When/Then: still missed: Still no Then line (The sample's scripted agent's reading)");
+    expect(line.textContent).toBe("Acceptance criteria as a checklist: still missed: Still only one statement (The sample's scripted agent's reading)");
   });
 
   it('shows the verdict the judge press answered with, even when the sync remounted the page while the agent was judging', async () => {
@@ -188,7 +188,7 @@ describe('Sync and judge again (#657, round 4)', () => {
       if (!el) throw new Error('not yet');
       return el;
     });
-    expect(failure.textContent).toBe("Your AI agent didn't judge Acceptance criteria as Given/When/Then on the new reading. It stopped at the time limit of 30 minutes. 1 item is not judged yet. Press Sync and judge again to ask once more.");
+    expect(failure.textContent).toBe("Your AI agent didn't judge Acceptance criteria as a checklist on the new reading. It stopped at the time limit of 30 minutes. 1 item is not judged yet. Press Sync and judge again to ask once more.");
   });
 
   it('says so when the sync finished without a newer reading, rather than syncing for ever', async () => {
@@ -223,7 +223,11 @@ describe('Sync and judge again (#657, round 4)', () => {
     await screen.findByRole('article', { name: /Proposal:/ }, { timeout: 4000 });
     expect(document.querySelector('section[aria-labelledby="assign-questions"]')).toBeNull();
     const lines = [...document.querySelectorAll('[data-still-to-confirm] li')].map((l) => l.textContent);
-    expect(lines).toEqual(['Still to confirm with the team: What should the customer see when the stored token is declined?']);
+    // The fix was for the checklist; the rewrite is checked against every rule, so the story's other miss stays said (#657).
+    expect(lines).toEqual([
+      'Still to confirm with the team: What should the customer see when the stored token is declined?',
+      'Still to confirm with the team: The rewrite misses the ticket rule Written as a user story: The description is not written as "As a …, I want …, so that …".',
+    ]);
     expect(document.body.textContent).not.toContain('ask for a new rewrite');
   });
 });
@@ -231,7 +235,7 @@ describe('Sync and judge again (#657, round 4)', () => {
 describe('a rewrite that still has gaps (#657)', () => {
   it('says how many gaps and what each asks for, and keeps Apply off', async () => {
     const real = fixtureAssignments({ delay: 0 });
-    const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'plan', adapter: 'codex', standard: { standard: 'gherkin', rule: 'scenarios' } });
+    const a = await real.assign({ toilProject: 'card-payments', item: ITEM, mode: 'refine', adapter: 'codex', standard: { standard: 'acceptance-checklist', rule: 'checklist' } });
     let r: AssignmentRecord | null = null;
     await waitFor(async () => {
       r = structuredClone(await real.get(a.id));

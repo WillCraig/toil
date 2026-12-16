@@ -216,7 +216,7 @@ function EditToilProject({ config, name, section, toilProjects, found, areas, co
               {open === g.id && g.id === 'wip' && <WipLimitForm config={config} toilProject={name} />}
               {open === g.id && g.id === 'analyze' && <AnalyzeForm config={config} toilProject={name} />}
               {open === g.id && g.id === 'classification' && <ClassificationEditor config={config} classify={classify} toilProject={name} loadItems={loadItems} />}
-              {open === g.id && g.id === 'agents' && <AgentTaskSettings key={name} assignments={assignments} toilProject={name} titleId="toil-project-form-agents" />}
+              {open === g.id && g.id === 'agents' && <AgentTaskSettings key={name} assignments={assignments} toilProject={name} titleId="toil-project-form-agents" config={config} />}
             </details>
           ))
         )}

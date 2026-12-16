@@ -100,7 +100,7 @@ export function jobQuestion(toilProject: string, prompt: string, rounds: (label:
         'Read what the last round left and finish by hand, and label the pull request needs-human on its host if it has none. Toil UI counts the rounds it kept in the worklog, so Ship runs on this pull request again only once those runs have aged out of its retention.',
       );
     }
-    warning = `Round ${used + 1} of ${job.loop}. After round ${job.loop} it stops and the pull request is for a person.`;
+    warning = `Round ${used + 1} of ${job.loop}. After round ${job.loop} it stops and the code review is for a person.`;
     round = `This is round ${used + 1} of ${job.loop}. Say at the end what is left for the next round, and if this is round ${job.loop}, say the pull request needs a person (needs-human) and what remains.`;
   }
   const text = [

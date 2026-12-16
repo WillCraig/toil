@@ -1,6 +1,7 @@
 /**
- * Sort work into categories (#566): the Board's third view, beside the Board
- * and "Ready to start?". It lists what needs a person, the unsure items and the
+ * Sort work into categories (#566): the Backlog's Sort section
+ * (`…/command-center/sort`, views/CommandCenter.tsx), where its old addresses
+ * under the board and the jobs land too. It lists what needs a person, the items not sorted yet and the
  * ones where a rule or signal and a label already on the item disagree, each
  * with the category toil would suggest and why, and a row of choices: the
  * scheme's categories by their plain names, then Unsure, as one segmented
@@ -10,7 +11,11 @@
  * tracker changes only when they apply it, on an approval card that shows every
  * change first. A suggestion is marked on its category and pressing it accepts it.
  *
- * "Ask your AI agent" gives the agent toil's own question for the unsure items
+ * Two words, two ideas (#709): "Not sorted yet" is an item no label, rule, parent or person has put in a category;
+ * "Unsure" is only the answer a person presses when they can't tell, which takes the item off this list while the
+ * figures still count it as not sorted yet.
+ *
+ * "Ask your AI agent" gives the agent toil's own question for the items not sorted yet
  * and shows what comes back as suggestions with the agent's reason and badge,
  * which a person accepts one by one or all together. The agent has no way to
  * apply anything. "How it's doing" is folded at the top. Nothing here is a
@@ -30,23 +35,28 @@ import { ItemLink } from '../components/items.tsx';
 import { useClassify } from '../classify-state.tsx';
 import { useData } from '../data.ts';
 import { toWhere } from '../filters.ts';
-import { chartsHref, toilProjectHref } from '../format.ts';
+import { chartsHref } from '../format.ts';
 import { useAddress, useWorkInsights } from '../insights-data.ts';
+import { NOT_SORTED } from '../model/work-insights.ts';
 import { choiceForKey, choicesOf, sourcePhrase, workRead, type NeedsRow } from '../model/classify.ts';
-import { usePlain } from '../plain-words.ts';
 import { matches, matchesAny, typingIn } from '../shortcuts.ts';
 import { useWords } from '../skins.tsx';
 import { plainDates } from './charts/format.ts';
 import '../components/classify.css';
 import { AgentMark } from '../components/agent-mark.tsx';
 import { CodeOffers } from '../components/code-offers.tsx';
-import { NavButton } from '../components/nav-button.tsx';
 import { Truncate } from '../components/layout.tsx';
 
 /** The most items one question to the agent holds from this view: more than a person would sort in a sitting. */
 export const ASK_AT_MOST = 100;
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** The items one Ask leaves out, and why, said on the page beside the button (principle 4); null when every item fits. */
+export function leftOutNote(notSorted: number): string | null {
+  const left = notSorted - ASK_AT_MOST;
+  return left > 0 ? `Asks about ${ASK_AT_MOST} of ${notSorted} items not sorted yet; ${left} left out, since one question holds ${ASK_AT_MOST}. Ask again after these.` : null;
+}
 
 /** The key a press of this event means for a row's choices, or null: letters from the shortcut table, digits for the numbered schemes. */
 export function pickKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; altKey: boolean }): string | null {
@@ -60,18 +70,18 @@ export function pickKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; al
 /** Why an item is in the list, in sentences: said once, behind the row's (i), never printed on every row. */
 function whyOf(row: NeedsRow, follow: number, name: (id: string | null) => string): string[] {
   const children = follow > 0 ? [`${plural(follow, 'item')} under it in this list ${follow === 1 ? 'follows' : 'follow'} its answer.`] : [];
-  if (row.kind === 'unsure') return ['Nothing has settled this one: no label, rule or parent says what it is.', ...children];
+  if (row.kind === 'unsure') return [`${NOT_SORTED}: no label, rule or parent says what it is.`, ...children];
   const now = row.carried!;
   const fresh = row.suggested!;
   return [`It says ${name(now.category)} (${sourcePhrase(now.source)}), but ${sourcePhrase(fresh.source)} says ${name(fresh.category)}: ${fresh.reason}`, ...children];
 }
 
-/** Why a row is on the list, said once in the header's (i) rather than on every row. */
-const NEEDS_WHY = 'Each item here has no category yet: no label, rule or parent settles it, or a label and your rules disagree. Pick one, or press a marked suggestion to accept it. A follow count says how many other items take the same answer.';
-
-/** The short tag beside a title, only where it says something: a disagreement, or how many rows follow this one's answer. */
-function tagOf(row: NeedsRow, follow: number): string {
-  return [row.kind === 'disagree' ? `${row.carried!.source === 'field' ? 'field' : 'label'} and rules disagree` : null, follow > 0 ? `${follow} follow` : null].filter(Boolean).join(' · ');
+/**
+ * The short tag beside a title, only where it says something (#709): a disagreement said in full, naming both
+ * answers ("Its label says Feature, but your rules say Keep the lights on"), or how many rows follow this one's answer.
+ */
+function tagOf(row: NeedsRow, follow: number, name: (id: string | null) => string): string {
+  return [row.kind === 'disagree' ? `Its ${row.carried!.source === 'field' ? 'field' : 'label'} says ${name(row.carried!.category)}, but your rules say ${name(row.suggested!.category)}` : null, follow > 0 ? `${follow} follow` : null].filter(Boolean).join(' · ');
 }
 
 /** The row's one quiet (i): the reason it is here, the AI agent's reason when it suggested something, and "Not this" to dismiss that. */
@@ -79,7 +89,7 @@ function WhyTip({ row, follow, onDismiss }: { row: NeedsRow; follow: number; onD
   const ins = useWorkInsights();
   const { proposals } = useClassify();
   const proposal = proposals.get(row.item.id);
-  const name = (id: string | null) => (id ? (ins.definitions[id]?.name ?? id) : 'Unsure');
+  const name = (id: string | null) => (id ? (ins.definitions[id]?.name ?? id) : NOT_SORTED);
   const sentences = whyOf(row, follow, name);
   // Principle 12 (#692): where the code was read, say whether this one had any, so "from the ticket alone" is never silent.
   const basis = proposal?.basis === 'code' ? ' It read the code behind this item.' : proposal?.basis === 'ticket' ? ' No code is tied to this item, so it decided from the ticket alone.' : '';
@@ -114,7 +124,7 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
   const proposal = proposals.get(row.item.id);
   const marked = proposal ? { id: proposal.category, by: 'ai' as const } : row.kind === 'disagree' ? { id: row.suggested!.category ?? 'unsure', by: 'rules' as const } : null;
   const answer = (value: string) => (marked?.by === 'ai' && marked.id === value ? onAccept() : onAnswer(value));
-  const tag = tagOf(row, follow);
+  const tag = tagOf(row, follow, (id) => (id ? (ins.definitions[id]?.name ?? id) : NOT_SORTED));
   const onKeyDown = (e: KeyboardEvent<HTMLLIElement>) => {
     if (typingIn(e.target)) return;
     const down = matches('classifyNext', e);
@@ -167,16 +177,16 @@ function Row({ row, onAnswer, onAccept, follow }: { row: NeedsRow; onAnswer: (va
           );
         })}
       </div>
-      {/* One (i) in the header says why rows are here (#657); a row keeps its own only for what is its alone: an AI agent's
-          suggestion with its Not this, or a label and the rules that disagree. */}
+      {/* The lede's one (i) says what Not sorted yet and Unsure mean (#657, #709); a row keeps its own only for what is its
+          alone: an AI agent's suggestion with its Not this, or a label and the rules that disagree. */}
       {(proposal || row.kind === 'disagree') && <WhyTip row={row} follow={follow} onDismiss={() => dismiss([row.item.id])} />}
     </li>
   );
 }
 
+/** The Backlog's Sort section. Its segmented control names it, so it has no heading of its own. */
 export function Classify() {
   const { toilProject, now, sync } = useData();
-  const plain = usePlain();
   const words = useWords();
   const ins = useWorkInsights();
   const { filters } = useAddress();
@@ -220,6 +230,7 @@ export function Classify() {
     }
     return out;
   }, [ins.items, c.needs, allowed]);
+  // The items not sorted yet that the agent hasn't answered: what Ask hands it.
   const unsure = rows.filter((r) => r.kind === 'unsure' && !c.proposals.has(r.item.id));
 
   // After a row is answered it leaves the list, and focus goes to the row that took its place.
@@ -293,39 +304,21 @@ export function Classify() {
 
   if (read.state === 'unread') {
     return (
-      <>
-        <div className="view-head">
-          <p className="eyebrow">
-            <NavButton href={toilProjectHref(toilProject.name)} kind="quiet" size="sm" className="eyebrow-btn">
-            {toilProject.name}
-          </NavButton>
+      <section aria-labelledby="needs-head" className="classify__rows" data-classify-unread="">
+        <h2 id="needs-head">{words('classify.unread')}</h2>
+        {read.failed.map((label) => (
+          <p key={label} className="note">
+            {label}: work items not read
           </p>
-          <h1 tabIndex={-1} title={plain.title('Classify')}>
-            {words('classify.title')}
-          </h1>
-        </div>
-        <section aria-labelledby="needs-head" className="classify__rows" data-classify-unread="">
-          <h2 id="needs-head">{words('classify.unread')}</h2>
-          {read.failed.map((label) => (
-            <p key={label} className="note">
-              {label}: work items not read
-            </p>
-          ))}
-          <Empty message={words('classify.unread.body')} action={<TrackerAction toilProject={toilProject.name} sync={sync} />} />
-        </section>
-      </>
+        ))}
+        <Empty message={words('classify.unread.body')} action={<TrackerAction toilProject={toilProject.name} sync={sync} />} />
+      </section>
     );
   }
 
   return (
     <>
-      <div className="view-head">
-        <p className="eyebrow">
-          <a href={toilProjectHref(toilProject.name)}>{toilProject.name}</a>
-        </p>
-        <h1 tabIndex={-1} title={plain.title('Classify')}>
-          {words('classify.title')}
-        </h1>
+      <div className="classify__head">
         <p className="lede">
           Pick a category for each item, read {plainDates(now.slice(0, 10))}. <Help topic="classify" />
         </p>
@@ -363,19 +356,24 @@ export function Classify() {
             </Popover>
           </Select>
         )}
-        <Help topic="classify-ask" {...(ready.length > 0 && unsure.length > 0 ? { note: `It reads ${plural(Math.min(unsure.length, ASK_AT_MOST), 'unsure item')} this time.` } : {})} />
+        <Help topic="classify-ask" />
+        {ready.length > 0 && leftOutNote(unsure.length) && (
+          <p className="note" data-ask-left-out="">
+            {leftOutNote(unsure.length)}
+          </p>
+        )}
         {(ready.length === 0 || unsure.length === 0) && (
           <p className="note">
             {ready.length === 0
               ? 'No AI agent is set up yet. Choose one under Settings, AI agent. You can sort these by hand.'
               : partial
-                ? 'Nothing unsure in what was read to ask about.'
-                : 'There is nothing unsure left to ask about.'}
+                ? 'Nothing in what was read is still not sorted, so there is nothing to ask.'
+                : 'Nothing is left that is not sorted yet, so there is nothing to ask.'}
           </p>
         )}
         {asked && (
           <p role="status" data-asked="">
-            {asked.by || 'Your AI agent'} suggested a category for {plural(asked.count, 'item')}.{asked.omitted > 0 ? ` ${plural(asked.omitted, 'more item')} did not fit in one question; ask again after these.` : ''}
+            {asked.by || 'Your AI agent'} suggested a category for {plural(asked.count, 'item')}.{asked.omitted > 0 ? ` ${plural(asked.omitted, 'more item')} left out: one question holds only so many. Ask again after these.` : ''}
           </p>
         )}
         {asked?.warnings.map((w) => (
@@ -416,11 +414,6 @@ export function Classify() {
       <section aria-labelledby="needs-head" className="classify__rows">
         <div className="classify__rows-head">
           <h2 id="needs-head">{rows.length === 0 ? (partial ? 'Nothing in what was read needs an answer' : 'Nothing needs an answer') : `${plural(rows.length, 'item')} ${rows.length === 1 ? 'needs' : 'need'} an answer`}</h2>
-          {rows.length > 0 && (
-            <InfoTip label="why these items need an answer" tip={NEEDS_WHY} triggerProps={{ 'data-needs-why': '' }}>
-              <p>{NEEDS_WHY}</p>
-            </InfoTip>
-          )}
           {rows.length > 0 && (
             <p className="note sortrows__legend" data-legend="">
               {choicesOf(ins.scheme).map((ch) => (

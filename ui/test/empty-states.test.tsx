@@ -75,7 +75,7 @@ describe('every empty panel', () => {
     ['the Command Center', () => <CommandCenter />, 1],
     ['an item it does not have', () => <ItemView id="corp-jira:PAY-999" />, 1],
   ];
-  for (const theme of ['plain', 'crate', 'harvest']) {
+  for (const theme of ['crate', 'harvest', 'starship']) {
     it.each(VIEWS)(`in ${theme}, %s offers an action in each empty panel`, async (_, view, at) => {
       shell(await empty(), theme, view());
       await waitFor(() => expect(idle().panels.length).toBeGreaterThanOrEqual(at));
@@ -86,16 +86,16 @@ describe('every empty panel', () => {
   it("offers Sync now where the page can sync, and the Toil project's setup where it can't", async () => {
     const d = await empty();
     let synced = 0;
-    const { unmount } = shell(d, 'plain', <PullRequests />, () => synced++);
+    const { unmount } = shell(d, 'crate', <PullRequests />, () => synced++);
     await userEvent.click(await screen.findByRole('button', { name: 'Sync now' }));
     expect(synced).toBe(1);
     unmount();
-    shell(d, 'plain', <PullRequests />);
+    shell(d, 'crate', <PullRequests />);
     expect((await screen.findByRole('link', { name: /Add a repository/ })).getAttribute('href')).toBe('#/settings/projects/card-payments/repos');
   });
 
   it('points a missing pipeline at Toil project setup, at its sources', async () => {
-    shell(await empty(), 'plain', <Dashboard tab="board" />);
+    shell(await empty(), 'crate', <Dashboard tab="board" />);
     expect((await screen.findByRole('link', { name: /Link a pipeline/ })).getAttribute('href')).toBe('#/settings/projects/card-payments/sources');
     expect(screen.getByRole('link', { name: /Add an environment/ }).getAttribute('href')).toBe('#/settings/projects/card-payments/sources');
   });

@@ -7,15 +7,20 @@
    character sheet, a d20 that rolls while a view loads, camp fires on the
    worklog's rest days, and the dependency graph as an engraved war-table
    map, where epics fly a banner, a blocker is a keep and the road it holds
-   is broken. The same layout and click targets as Plain: only the look
+   is broken. The same layout and click targets as every theme: only the look
    changes. Art is original and hidden from screen readers; the words beside
    it say what it shows. Text stays on vellum, never on soot or the map, so
    every pair keeps AA. */
 
-@import '@fontsource/grenze-gotisch/latin-600.css';
-@import '@fontsource/grenze-gotisch/latin-800.css';
+/* Type that reads first: EB Garamond keeps the old book on the
+   headings and figures, where size carries it, and Source Serif 4, taller in the
+   lowercase and sturdier in the stroke, carries every row, note and label down to
+   12px. Its italic is the real one, for the steward's asides. */
 @import '@fontsource/eb-garamond/400.css';
 @import '@fontsource/eb-garamond/600.css';
+@import '@fontsource/source-serif-4/400.css';
+@import '@fontsource/source-serif-4/400-italic.css';
+@import '@fontsource/source-serif-4/600.css';
 
 /* Every colour that depends on the scheme lives here, so the stylesheet below
    reads the same in both. Light is the ledger by day: soot, iron and oxblood
@@ -100,7 +105,6 @@
     linear-gradient(var(--realm-wash), var(--realm-wash)),
     url("./assets/vellum.webp") 0 0 / 512px 512px,
     var(--bg);
-  font-size: 1.0625rem;
 }
 
 /* Soot in the margins beside the page's column, where no text ever sits:
@@ -186,11 +190,19 @@
 [data-theme="realm"] .big-number {
   font-family: var(--font-display);
   font-weight: 600;
-  letter-spacing: 0.01em;
+  font-variant-numeric: lining-nums tabular-nums;
 }
 
+/* A step above the app's own h1, since Garamond's lowercase runs short. */
 [data-theme="realm"] h1 {
-  font-size: clamp(1.75rem, 1.35rem + 1.4vw, 2.35rem);
+  font-size: clamp(1.625rem, 1.3rem + 1.3vw, 2.125rem);
+}
+
+/* The Summary's headline takes Crate's size, so it runs the same measure in every theme rather than breaking at half
+   the line. */
+[data-theme="realm"] h2.sum-answer {
+  font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.125rem);
+  line-height: 1.18;
 }
 
 /* One illuminated capital, on the toil project's title only: vellum on an oxblood
@@ -201,7 +213,6 @@
 }
 
 [data-theme="realm"] .view-head:has(> .sources) > h1::first-letter {
-  font-weight: 800;
   font-size: 1.35em;
   text-transform: uppercase;
   line-height: 1;
@@ -254,10 +265,10 @@
 }
 
 /* Panels are folios: a leather binding, gilt-tooled and riveted at the
-   corners, around a leaf of vellum. */
+   corners, around a leaf of vellum. The Ask bar is not a folio: it is a field
+   and a button, drawn as every theme draws them, never a binding around a box. */
 [data-theme="realm"] .l-card,
-[data-theme="realm"] .ask,
-[data-theme="realm"] .ask-bar {
+[data-theme="realm"] .ask {
   border: 12px solid transparent;
   border-image: url("./assets/iron-band.svg") 12 / 12px stretch;
   border-radius: 0;
@@ -269,23 +280,9 @@
   box-shadow: 0 6px 14px var(--realm-folio-shadow);
 }
 
-/* Section headings are wax-sealed tabs, cut into the folio's top edge. */
-[data-theme="realm"] .panel > h2 {
-  justify-self: start;
-  display: flex;
-  align-items: center;
-  gap: 0.45rem;
-  max-width: calc(100% + 1rem);
-  margin: -1rem 0 0 -1rem;
-  padding: 0.4rem 0.9rem 0.45rem 0.55rem;
-  color: #efe6d2;
-  background: linear-gradient(180deg, #3a2a22, #241a15);
-  border-right: 1px solid #9c7a3c;
-  border-bottom: 1px solid #9c7a3c;
-  box-shadow: 1px 2px 0 rgba(20, 17, 14, 0.35);
-}
-
-[data-theme="realm"] .panel > h2::before,
+/* A section heading is the display face on the vellum, with no plaque and no seal: a filled, shadowed tab is what a
+   button looks like, a red disc beside a word reads as a status dot, and a heading must look like neither (principle
+   11). The Ask panel, a floating folio of its own, keeps its seal. */
 [data-theme="realm"] .ask h2::before {
   content: "";
   flex: none;
@@ -340,16 +337,7 @@
   border-color: var(--realm-rivet);
 }
 
-/* The campaign a card serves. */
-[data-theme="realm"] .realm-campaign {
-  font-style: italic;
-  font-size: 0.875rem;
-  color: var(--muted);
-  border-top: 1px solid var(--line);
-  padding-top: 0.35rem;
-}
-
-/* The sprint panel as a page of the ledger: an embossed double rule under its tab. */
+/* The sprint panel as a page of the ledger: an embossed double rule under its heading. */
 [data-theme="realm"] section[aria-labelledby="sprint"] > h2 + * {
   border-top: 3px double var(--realm-iron);
   padding-top: 0.5rem;
@@ -660,7 +648,7 @@
   fill: var(--chart-fill);
 }
 
-/* The week still running stays muted, as in Plain, so a partial count never reads as a finished one. */
+/* The week still running stays muted, as in the base styles, so a partial count never reads as a finished one. */
 [data-theme="realm"] .chart .bar--partial {
   fill: var(--muted);
 }
@@ -762,7 +750,6 @@
   font-family: var(--font-display);
   font-size: 1.25rem;
   font-weight: 600;
-  letter-spacing: 0.01em;
 }
 
 [data-theme="realm"] .moment--build-failed .moment__label strong {

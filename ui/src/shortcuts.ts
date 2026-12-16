@@ -21,12 +21,12 @@ export interface Shortcut {
 }
 
 export const SHORTCUTS = {
-  palette: { keys: ['Mod', 'K'], where: 'Anywhere', what: 'Open the command palette: jump to a Toil project, a tab, an item in any Toil project or a setting, or run Sync, Analyze and Ask' },
+  palette: { keys: ['Mod', 'K'], where: 'Anywhere', what: 'Open the command palette: jump to a Toil project, a tab, an item in any Toil project or a setting, or sync, get a briefing or ask a question' },
   shortcuts: { keys: ['?'], where: 'Anywhere but a text field', what: 'Show these shortcuts' },
   paletteMove: { keys: ['↑'], or: [['↓']], where: 'In the command palette', what: 'Move between results' },
   paletteRun: { keys: ['Enter'], where: 'In the command palette', what: 'Open or run the highlighted result' },
   close: { keys: ['Escape'], where: 'In a dialog, menu or palette', what: 'Close it, and go back to where you were' },
-  cardMenu: { keys: ['M'], or: [['Menu']], where: 'On a board card', what: "Open the card's menu: open it, move it or send it to an agent" },
+  cardMenu: { keys: ['M'], or: [['Menu']], where: 'On a board card', what: "Open the card's menu: open it, move it or send it to an AI agent" },
   cardPickUp: { keys: ['Space'], or: [['Enter']], where: 'On a board card', what: 'Pick the card up, or put it down to propose the move' },
   cardMove: { keys: ['←'], or: [['→']], where: 'On a board card you picked up', what: 'Move it to the previous or next column' },
   cardCancel: { keys: ['Escape'], where: 'On a board card you picked up', what: 'Put it back where it was' },
@@ -41,14 +41,14 @@ export const SHORTCUTS = {
   chartDrill: { keys: ['Enter'], or: [['Space']], where: 'Charts', what: 'Open the items behind the focused mark; with Shift, filter to it' },
   chartMenu: { keys: ['M'], or: [['Menu']], where: 'Charts, on a legend entry', what: 'Open its menu: show only it, or hide it' },
   chartClose: { keys: ['Escape'], where: 'Charts, on a legend entry', what: 'Close its menu' },
-  classifyK: { keys: ['K'], where: 'Sort work into categories, on a row', what: 'Answer Keep the lights on for the row' },
-  classifyF: { keys: ['F'], where: 'Sort work into categories, on a row', what: 'Answer Feature for the row' },
-  classifyU: { keys: ['U'], where: 'Sort work into categories, on a row', what: 'Answer Unsure for the row' },
-  classifyDigit: { keys: ['1'], or: [['2'], ['3'], ['4'], ['5'], ['6'], ['7'], ['8'], ['9']], range: ['1', '9'], where: 'Sort work into categories, on a row, for a scheme of other categories', what: 'Answer with the numbered category for the row' },
-  classifyConfirm: { keys: ['Enter'], where: 'Sort work into categories, on a row', what: 'Press the marked suggestion, and move to the next row' },
-  classifyPrev: { keys: ['↑'], where: 'Sort work into categories, on a row', what: 'Move to the row above' },
-  classifyNext: { keys: ['↓'], where: 'Sort work into categories, on a row', what: 'Move to the row below' },
-  drawerClose: { keys: ['Escape'], where: "In an item's or an agent's drawer", what: 'Close it, and go back to the view behind it' },
+  classifyK: { keys: ['K'], where: 'Backlog, Sort, on a row', what: 'Answer Keep the lights on for the row' },
+  classifyF: { keys: ['F'], where: 'Backlog, Sort, on a row', what: 'Answer Feature for the row' },
+  classifyU: { keys: ['U'], where: 'Backlog, Sort, on a row', what: 'Answer Unsure for the row' },
+  classifyDigit: { keys: ['1'], or: [['2'], ['3'], ['4'], ['5'], ['6'], ['7'], ['8'], ['9']], range: ['1', '9'], where: 'Backlog, Sort, on a row, for a scheme of other categories', what: 'Answer with the numbered category for the row' },
+  classifyConfirm: { keys: ['Enter'], where: 'Backlog, Sort, on a row', what: 'Press the marked suggestion, and move to the next row' },
+  classifyPrev: { keys: ['↑'], where: 'Backlog, Sort, on a row', what: 'Move to the row above' },
+  classifyNext: { keys: ['↓'], where: 'Backlog, Sort, on a row', what: 'Move to the row below' },
+  drawerClose: { keys: ['Escape'], where: "In an item's or an AI agent's drawer", what: 'Close it, and go back to the view behind it' },
 } as const satisfies Record<string, Shortcut>;
 
 export type ShortcutId = keyof typeof SHORTCUTS;

@@ -43,6 +43,10 @@ describe('Settings, Ticket rules (#657)', () => {
     await open('#/settings/rules', { config: config().config });
     const picker = await screen.findByRole('region', { name: /Rules a Toil project uses/ });
     expect(await within(picker).findByRole('group', { name: 'Hold its items to' })).toBeTruthy();
+    // Rule sets read in plain titles, never their slugs (#709).
+    expect(within(picker).getByRole('checkbox', { name: 'Given/When/Then acceptance criteria' })).toBeTruthy();
+    expect(within(picker).getByRole('checkbox', { name: 'Written as a user story' })).toBeTruthy();
+    expect(within(picker).getByRole('checkbox', { name: 'A bug that can be reproduced' })).toBeTruthy();
     const library = document.querySelector<HTMLDetailsElement>('[data-rules-library] details')!;
     expect(library.open).toBe(false);
     // A set's card says whose it is in a word; its revision is the word's tooltip.
@@ -107,5 +111,39 @@ describe('Settings, Ticket rules (#657)', () => {
     await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(sent.at(-1)?.command).toBe('standards save'));
     expect(JSON.parse(sent.at(-1)!.input.text as string).rules[0].id).toBe('names-the-customer');
+  });
+
+  it('recommends User story, Acceptance criteria as a checklist and Bug repro as one press, on the Toil project the address names', async () => {
+    const { config: api, sent } = config((c, input) => (c === 'projects show' && input.toilProject === 'settlement' ? Promise.resolve(okEnv(c, { toilProject: { name: 'settlement' } })) : null));
+    await open('#/settings/rules/settlement', { config: api });
+    const offer = await waitFor(() => {
+      const o = document.querySelector<HTMLElement>('[data-rules-recommend]');
+      expect(o).not.toBeNull();
+      return o!;
+    });
+    expect(offer.textContent).toContain('User story, Acceptance criteria as a checklist, Bug repro');
+    await userEvent.click(within(offer).getByRole('button', { name: 'Use the recommended rules' }));
+    await waitFor(() => expect(sent.at(-1)).toEqual({ command: 'projects standards set', input: { toilProject: 'settlement', use: ['user-story', 'acceptance-checklist', 'bug-repro'], replace: true } }));
+    // Once chosen, the offer goes and the three are ticked.
+    await waitFor(() => expect(document.querySelector('[data-rules-recommend]')).toBeNull());
+    expect((screen.getByRole('checkbox', { name: 'Acceptance criteria as a checklist' }) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it("opens a new set to write for a Toil project from Refine's Add a rule, named for it, with one rule ready", async () => {
+    const { config: api, sent } = config();
+    await open('#/settings/rules/card-payments/+add', { config: api });
+    const editor = await waitFor(() => {
+      const e = document.querySelector<HTMLElement>('[data-rules-editor]');
+      expect(e).not.toBeNull();
+      return e!;
+    });
+    expect(editor.querySelector('[data-rules-edit-for="card-payments"]')).not.toBeNull();
+    expect((within(editor).getAllByRole('textbox', { name: /^Name/ })[0] as HTMLInputElement).value).toBe('card-payments-rules');
+    const rule = editor.querySelector<HTMLElement>('[data-rule-edit]')!;
+    await userEvent.type(within(rule).getByRole('textbox', { name: /^Name/ }), 'Names the flag');
+    await userEvent.type(within(rule).getByRole('textbox', { name: 'Instructions' }), 'Says whether it ships behind a feature flag.');
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent.at(-1)?.command).toBe('standards save'));
+    expect(sent.at(-1)!.input.name ?? JSON.parse(sent.at(-1)!.input.text as string).name).toBe('card-payments-rules');
   });
 });

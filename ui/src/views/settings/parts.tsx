@@ -253,7 +253,11 @@ export function TextField({
   );
 }
 
-/** Radio buttons for a choice the person makes: the options, one selected or none yet. */
+/**
+ * Radio buttons for a choice the person makes: the options, one selected or none yet. `compact` draws them as rows with
+ * a radio dot, the name and its one-line example, for a short choice that already has a default (principle 13): a box
+ * a choice reads as a decision to make, and a setting that works as it is shouldn't look like one.
+ */
 export function ChoiceRadios({
   label,
   options,
@@ -262,38 +266,51 @@ export function ChoiceRadios({
   need,
   hint,
   field,
+  compact = false,
 }: {
   label: string;
-  options: Array<{ key: string; label: string; note?: string | undefined }>;
+  options: Array<{ key: string; label: string; note?: string | undefined; /** Muted words after the name ("default"). */ aside?: string | undefined }>;
   selected: string | null;
   onChange: (key: string) => void;
   need?: Need | undefined;
   hint?: ReactNode;
   field?: string | undefined;
+  compact?: boolean;
 }) {
   return (
-    <RadioGroup className="agent-adapters" value={selected} aria-label={label} onChange={onChange} isRequired={need === 'required'} data-field={field}>
+    <RadioGroup className={compact ? 'choice-rows' : 'agent-adapters'} value={selected} aria-label={label} onChange={onChange} isRequired={need === 'required'} data-field={field}>
       <span className="agent-label">
         {label}
         {need && <NeedBadge need={need} />}
       </span>
-      {options.map((o) => (
-        <Radio key={o.key} value={o.key} className="agent-choice">
-          <strong>{o.label}</strong>
-          {o.note && <span className="note">{o.note}</span>}
-        </Radio>
-      ))}
+      {options.map((o) =>
+        compact ? (
+          <Radio key={o.key} value={o.key} className="choice-row">
+            <span className="choice-row__dot" aria-hidden="true" />
+            <span className="choice-row__text">
+              <span className="choice-row__name">{o.label}</span>
+              {o.aside && <span className="note choice-row__aside"> {o.aside}</span>}
+              {o.note && <span className="note choice-row__note">{o.note}</span>}
+            </span>
+          </Radio>
+        ) : (
+          <Radio key={o.key} value={o.key} className="agent-choice">
+            <strong>{o.label}</strong>
+            {o.note && <span className="note">{o.note}</span>}
+          </Radio>
+        ),
+      )}
       {hint && <p className="note">{hint}</p>}
     </RadioGroup>
   );
 }
 
-export function AreaField({ label, value, onChange, hint, rows = 3, disabled = false }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode; rows?: number; disabled?: boolean }) {
+export function AreaField({ label, value, onChange, hint, rows = 3, disabled = false, placeholder }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode; rows?: number; disabled?: boolean; placeholder?: string | undefined }) {
   const id = useId();
   return (
     <div className="field-row">
       <label htmlFor={id}>{label}</label>
-      <textarea id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} spellCheck={false} disabled={disabled} />
+      <textarea id={id} rows={rows} value={value} onChange={(e) => onChange(e.target.value)} aria-describedby={hint ? `${id}-hint` : undefined} spellCheck={false} disabled={disabled} placeholder={placeholder} />
       {hint && (
         <p id={`${id}-hint`} className="note">
           {hint}

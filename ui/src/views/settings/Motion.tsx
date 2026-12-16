@@ -44,7 +44,7 @@ export function MotionSetting() {
     level === 'off'
       ? 'Nothing moves: no animations, no effects behind the page.'
       : level === 'subtle'
-        ? 'Animations play shorter and smaller, and the theme has no moving effects behind the page.'
+        ? 'Shorter, smaller animations, and no moving effects behind the page.'
         : level === 'full-no-effects'
           ? "The theme's animations play as designed, with no moving effects behind the page."
           : hasParticles
@@ -76,7 +76,6 @@ export function MotionSetting() {
           </span>
           Toil tips on loading screens
         </Checkbox>
-        <Help topic="tips" />
       </div>
     </Card>
   );

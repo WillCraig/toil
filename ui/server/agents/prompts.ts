@@ -101,6 +101,8 @@ export const oneOnOnePrompt = (toilProject: string, person: string) =>
  * labels are plain text, so rule 4's "no Markdown" and the voice's rules
  * still hold.
  */
+// The record's key, not a word on screen (people read "Get a briefing"): the question below looks back for
+// runs asked as "Analyze", and every briefing already kept carries it. Renaming it would quietly orphan the archive.
 export const ANALYZE_LABEL = 'Analyze';
 export const analyzePrompt = (d: string) =>
   [
@@ -197,8 +199,8 @@ export async function analyzeQuestion(execute: Execute, toilProject: string): Pr
   const why = e.ok ? 'it returned no prompt' : e.error.message;
   // Only a toil without the command needs upgrading; any other failure carries toil's own fix.
   const missing = !e.ok && /unknown command|isn't a command|no command/i.test(e.error.message);
-  const fix = missing ? "Upgrade toil to use the Toil project's Analyze settings." : e.ok ? 'Upgrade toil, or report it: a toil with the command returns a prompt.' : (e.error.fix ?? '');
-  return { label: ANALYZE_LABEL, text: analyzePrompt(toilProject), warning: `Analyze used Toil UI's own question, not the Toil project's: toil projects analyze prompt failed (${why}).${fix ? ` ${fix}` : ''}` };
+  const fix = missing ? "Upgrade toil to use the Toil project's briefing settings." : e.ok ? 'Upgrade toil, or report it: a toil with the command returns a prompt.' : (e.error.fix ?? '');
+  return { label: ANALYZE_LABEL, text: analyzePrompt(toilProject), warning: `This briefing used Toil UI's own question, not the Toil project's: toil projects analyze prompt failed (${why}).${fix ? ` ${fix}` : ''}` };
 }
 
 /** The question for a starter id or Analyze (#343), or the typed text as it is; "Prepare my 1:1 notes for <person>" typed out gets the 1:1 instructions, and "Write up the stand-up for <from> to <to>" the stand-up's. */

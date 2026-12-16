@@ -159,22 +159,23 @@ try {
   check(all.every((r) => !Object.keys(r.headers).some((h) => h.startsWith('access-control-'))), 'a response carried a CORS header');
   steps.push(`--sample on ${origin}: plain URL, foreign Host 403 (page and API), foreign Origin 403, text/plain POST 415, no cookie 401, cross-site with the cookie 403, app and script 200 and the API answering to the navigation cookie alone, 4 Toil projects over the API, a write refused, no CORS header`);
 
-  // Every view in every theme, at 375, 768 and 1440, in real Chrome (scripts/layout-check.mjs).
+  // Every view in every theme, at 375, 768 and 1440, in real Chrome (scripts/layout-check.mjs),
+  // with themed wording on (it's off by default) so the theme's own lines are held to the layout too.
   if (layoutOn) {
     const layoutRuns = shardRuns(themeRuns(), ROUTES, shard);
     const layout = await checkLayout({
-      urlFor: (theme, scheme, route) => `${sampleUrl}?theme=${theme}&scheme=${scheme}${route}`,
+      urlFor: (theme, scheme, route) => `${sampleUrl}?theme=${theme}&scheme=${scheme}&wording=on${route}`,
       runs: layoutRuns,
       log: (line) => process.stderr.write(`  layout: ${line}\n`),
     });
     problems.push(...layout.problems);
     for (const r of layout.reported) console.log(`  report-only (decorative theme): ${r}`);
-    steps.push(`${part}layout: ${layout.checked} views and states in ${layoutRuns.length} theme schemes at ${WIDTHS.join(', ')}px, ${layout.problems.length} problem(s) (no sideways scroll, no overflow outside a declared scroller, nothing past its card, nothing fixed covering the page's end, one-row headers, a full header row at 1440px, a dimming backdrop, a board card dragged with real mouse and touch input that follows the pointer and lands as a ghost in its target column, and no axe violation in Plain or Crate), ${layout.reported.length} report-only axe finding(s) in the decorative themes`);
+    steps.push(`${part}layout: ${layout.checked} views and states in ${layoutRuns.length} theme schemes at ${WIDTHS.join(', ')}px, ${layout.problems.length} problem(s) (no sideways scroll, no overflow outside a declared scroller, nothing past its card, nothing fixed covering the page's end, one-row headers, a full header row at 1440px, a dimming backdrop, a board card dragged with real mouse and touch input that follows the pointer and lands as a ghost in its target column, and no axe violation in Crate), ${layout.reported.length} report-only axe finding(s) in the decorative themes`);
 
     // Motion on (#419): the views where the theme moments play, again, with the system allowing motion and Theme motion at full.
     const movingRuns = shardRuns(themeRuns(), MOTION_ROUTES, shard);
     const moving = await checkLayout({
-      urlFor: (theme, scheme, route) => `${sampleUrl}?theme=${theme}&scheme=${scheme}${route}`,
+      urlFor: (theme, scheme, route) => `${sampleUrl}?theme=${theme}&scheme=${scheme}&wording=on${route}`,
       runs: movingRuns,
       routes: MOTION_ROUTES,
       motion: 'no-preference',

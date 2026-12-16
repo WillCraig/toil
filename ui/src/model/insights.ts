@@ -116,7 +116,7 @@ export function insights(item: WorkItem, p: Prepared): Insight[] {
 
   const prs = p.changes.filter((c) => c.kind === 'pull-request' && c.items.includes(item.id));
   for (const pr of prs.filter((c) => c.outcome === 'open')) {
-    if (!p.changes.some((c) => c.kind === 'build' && c.builds === pr.id)) out.push({ code: 'pr-no-build', weight: 2, text: `Pull request ${pr.title} is open with no build`, evidence: `toil ${pr.command}` });
+    if (!p.changes.some((c) => c.kind === 'build' && c.builds === pr.id)) out.push({ code: 'pr-no-build', weight: 2, text: `Code review ${pr.title} is open with no build`, evidence: `toil ${pr.command}` });
   }
 
   if (item.updated) {
@@ -126,7 +126,7 @@ export function insights(item: WorkItem, p: Prepared): Insight[] {
 
   const merged = prs.filter((c) => c.outcome === 'merged');
   if (merged.length && !deployed.length && p.deployments.length) {
-    out.push({ code: 'built-not-deployed', weight: 1, text: `${merged.length === 1 ? 'Its pull request is' : 'Its pull requests are'} merged, but no environment runs ${merged.length === 1 ? 'it' : 'them'} yet`, evidence: `toil ${merged[0]!.command}, toil ${p.deployments[0]!.command}` });
+    out.push({ code: 'built-not-deployed', weight: 1, text: `${merged.length === 1 ? 'Its code review is' : 'Its code reviews are'} merged, but no environment runs ${merged.length === 1 ? 'it' : 'them'} yet`, evidence: `toil ${merged[0]!.command}, toil ${p.deployments[0]!.command}` });
   }
 
   if (needsEstimate(item, p.byId)) out.push({ code: 'unestimated', weight: 1, text: 'No estimate', evidence: 'estimate' });
@@ -179,6 +179,14 @@ export function needsAttention(p: Prepared): Attention[] {
  * mid-sprint, merged and not deployed) is shown on the card but doesn't flag it.
  */
 export const flagsAttention = (list: Insight[]) => list.some((i) => i.weight >= 2);
+
+/**
+ * Whether an item's insights need action now (#709): weight 3 only (blocked, a failing build, aging past the
+ * project's own pace). The Board tints a card only for these: tinting every weight-2 card as well left most
+ * cards tinted on a busy project, and a tint on everything means nothing. The flag and the "needs attention"
+ * filter still count weight 2, a look rather than an act.
+ */
+export const flagsActionNow = (list: Insight[]) => list.some((i) => i.weight >= 3);
 
 /** Which of these items (the board's: the sprint's, or every item without one) need attention: the Board tab's count and its filter. */
 export function needingAttention(items: WorkItem[], p: Prepared): WorkItem[] {

@@ -3,7 +3,7 @@
    ship's insignia beside the name, scanlines, holo panels with HUD corner
    brackets, sprint health as ship's readouts, and the dependency graph as a
    star chart: items are systems, links are hyperspace lanes, and blockers
-   are hazards. The same layout and click targets as Plain: only the look
+   are hazards. The same layout and click targets as every theme: only the look
    changes. Art is original and hidden from screen readers; the words beside
    it say what it shows. */
 
@@ -157,6 +157,17 @@
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--link);
+}
+
+/* The Summary's headline is an h2 by outline but the page's lead by role: it keeps the lead's case, not a section label's.
+   The display face runs about a twentieth wider than Crate's sans, so it is set that much smaller and unspaced, and
+   carries as many words to the line as every other theme instead of breaking at half of it. */
+[data-theme="starship"] h2.sum-answer {
+  font-size: clamp(1.5rem, 1.05rem + 1.4vw, 2rem);
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--ink);
+  text-shadow: none;
 }
 
 /* The wordmark keeps its shape in every theme; here it only glows. */
@@ -445,7 +456,7 @@
   fill: var(--chart-fill);
 }
 
-/* The week still running stays muted, as in Plain, so a partial count never reads as a finished one. */
+/* The week still running stays muted, as in the base styles, so a partial count never reads as a finished one. */
 [data-theme="starship"] .chart .bar--partial {
   fill: var(--muted);
 }

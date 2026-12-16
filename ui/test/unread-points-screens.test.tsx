@@ -7,7 +7,7 @@ import { DataContext, type Data } from '../src/data.ts';
 import { scriptedAgent } from '../src/fixtures/agent.ts';
 import { FIXTURE_NOW } from '../src/fixtures/execute.ts';
 import type { ToilProjectData } from '../src/load.ts';
-import { SkinProvider, skinsFor } from '../src/skins.tsx';
+import { DEFAULT_SKINS, SkinProvider } from '../src/skins.tsx';
 import { Burnup, SprintDetail } from '../src/views/Flow.tsx';
 import { health } from '../src/model/sprint.ts';
 import { loaded } from './harness.ts';
@@ -26,7 +26,7 @@ const unread = async (): Promise<ToilProjectData> => {
 const shell = (toilProject: ToilProjectData, children: ReactNode) => {
   const data: Data = { toilProject, byId: new Map(toilProject.items.map((i) => [i.id, i])), prById: new Map(), agent: scriptedAgent(), now: FIXTURE_NOW, analyses: memoryAnalyses() };
   return render(
-    <SkinProvider value={skinsFor('plain')}>
+    <SkinProvider value={DEFAULT_SKINS}>
       <DataContext value={data}>{children}</DataContext>
     </SkinProvider>,
   );

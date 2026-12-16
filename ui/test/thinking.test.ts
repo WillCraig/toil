@@ -33,10 +33,10 @@ describe('the thinking phrases (#561)', () => {
     expect(thinkingPhrases([], true)).toBe(STANDARD_THINKING);
   });
 
-  it('gives every game theme its own and Plain the standard ones', () => {
+  it('gives every theme its own, and the standard ones with themed wording off', () => {
     for (const t of THEMES) {
-      if (t.name === 'plain') expect(thinkingPhrases(t.thinking, true)).toBe(STANDARD_THINKING);
-      else expect(thinkingPhrases(t.thinking, true)).not.toBe(STANDARD_THINKING);
+      expect(thinkingPhrases(t.thinking, true)).not.toBe(STANDARD_THINKING);
+      expect(thinkingPhrases(t.thinking, false)).toBe(STANDARD_THINKING);
     }
     expect(STANDARD_THINKING).toEqual(['Reading your data…', 'Working on it…', 'Still working on it…']);
   });
@@ -68,7 +68,10 @@ describe('the status line never claims what it does not know (#561)', () => {
   });
 
   it('drops the phrase for a plain statement once a tool is named or the agent writes', () => {
-    expect(statusLine(turn({ phase: 'tool', tool: 'github issue list', source: 'live' }), words, 9000, ['One…'])).toEqual({ text: 'status.live', tool: 'github issue list', elapsed: '8 s' });
+    // A tool's name never reaches the line (#709): what it reads does.
+    expect(statusLine(turn({ phase: 'tool', tool: 'github issue list', source: 'live' }), words, 9000, ['One…'])).toEqual({ text: 'status.live', tool: 'searching the items', elapsed: '8 s' });
+    expect(statusLine(turn({ phase: 'tool', tool: 'projects diagram check', source: 'live' }), words, 9000, ['One…'])?.tool).toBe('checking the diagram');
+    expect(statusLine(turn({ phase: 'tool', tool: 'owi_history', source: 'cache' }), words, 9000, ['One…'])?.tool).toBe("the ticket's history");
     expect(statusLine(turn({ phase: 'writing' }), words, 9000, ['One…'])?.text).toBe('status.writing');
   });
 });

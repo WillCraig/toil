@@ -35,9 +35,9 @@
 //      GitHub sign-in this part is skipped, and the report says so plainly.
 //
 // In both, the layout problems fail the run in every theme; axe violations
-// fail it in Plain and Crate (strict) and are reported for the other themes,
+// fail it in Crate (strict) and are reported for the other themes,
 // as the layout check has it. It writes ui/.verify/report.md and viewport
-// screenshots of the strict themes to ui/.verify/shots/ (git-ignored), exits 1
+// screenshots of the strict theme to ui/.verify/shots/ (git-ignored), exits 1
 // on any problem, and stops every server and browser it started.
 //
 //   npm run verify:ui                       # from the root or ui/
@@ -243,7 +243,7 @@ async function launch(argv, env) {
   return { pageUrl, origin, api, stop, stderr: () => stderr };
 }
 
-/** The layout check over some routes, strict themes shot to `shots`; its problems and findings go into the report. */
+/** The layout check over some routes, the strict theme shot to `shots`; its problems and findings go into the report. */
 async function layout(part, pageUrl, routes) {
   const urlFor = (theme, scheme, route) => `${pageUrl}?theme=${theme}&scheme=${scheme}${route}`;
   const runs = themeRuns();
@@ -260,7 +260,7 @@ async function layout(part, pageUrl, routes) {
   problems.push(...found.map((p) => `${part}: ${p}`));
   reported.push(...all.reported.map((p) => `${part}: ${p}`));
   const checked = all.checked;
-  step(`Layout and axe, ${part}`, found.length ? 'fail' : 'pass', `${checked} views and states, ${routes.length} routes in ${runs.length} theme schemes at ${WIDTHS.join(', ')}px: ${found.length} problem(s), ${all.reported.length} report-only axe finding(s) outside Plain and Crate`);
+  step(`Layout and axe, ${part}`, found.length ? 'fail' : 'pass', `${checked} views and states, ${routes.length} routes in ${runs.length} theme schemes at ${WIDTHS.join(', ')}px: ${found.length} problem(s), ${all.reported.length} report-only axe finding(s) outside Crate`);
 }
 
 /** The toil project page's first work item, as a route, read from the page itself. */
@@ -268,7 +268,7 @@ async function firstItemRoute(pageUrl, toilProject) {
   const { page, close } = await openBrowser(findChrome());
   try {
     await page.size(1440);
-    await page.goto(`${pageUrl}?theme=plain&scheme=light#/project/${encodeURIComponent(toilProject)}`);
+    await page.goto(`${pageUrl}?theme=crate&scheme=light#/project/${encodeURIComponent(toilProject)}`);
     return await page.evaluate(`new Promise((resolve) => {
       const started = Date.now();
       const tick = () => {
@@ -339,7 +339,7 @@ async function askAgent(api, toilProject, home, dataDir, env, pageUrl) {
   }
   const before = auditLines(home).length;
   const started = Date.now();
-  const res = await streamedAsk(api, { toilProject, prompt: starter, theme: 'plain', voice: false, chat: { id: 'verify-ui', turn: 1 } });
+  const res = await streamedAsk(api, { toilProject, prompt: starter, theme: 'crate', voice: false, chat: { id: 'verify-ui', turn: 1 } });
   const seconds = Math.round((Date.now() - started) / 1000);
   if (res.status !== 200 || res.error || !res.done) {
     const e = res.error ?? { message: 'the stream ended without done' };
@@ -403,7 +403,7 @@ async function askAgent(api, toilProject, home, dataDir, env, pageUrl) {
   // Analyze (#343), as the chat's second question, carrying the first: the pulse check, cited.
   const history = [{ prompt: answer.prompt, answer: answer.parts.map((p) => p.text).join('\n\n'), by: answer.by }];
   const pulseStarted = Date.now();
-  const pulse = await streamedAsk(api, { toilProject, prompt: 'analyze', theme: 'plain', voice: false, chat: { id: 'verify-ui', turn: 2 }, history });
+  const pulse = await streamedAsk(api, { toilProject, prompt: 'analyze', theme: 'crate', voice: false, chat: { id: 'verify-ui', turn: 2 }, history });
   const pulseSeconds = Math.round((Date.now() - pulseStarted) / 1000);
   const p = pulse.answer;
   const pulseOk = pulse.status === 200 && !pulse.error && p && (p.parts.length || p.briefing) && p.citations.length && !(p.unverified ?? []).length && p.carried === 1;
@@ -435,7 +435,7 @@ async function reviewJob(api, toilProject, home, env) {
   const writes = JSON.parse(/^writes: (.*)$/m.exec(page)?.[1] ?? '[]');
   const before = auditLines(home).length;
   const started = Date.now();
-  const res = await streamedAsk(api, { toilProject, prompt: `job:review:${target}`, theme: 'plain', voice: false, chat: { id: 'verify-ui-review', turn: 1 } });
+  const res = await streamedAsk(api, { toilProject, prompt: `job:review:${target}`, theme: 'crate', voice: false, chat: { id: 'verify-ui-review', turn: 1 } });
   const seconds = Math.round((Date.now() - started) / 1000);
   const answer = res.answer;
   if (res.status !== 200 || res.error || !res.done || !answer?.parts.length) {
@@ -488,7 +488,7 @@ async function analysisHistory(api, toilProject, home, env, pageUrl, first, hist
   step('Analyses: the Toil project changed between them', set.ok ? 'pass' : 'fail', `toil projects wip-limit ${toilProject} ${limit} --replace, from ${was ?? 'none'}`);
 
   const started = Date.now();
-  const again = await streamedAsk(api, { toilProject, prompt: 'analyze', theme: 'plain', voice: false, chat: { id: 'verify-ui', turn: 3 }, history });
+  const again = await streamedAsk(api, { toilProject, prompt: 'analyze', theme: 'crate', voice: false, chat: { id: 'verify-ui', turn: 3 }, history });
   const seconds = Math.round((Date.now() - started) / 1000);
   const second = await one(again.answer?.analysis);
   if (again.error || !second) fail(`the second Analyze ${again.error ? `failed: ${again.error.message}` : "wasn't kept"}.`);
@@ -651,11 +651,11 @@ const report = [
   ...(problems.length ? ['## Problems', '', ...problems.map((p) => `- ${cell(p)}`), ''] : []),
   `## Report-only axe findings (${reported.length})`,
   '',
-  'Outside Plain and Crate, axe findings are reported and never fail the run (AGENT_DECISIONS.md, #267).',
+  'Outside Crate, axe findings are reported and never fail the run (AGENT_DECISIONS.md, #267).',
   '',
   ...(reported.length ? [...reported.slice(0, 40).map((r) => `- ${cell(r)}`), ...(reported.length > 40 ? [`- and ${reported.length - 40} more`] : [])] : ['None.']),
   '',
-  `${shots} viewport screenshot(s) of Plain and Crate are in ui/.verify/shots/.`,
+  `${shots} viewport screenshot(s) of Crate are in ui/.verify/shots/.`,
   '',
 ].join('\n');
 mkdirSync(out, { recursive: true });

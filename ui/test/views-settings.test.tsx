@@ -23,6 +23,18 @@ describe('settings', () => {
     expect(document.body.textContent).toContain('Changes are turned off.');
   });
 
+  it("lays General's settings out as headings and space inside one page body, so the stylesheet can take their frames off (DESIGN.md: never a box around a box)", async () => {
+    await open('#/settings/general');
+    const body = document.querySelector<HTMLElement>('[data-settings-body]')!;
+    expect(body).toBeTruthy();
+    // Each section a direct child of the body, its heading first.
+    const sections = [...body.querySelectorAll<HTMLElement>(':scope > section')];
+    expect(sections.length).toBeGreaterThanOrEqual(3);
+    for (const s of sections) expect(s.firstElementChild?.matches('h2, .edit-head') || s.querySelector(':scope > * > h2, :scope > h2')).toBeTruthy();
+    // No section sits inside another one's frame.
+    for (const s of sections) expect(s.querySelector('section.l-card')).toBeNull();
+  });
+
   it('keeps #/settings/toil as an alias of General, and opens the connection form only when the address asks', async () => {
     await open('#/settings/general');
     expect(screen.getByRole('link', { name: 'General' }).getAttribute('aria-current')).toBe('page');
@@ -356,9 +368,38 @@ describe('settings', () => {
     expect(screen.queryByRole('button', { name: /^Save|Change/ })).toBeNull();
   });
 
-  it("has a Usage page: a short plain summary first, everything else behind one More detail, and Toil UI's background calls left out", async () => {
+  it('reads no usage until Usage, under General, Advanced, is opened: its dashboards mount with their section', async () => {
     const config = fixtureConfig();
-    await open('#/settings/usage', { config });
+    await open('#/settings/general', { config });
+    const audits = () => config.calls.filter((c) => c.command.startsWith('audit '));
+    const advanced = document.querySelector('[data-advanced]') as HTMLDetailsElement;
+    const usage = document.querySelector('[data-advanced-usage]') as HTMLDetailsElement;
+    expect(advanced.open).toBe(false);
+    expect(usage.open).toBe(false);
+    // Settings has no Usage tab: Usage is an admin screen, a step further in.
+    expect(within(screen.getByRole('navigation', { name: 'Settings pages' })).queryByRole('link', { name: 'Usage' })).toBeNull();
+    await screen.findByRole('heading', { name: 'Bounds' });
+    expect(audits()).toEqual([]);
+    expect(screen.queryByRole('heading', { name: 'How Toil is used' })).toBeNull();
+    // Opening Advanced alone still reads nothing; opening Usage reads it, its loading state on screen first.
+    await userEvent.click(within(advanced).getByText('Advanced'));
+    expect(audits()).toEqual([]);
+    await userEvent.click(within(usage).getByText('Usage'));
+    await screen.findByRole('heading', { name: 'How Toil is used' });
+    await waitFor(() => expect(audits().length).toBe(4));
+  });
+
+  it('shows why usage could not be read, in the open, under General, Advanced, Usage', async () => {
+    const base = fixtureConfig();
+    const config: ConfigApi = { ...base, run: async (command, input, answers) => (command === 'audit stats' ? { ok: false, data: null, error: { code: 'NOT_FOUND', message: 'The audit log could not be read.', fix: 'Check the folder.' }, meta: { command, durationMs: 0, version: 'x', contractVersion: 1 } } : base.run(command, input, answers)) };
+    await open('#/settings/general/usage', { config });
+    const alert = await screen.findByText(/Usage couldn't be read: The audit log could not be read\. Check the folder\./);
+    expect(alert.closest('[role="alert"]')).not.toBeNull();
+  });
+
+  it("has Usage under General, Advanced: a short plain summary first, everything else behind one More detail, and Toil UI's background calls left out", async () => {
+    const config = fixtureConfig();
+    await open('#/settings/general/usage', { config });
     await screen.findByRole('heading', { name: 'How Toil is used' });
     const more = document.querySelector('[data-usage-more]') as HTMLDetailsElement;
     expect(more.open).toBe(false);
@@ -366,11 +407,13 @@ describe('settings', () => {
     expect(document.querySelectorAll('[data-usage-more]')).toHaveLength(1);
     expect(document.body.textContent).toMatch(/Since .*: \d+ calls?, \d+ failed/);
     expect(document.body.textContent).not.toMatch(/toil audit|--by/);
-    expect(screen.getByRole('link', { name: 'Usage' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.getByRole('link', { name: 'General' }).getAttribute('aria-current')).toBe('page');
     expect(document.body.textContent).not.toContain('Changes are turned off.');
-    const until = config.calls[0]!.input.until;
+    // General's own reads (the bounds) come first; Usage's are the audit ones.
+    const audits = config.calls.filter((c) => c.command.startsWith('audit '));
+    const until = audits[0]!.input.until;
     expect(until).toMatch(/^\d{4}-\d{2}-\d{2}T/);
-    expect(config.calls.map((c) => [c.command, c.input])).toEqual([
+    expect(audits.map((c) => [c.command, c.input])).toEqual([
       ['audit stats', { by: ['day', 'caller'], until }],
       ['audit stats', { by: ['command', 'caller'], until }],
       ['audit stats', { by: ['via', 'caller'], until }],
@@ -401,7 +444,8 @@ describe('settings', () => {
     expect(screen.getByRole('link', { name: 'AI agent' }).getAttribute('aria-current')).toBe('page');
     const agentPanel = panel('AI agent');
     for (const name of ['Claude', 'GitHub Copilot', 'Codex']) expect(agentPanel.textContent).toContain(name);
-    expect(within(agentPanel).queryByRole('button')).toBeNull();
+    // Only the heading's (i), which defines an AI agent (#709): nothing on the preview's panel changes anything.
+    expect(within(agentPanel).queryAllByRole('button').filter((b) => !b.hasAttribute('data-help'))).toEqual([]);
     expect(document.body.textContent).not.toContain('Changes are turned off.');
   });
 

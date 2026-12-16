@@ -16,11 +16,11 @@ import { useWords } from '../skins.tsx';
 import { AnswerText, Cited, TicketChip } from './items.tsx';
 import './analysis.css';
 
-/** "Codex (gpt-5.5)", "Claude, its CLI's default model", or the scripted preview: who wrote an analysis. */
+/** "Codex (gpt-5.5)", "Claude (model not named)", or the scripted preview: who wrote an analysis. */
 export function whoText(a: { adapter: string | null; model: string | null; by: string }): string {
   if (a.adapter === 'scripted' || a.by === 'scripted') return 'the scripted preview, not a model';
   const name = a.adapter ? (ADAPTER_LABEL[a.adapter] ?? a.adapter) : a.by;
-  return a.model ? `${name} (${a.model})` : a.adapter ? `${name}, its CLI's default model` : name;
+  return a.model ? `${name} (${a.model})` : a.adapter ? `${name} (model not named)` : name;
 }
 const ADAPTER_LABEL: Record<string, string> = { claude: 'Claude', copilot: 'GitHub Copilot', codex: 'Codex' };
 

@@ -6,6 +6,11 @@
  * - `ask(question, options?)` stops the run on a question for the person.
  *   The assignment waits at needs-you with the question on its card, and the
  *   person's answer starts it again;
+ * - `interview(questions)`, a Refine run's only, stops the run on up to five
+ *   questions in one form, each with why it matters and the answer the agent
+ *   suggests from what it read. The person accepts, edits or says "I don't
+ *   know" to each, and their answers start it again. Two rounds, then it
+ *   drafts with what it has;
  * - `finish(summary, outcome, toCheck)` says how the run went, for the card.
  *   After it only the report is left to write: every other tool stops
  *   answering.
@@ -16,7 +21,7 @@
  * while the suggester is still standing beside it.
  */
 
-import { OUTCOME_LABEL, type Outcome } from '../../src/assign/model.ts';
+import { MAX_INTERVIEW_CHOICES, MAX_INTERVIEW_QUESTIONS, MAX_INTERVIEW_ROUNDS, OUTCOME_LABEL, type InterviewQuestion, type Outcome } from '../../src/assign/model.ts';
 import type { ToolSpec } from '../agents/tools.ts';
 
 /** How long a run may go on after it asked: it was told to stop at once. */
@@ -42,6 +47,8 @@ export interface Finished {
 export interface Feedback {
   tools: ToolSpec[];
   asked(): Asked | null;
+  /** The questions a Refine run stopped on through `interview`, or null. */
+  interviewed(): InterviewQuestion[] | null;
   finished(): Finished | null;
   /** Whether the run has said its last word to its tools: asked, or finished. */
   over(): boolean;
@@ -56,6 +63,11 @@ export interface FeedbackOptions {
   note(title: string, detail?: string): void;
   /** Ends the run: called when one that asked or finished goes on past its grace period. */
   stop(): void;
+  /**
+   * A Refine run: how many interview rounds the person has answered already. Present, the run has the `interview`
+   * tool; at MAX_INTERVIEW_ROUNDS it still has it, and it says to draft instead, so a run can't ask forever.
+   */
+  interviewRounds?: number;
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (handle: unknown) => void;
 }
@@ -63,8 +75,28 @@ export interface FeedbackOptions {
 const text = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '');
 const lines = (v: unknown, max: number, each: number) => (Array.isArray(v) ? v.map((x) => text(x, each)).filter(Boolean).slice(0, max) : []);
 
+/** One question of an interview as the agent sent it, held to the shape and lengths the drawer shows; null when unusable. */
+function questionOf(v: unknown): InterviewQuestion | null {
+  if (!v || typeof v !== 'object') return null;
+  const q = v as Record<string, unknown>;
+  const question = text(q.question, MAX_QUESTION);
+  const why = text(q.why, 400);
+  // A question with no reason is one the person can't weigh, so it isn't asked.
+  if (!question || !why) return null;
+  const suggestion = text(q.suggestion, MAX_QUESTION) || null;
+  return {
+    question,
+    why,
+    suggestion,
+    // A source without a suggestion has nothing to be the source of.
+    source: suggestion ? text(q.source, 200) || null : null,
+    choices: lines(q.choices, MAX_INTERVIEW_CHOICES, 200),
+  };
+}
+
 export function feedbackTools(o: FeedbackOptions): Feedback {
   let asked: Asked | null = null;
+  let interviewed: InterviewQuestion[] | null = null;
   let finished: Finished | null = null;
   let timer: unknown;
   const setTimer = o.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
@@ -82,7 +114,7 @@ export function feedbackTools(o: FeedbackOptions): Feedback {
       run: async (input) => {
         const line = text(input.line, 200);
         if (!line) return { error: 'progress needs a line: what you are doing now.' };
-        if (asked || finished) return { error: 'The run is over: write nothing more to your tools.' };
+        if (asked || interviewed || finished) return { error: 'The run is over: write nothing more to your tools.' };
         o.progress(line);
         return { ok: true };
       },
@@ -104,7 +136,7 @@ export function feedbackTools(o: FeedbackOptions): Feedback {
         const question = text(input.question, MAX_QUESTION);
         if (!question) return { error: 'ask needs a question.' };
         if (finished) return { error: 'You already called finish, so the run is over. Put what is unclear in your report.' };
-        if (asked) return { error: 'You already asked a question in this run. Stop now; you are started again with the answer.' };
+        if (asked || interviewed) return { error: 'You already asked in this run. Stop now; you are started again with the answer.' };
         asked = { question, options: lines(input.options, MAX_OPTIONS, 200) };
         o.note('The agent asked the person a question', [question, ...asked.options.map((x) => `- ${x}`)].join('\n'));
         grace(ASK_GRACE_MS);
@@ -129,7 +161,7 @@ export function feedbackTools(o: FeedbackOptions): Feedback {
         const summary = text(input.summary, MAX_SUMMARY);
         if (!summary) return { error: 'finish needs a summary.' };
         if (!(typeof input.outcome === 'string' && input.outcome in OUTCOME_LABEL)) return { error: 'outcome is done, partial or blocked.' };
-        if (asked) return { error: 'You asked the person a question, so the run waits for their answer. Stop now.' };
+        if (asked || interviewed) return { error: 'You asked the person, so the run waits for their answer. Stop now.' };
         if (finished) return { error: 'You already called finish. Write your report and stop.' };
         finished = { text: summary, outcome: input.outcome as Outcome, toCheck: lines(input.toCheck, MAX_TO_CHECK, 300) };
         o.note(`The agent finished: ${OUTCOME_LABEL[finished.outcome]}`, [summary, ...finished.toCheck.map((x) => `- ${x}`)].join('\n'));
@@ -138,11 +170,54 @@ export function feedbackTools(o: FeedbackOptions): Feedback {
       },
     },
   ];
+  if (o.interviewRounds !== undefined) {
+    const rounds = o.interviewRounds;
+    tools.splice(2, 0, {
+      name: 'interview',
+      description:
+        `Asks the person up to ${MAX_INTERVIEW_QUESTIONS} questions at once, in one form, and stops your run until they answer. Ask only what the item, its neighbours and the code can't settle and that matters for the rewrite. For each question say why it matters, and suggest the answer you would give from what you read, with its source (an item id like PAY-101, or a file path), or no suggestion and no source when you have nothing to base one on. The person accepts, edits or says "I don't know" to each. After calling it, stop at once: write one short line saying you are waiting, and call nothing else. You are started again with the answers. At most ${MAX_INTERVIEW_ROUNDS} rounds a run. Returns { asked }.`,
+      inputSchema: {
+        type: 'object',
+        properties: {
+          questions: {
+            type: 'array',
+            maxItems: MAX_INTERVIEW_QUESTIONS,
+            items: {
+              type: 'object',
+              properties: {
+                question: { type: 'string', description: 'One question, plain words' },
+                why: { type: 'string', description: 'Why the answer matters to the rewrite, one short sentence' },
+                suggestion: { type: 'string', description: 'The answer you suggest, drawn only from what you read; leave it out when you have nothing to base one on' },
+                source: { type: 'string', description: 'Where the suggestion came from: an item id or a file path; leave it out with no suggestion' },
+                choices: { type: 'array', items: { type: 'string' }, description: `Up to ${MAX_INTERVIEW_CHOICES} short answers to pick from, when the answer is one of a few` },
+              },
+              required: ['question', 'why'],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ['questions'],
+        additionalProperties: false,
+      },
+      run: async (input) => {
+        if (finished) return { error: 'You already called finish, so the run is over. Put what is unclear on QUESTION: lines in your report.' };
+        if (asked || interviewed) return { error: 'You already asked in this run. Stop now; you are started again with the answers.' };
+        if (rounds >= MAX_INTERVIEW_ROUNDS) return { error: `The person has answered ${MAX_INTERVIEW_ROUNDS} rounds already. Draft now with what you have: anything still unknown goes on a QUESTION: line.` };
+        const questions = (Array.isArray(input.questions) ? input.questions : []).map(questionOf).filter((q): q is InterviewQuestion => q !== null).slice(0, MAX_INTERVIEW_QUESTIONS);
+        if (!questions.length) return { error: 'interview needs at least one question, each with a question and why it matters.' };
+        interviewed = questions;
+        o.note(`The agent asked the person ${questions.length === 1 ? 'a question' : `${questions.length} questions`}`, questions.map((q, i) => `${i + 1}. ${q.question}${q.suggestion ? `\n   Suggested: ${q.suggestion}${q.source ? ` (from ${q.source})` : ''}` : ''}`).join('\n'));
+        grace(ASK_GRACE_MS);
+        return { asked: true, next: 'The person has the questions. Stop now: write one short line saying you are waiting for their answers, and call no more tools.' };
+      },
+    });
+  }
   return {
     tools,
     asked: () => asked,
+    interviewed: () => interviewed,
     finished: () => finished,
-    over: () => asked !== null || finished !== null,
+    over: () => asked !== null || interviewed !== null || finished !== null,
     close: () => {
       if (timer !== undefined) clearTimer(timer);
       timer = undefined;

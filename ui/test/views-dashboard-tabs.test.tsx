@@ -19,22 +19,28 @@ describe('the views on a dashboard (#252, #253)', () => {
     const flagged = () => cards().filter((li) => li.classList.contains('card--attention'));
     const keys = () => flagged().map((li) => within(li).getAllByRole('link')[0]!.textContent).sort();
     expect(keys()).toEqual(['PAY-101', 'PAY-102', 'PAY-103', 'PAY-104']);
-    expect(flagged()[0]!.querySelector('.card-flag')!.textContent).toBe('Needs attention');
+    // What needs attention is said by the card's chips, each an icon and its word; no separate flag icon says it again (#709's review).
+    for (const card of flagged()) expect(card.querySelector('.insight-chips .insight-word')!.textContent).not.toBe('');
+    expect(board.querySelector('.card-flag')).toBeNull();
+    // The board's columns and cards are the boxes, so the panel around them has none of its own (ui/DESIGN.md).
+    expect(board.classList.contains('panel--open')).toBe(true);
+    expect(board.classList.contains('l-card')).toBe(false);
     expect(cards().length).toBeGreaterThan(4);
     await userEvent.click(within(board).getByRole('checkbox', { name: 'Needs attention only (4)' }));
     expect(cards()).toHaveLength(4);
     expect(keys()).toEqual(['PAY-101', 'PAY-102', 'PAY-103', 'PAY-104']);
   });
 
-  it("badges Tickets with the Tickets page's own Blocked figure, said in words, never a count the page doesn't show", async () => {
+  it("badges the Backlog with its own Blocked figure, said in words, never a count the page doesn't show", async () => {
     // A ticket rule never blocks an item (it is an AI agent's reading), so the figure is the same before the rules are read.
     await open('#/project/card-payments/command-center', { rules: fixtureStandards() });
-    const tab = await waitFor(() => within(tabs('card-payments')).getByRole('link', { name: /^Tickets, \d+ blocked$/ }));
+    const tab = await waitFor(() => within(tabs('card-payments')).getByRole('link', { name: /^Backlog, \d+ blocked$/ }));
     const n = /(\d+) blocked/.exec(tab.getAttribute('aria-label') ?? '')![1];
-    expect(tab.querySelector('.tab-count')!.getAttribute('title')).toBe(`${n} blocked: waiting on another item, done already, or outside the Toil project.`);
-    const tally = screen.getByRole('list', { name: 'Open items by verdict' });
-    const blocked = within(tally).getAllByRole('listitem').find((li) => li.textContent?.includes('Blocked'))!;
-    expect(blocked.querySelector('.team-figure')!.textContent).toBe(n);
+    expect(tab.querySelector('.tab-count')!.getAttribute('title')).toBe(`${n} blocked: blocked by another item, or outside this Toil project.`);
+    // It wears Blocked's own hue, as the Backlog draws Blocked, never amber to make a number stand out (ui/DESIGN.md).
+    expect(tab.querySelector('.tab-count')!.classList.contains('tab-count--blocked')).toBe(true);
+    const tally = screen.getByRole('group', { name: 'Open items by verdict' });
+    expect(tally.querySelector('[data-verdict-tile="blocked"] .readiness-tally-line__n')!.textContent).toBe(n);
   });
 
   it('puts each sprint item on the board under its status category, with its own status word and insights', async () => {
@@ -48,9 +54,14 @@ describe('the views on a dashboard (#252, #253)', () => {
     expect(card.textContent).toContain('Active');
     expect(card.textContent).not.toContain('Active · In progress');
     expect(card.textContent).toContain('M. Lind');
-    // The source and the estimate share a line; each insight is an icon with its word kept as text and tooltip.
-    expect(card.querySelector('.card-meta .field')!.textContent).toMatch(/^Azure DevOps · /);
-    const aging = within(card).getByText('Open a long time').closest('li')!;
+    // The category and the estimate share the foot line as plain words (chips are for status only, ui/DESIGN.md); the
+    // tracker isn't on each card, since every item here is Azure DevOps's and the board's "From" line names it once.
+    // Each insight is an icon and its word, on the card (#709), with no tooltip that only says the word again.
+    expect(card.querySelector('.card-meta .field')!.textContent).toBe('Keep the lights on · 2 points');
+    expect(board.querySelector('.card-meta .source')).toBeNull();
+    expect(within(board).getByText('From Azure DevOps')).toBeTruthy();
+    // A card says it short; the everyday words are its tooltip.
+    const aging = within(card).getByText('Old').closest('li')!;
     expect(aging.getAttribute('title')).toBe('Open a long time');
     expect(aging.querySelector('svg')!.getAttribute('aria-hidden')).toBe('true');
   });
@@ -151,7 +162,8 @@ describe('the views on a dashboard (#252, #253)', () => {
   it('says on the dragged copy whether a column would take the card, and why not', () => {
     const card = { statusCategory: 'TODO' } as WorkItem;
     expect(dropVerdict(card, 'IN_PROGRESS')).toEqual({ ok: true, text: 'Drop to propose: In progress' });
-    expect(dropVerdict(card, 'TODO')).toEqual({ ok: false, text: 'Already in To do: nothing to propose' });
+    // Its own column is neutral, not a refusal (#709).
+    expect(dropVerdict(card, 'TODO')).toEqual({ ok: false, here: true, text: 'Already in To do' });
     expect(dropVerdict(card, 'UNKNOWN')).toEqual({ ok: false, text: 'Unknown is no status to move to' });
     expect(dropVerdict(card, null)).toEqual({ ok: false, text: 'Not over a column' });
   });
@@ -291,7 +303,7 @@ describe('the views on a dashboard (#252, #253)', () => {
   });
 
   it('says so when a Toil project has no links to draw', async () => {
-    localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'plain' }));
+    localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'crate' }));
     await open('#/project/checkout-web/dependencies');
     await waitFor(() => expect(panel('Links between items').textContent).toContain("No links between this Toil project's items."));
   });

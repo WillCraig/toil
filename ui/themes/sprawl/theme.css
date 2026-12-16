@@ -8,7 +8,7 @@
    dawn: concrete in place of black, the neon deepened to ink, the glows cut
    to thin edges (every colour below is a --sprawl-* property that the two
    scheme blocks set). The same layout and click
-   targets as Plain: only the look changes. Art is original and hidden from
+   targets as every theme: only the look changes. Art is original and hidden from
    screen readers; the words beside it say what it shows. */
 
 @import '@fontsource/fira-code/400.css';
@@ -156,10 +156,23 @@
   text-shadow: 0 0 8px rgba(var(--sprawl-cyan), calc(0.35 * var(--sprawl-glow)));
 }
 
-/* A toil project's name is an identifier, so it keeps its own case. */
-[data-theme="sprawl"] .toil-project-card h2 {
+/* The Summary's headline is an h2 by outline but the page's lead by role: it keeps the lead's case, not a section label's, and
+   Crate's size, so it runs the same measure in every theme. */
+[data-theme="sprawl"] h2.sum-answer {
+  font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.125rem);
   text-transform: none;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  text-shadow: none;
+}
+
+/* The Toil projects list, wide: the monospace body runs wider than a proportional face, so the sprint's column takes
+   more of the row from the name's, and "3 working days and 67 of 86 points left" stays on one line under its name. */
+@container project-list (width > 64rem) {
+  [data-theme="sprawl"] .project-list__head,
+  [data-theme="sprawl"] .project-row__line {
+    grid-template-columns: 2.25rem minmax(0, 1fr) minmax(8rem, 1.6fr) 20.5rem 9rem 2.75rem;
+  }
 }
 
 /* The wordmark keeps its shape in every theme; here it only glows. */
@@ -651,7 +664,7 @@
   fill: var(--chart-fill);
 }
 
-/* The week still running stays muted, as in Plain, so a partial count never reads as a finished one. */
+/* The week still running stays muted, as in the base styles, so a partial count never reads as a finished one. */
 [data-theme="sprawl"] .chart .bar--partial {
   fill: var(--muted);
 }

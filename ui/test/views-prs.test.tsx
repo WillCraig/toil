@@ -15,7 +15,7 @@ describe('the pull requests view', () => {
     await open('#/project/checkout-web/prs');
     const text = document.body.textContent!;
     for (const sentence of ['Drafts come last', 'A first review waiting over', 'For open pull requests with nobody asked', "unknown counts those whose record can't say"]) expect(text).not.toContain(sentence);
-    expect(panel('Flow').textContent).toMatch(/\d+ weeks from .*\. n is how many pull requests a figure rests on\./);
+    expect(panel('Flow').textContent).toMatch(/\d+ weeks from .*\. n is how many code reviews a figure rests on\./);
     await userEvent.click(within(panel('Waiting now')).getByRole('button', { name: 'About the waiting list' }));
     expect((await screen.findByRole('dialog', { name: 'About the waiting list' })).textContent).toContain('working days, Monday to Friday UTC');
   });
@@ -38,7 +38,7 @@ describe('the pull requests view', () => {
     expect(cell(rows[0]!, 0).textContent).toMatch(/Checks\s*2 working days/);
     expect(within(cell(rows[0]!, 0)).getByText(/for 2 working days: its checks are failing/)).toBeTruthy();
     expect((cell(rows[0]!, 1).querySelector('details') as HTMLDetailsElement).open).toBe(false);
-    expect(within(cell(rows[0]!, 1)).getByText('Agent')).toBeTruthy();
+    expect(within(cell(rows[0]!, 1)).getByText('AI agent')).toBeTruthy();
     expect(cell(rows[0]!, 1).textContent).toContain('trailer: Co-Authored-By: Claude');
     expect(rows[0]!.textContent).toContain('No work item');
     expect(cell(rows[1]!, 1).textContent).toContain('branch: branch copilot/receipt-currency');
@@ -75,10 +75,10 @@ describe('the pull requests view', () => {
     expect(within(pickup).getAllByRole('cell').map((c) => c.textContent)).toEqual([
       expect.stringContaining('n=4'),
       expect.stringContaining('n=3'),
-      'AgentsNo datan=0',
+      'AI agentsNo datan=0',
       expect.stringContaining('n=1'),
     ]);
-    expect(flow.textContent).toContain('1 merged pull request has no merge time on record');
+    expect(flow.textContent).toContain('1 merged code review has no merge time on record');
   });
 
   it('suggests reviewers from CODEOWNERS as proposals, never applying them', async () => {
@@ -95,18 +95,18 @@ describe('the pull requests view', () => {
     const flow = panel('Flow');
     expect(flow.textContent).toContain('None by bots in this period.');
     const metrics = flow.querySelector('.pr-metrics')!;
-    expect(within(metrics as HTMLElement).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Median', 'All', 'People', 'Agents']);
+    expect(within(metrics as HTMLElement).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Median', 'All', 'People', 'AI agents']);
     expect(flow.querySelector('.pr-spark svg')).not.toBeNull();
   });
 
   it('collapses an empty Flow to one line that says whether nothing was read or nothing happened (#657, principle 12)', () => {
     const m = prMetrics([], '2026-10-19T12:00:00Z');
     const unread = render(<Flow m={m} read={false} />);
-    expect(unread.container.textContent).toBe('– No pull requests read yet, so there is no flow to measure.');
+    expect(unread.container.textContent).toBe('– No code reviews read yet, so there is no flow to measure.');
     expect(unread.container.querySelector('table, svg')).toBeNull();
     unread.unmount();
     const zero = render(<Flow m={m} read />);
-    expect(zero.container.textContent).toMatch(/^No pull requests opened or merged in the \d+ weeks from .*, so there is no flow to measure\.$/);
+    expect(zero.container.textContent).toMatch(/^No code reviews opened or merged in the \d+ weeks from .*, so there is no flow to measure\.$/);
   });
 
   it('gathers the pull requests with no one to suggest into one line', async () => {

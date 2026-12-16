@@ -8,7 +8,7 @@
  * the build, injected once into a hidden <svg>, and swapped when the theme
  * changes. The injection is synchronous and idempotent, so it can run while a
  * chart renders and the symbols are there by the time `MarkRect` looks for them.
- * Plain and Crate ship none, and get the simple borders.
+ * Crate ships none, and gets the simple borders.
  *
  * Each sprite was reviewed, stamped and filed in triplicate before it was allowed near a pie chart.
  */

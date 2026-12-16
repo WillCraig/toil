@@ -22,9 +22,6 @@
 .assign-card__title { color: var(--ink); }
 .assign-needs { color: var(--ink); font-weight: 600; }
 .assign-stop { color: var(--danger); overflow-wrap: anywhere; }
-.assign-inbox { display: grid; gap: 0.5rem; padding: 0.75rem 1rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); }
-.assign-inbox h3 { margin: 0; }
-.assign-inbox__row span { overflow-wrap: anywhere; }
 .assign-limits summary { cursor: pointer; font-weight: 600; min-height: 44px; display: flex; align-items: center; }
 .assign-limits__form { display: grid; gap: 0.75rem; max-width: 24rem; }
 .assign-agent h3 { margin: 0; }
@@ -67,12 +64,12 @@
 .assign-run > .note { margin: 0.25rem 0 0; }
 
 /* "Fix with AI agent" (#657): the rule and what toil found, as label and value pairs. */
-.fix-rule { display: grid; grid-template-columns: minmax(7rem, max-content) 1fr; gap: 0.35rem 1rem; margin: 0; overflow-wrap: anywhere; }
+.fix-rule { display: grid; grid-template-columns: minmax(7rem, max-content) minmax(0, 1fr); gap: 0.35rem 1rem; margin: 0; overflow-wrap: anywhere; }
 .fix-rule dt { font-weight: 600; }
-.fix-rule dd { margin: 0; }
+.fix-rule dd { margin: 0; min-width: 0; }
 .fix-rule dd p { margin: 0; }
 .fix-rule dd p + p { margin-top: 0.3rem; }
-@media (max-width: 30rem) { .fix-rule { grid-template-columns: 1fr; } .fix-rule dd { margin-bottom: 0.35rem; } }
+@media (max-width: 30rem) { .fix-rule { grid-template-columns: minmax(0, 1fr); } .fix-rule dd { margin-bottom: 0.35rem; } }
 .assign-form .agent-notice { display: grid; gap: 0.4rem; padding: 0.6rem 0.75rem; border: 1px solid var(--edge-warn); border-radius: var(--radius); background: var(--tint-warn); }
 .assign-form .agent-notice p { margin: 0; }
 .assign-form .agent-notice summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; }
@@ -112,6 +109,12 @@
 .agent-ask__question { font-weight: 600; }
 .agent-ask__options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .agent-ask__options .btn[aria-pressed="true"] { border-color: var(--accent); background: var(--tint-ok); }
+/* A Refine's interview: one form, a question a block, each with its suggestion, "Change it" and "I don't know". */
+.agent-interview__list { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.agent-interview__q { display: grid; gap: 0.5rem; min-width: 0; }
+.agent-interview__question { font-weight: 500; }
+.agent-interview__choices { display: grid; gap: 0.4rem; }
+.agent-interview__choices .agent-choice { min-height: 44px; align-content: center; overflow-wrap: anywhere; }
 .agent-plan__text { max-height: 24rem; }
 .agent-next { padding-top: 0.75rem; border-top: 1px solid var(--line); }
 .agent-push { display: grid; gap: 0.4rem; }
@@ -136,3 +139,100 @@
 .agent-files { padding-left: 0; list-style: none; overflow-wrap: anywhere; }
 .agent-where { display: grid; gap: 0.25rem; }
 .agent-where p { margin: 0; }
+
+/* A proposal's status is a chip, as a run's state is; a field's new text reads as lines, a checklist as a list. */
+.proposal-status { margin: 0; }
+[data-after-text] { display: grid; gap: 0.35rem; }
+.assign-after__text { white-space: pre-wrap; }
+.assign-after__text:empty { display: none; }
+.assign-after__list { margin: 0; padding-left: 1.25rem; white-space: normal; }
+.assign-diff-table--new thead th.assign-diff-value { width: calc(100% - 9rem); }
+
+/* The start dialog's chosen step and agent, each one line: its name, its (i), and Change at the right. */
+.assign-pick { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; align-items: center; gap: 0 0.5rem; padding: 0.25rem 0; border-bottom: 1px solid var(--line); }
+.assign-pick__label { color: var(--muted); font-size: 0.875rem; }
+.assign-pick__value { display: inline-flex; align-items: center; gap: 0.25rem; min-width: 0; overflow-wrap: anywhere; }
+/* The consent screen's one line (step, agent, where): running text that wraps between words, not a row of flex items. */
+.assign-pick__value--line { display: block; overflow-wrap: break-word; }
+.assign-pick__note { grid-column: 2 / -1; margin: 0 0 0.25rem; }
+@media (max-width: 30rem) { .assign-pick { grid-template-columns: minmax(0, 1fr) auto; } .assign-pick__label { grid-column: 1 / -1; } .assign-pick__note { grid-column: 1 / -1; } }
+
+/* The item page's note while a Refine of the item is under way, or its rewrite waits: the note and the way into its drawer. */
+.refine-note { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; margin: 0; }
+
+/* A Refine's interview: a field a question, the suggestion already in it; where it came from and "I don't know" under it. */
+.agent-interview__head { display: flex; align-items: flex-start; gap: 0.25rem; }
+.agent-interview__head h3 { flex: 0 1 auto; min-width: 0; }
+.agent-interview__ask { display: flex; align-items: flex-start; gap: 0.25rem; }
+.agent-interview__ask .agent-interview__question { flex: 1 1 auto; min-width: 0; padding-top: 0.35rem; }
+.agent-interview .field-text--area textarea { min-height: 2.75rem; field-sizing: content; resize: vertical; }
+.agent-interview .field-text--area textarea[data-disabled] { color: var(--muted); background: var(--surface); border-style: dashed; cursor: not-allowed; }
+.agent-interview__under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; min-height: 2rem; }
+.agent-interview__under .btn { margin-left: auto; }
+.agent-interview__source { margin: 0; overflow-wrap: anywhere; }
+
+/* A Refine rewrite's rules check: one line, then each rule it misses. */
+.rules-check { display: grid; gap: 0.35rem; margin: 0.5rem 0 0; }
+.rules-check p { margin: 0; }
+p.rules-check { display: block; }
+.rules-check .btn { vertical-align: middle; }
+.rules-check__missed { margin: 0; }
+
+/* A Refine that returned its rewrite did its job: the label reads plainly, in the text colour. */
+.agent-outcome--ready { color: var(--ink); }
+/* Verify, then commit, then push: the step that is next carries the accent colour, the others stay quiet. */
+.agent-order { margin: 0; color: var(--muted); }
+.agent-order__now { padding: 0.05rem 0.4rem; border-radius: var(--radius); background: var(--tint-accent); color: var(--ink); font-weight: 600; }
+.assign-message { margin: 0; padding: 0.5rem 0.75rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.875em; }
+/* A step already done, in the start screen's list of steps. */
+.assign-step-done { color: var(--ink); font-weight: 600; }
+/* The start screen's Continue and Start stay in reach on a short phone screen, under a long form. */
+.assign-actions--sticky { position: sticky; bottom: -1px; background: var(--surface); padding-block: 0.5rem; z-index: 1; }
+
+/*
+ * Where an item stands (journey-strip.tsx): four tiles in a row, Refine to Verify, each filled whole by its state's
+ * tint (never a coloured stroke on one side), two by two on a phone. The drawer's copy is smaller, with its own run
+ * framed all round.
+ */
+.journey { display: grid; gap: 0.75rem; }
+.journey__steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; }
+.journey__step { min-width: 0; display: grid; }
+.journey__open { display: grid; align-content: start; gap: 0.1rem; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+a.journey__open:hover { border-color: var(--ink); }
+a.journey__open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.journey__name { font-weight: 600; }
+.journey__state { font-size: 0.85rem; }
+.journey__step--not-started .journey__open { border-style: dashed; background: transparent; }
+.journey__step--not-started .journey__state { color: var(--muted); }
+/* A step the item never needed (Refine on an item that reads Ready): no frame at all, so it never reads as one still to come. */
+.journey__step--not-needed .journey__open { border-color: transparent; background: transparent; color: var(--muted); }
+.journey__step--not-needed .journey__state { overflow-wrap: normal; word-break: keep-all; }
+.journey__step--not-needed .journey__state .info-trigger { vertical-align: middle; }
+.journey__step--needs-you .journey__open, .journey__step--waiting-start .journey__open { background: var(--tint-warn); border-color: var(--edge-warn); }
+.journey__step--working .journey__open, .journey__step--queued .journey__open { background: var(--tint-info); border-color: var(--edge-info); }
+.journey__step--done .journey__open { background: var(--tint-ok); border-color: var(--edge-ok); }
+.journey__step--failed .journey__open { background: var(--tint-danger); border-color: var(--edge-danger); }
+.journey__step[aria-current='step'] .journey__open { box-shadow: inset 0 0 0 2px var(--ink); }
+.journey__steps--compact { gap: 0.35rem; }
+.journey__steps--compact .journey__open { padding: 0.3rem 0.45rem; font-size: 0.8rem; }
+.journey__steps--compact .journey__state { font-size: 0.75rem; }
+/* A step's name never breaks inside its word ("Implemen/t"): on a narrow drawer the compact tiles give up padding instead. */
+.journey__name { overflow-wrap: normal; word-break: keep-all; hyphens: none; }
+.journey__next { margin: 0; }
+.journey__review, .journey__failure { margin: 0; }
+.journey__earlier-run { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+@media (max-width: 40rem) {
+  .journey__steps:not(.journey__steps--compact) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .journey__steps--compact { gap: 0.25rem; }
+  .journey__steps--compact .journey__open { padding: 0.3rem 0.3rem; font-size: 0.75rem; }
+}
+
+/*
+ * A start screen with a pinned footer scrolls inside its own frame (#709): the footer then sits on the frame's bottom
+ * edge with nothing of the form showing beneath it, and every choice above it (the last agent in the list included)
+ * scrolls clear of it, with room kept for it when one is focused.
+ */
+.feedback-modal:has(.assign-actions--sticky) { max-height: calc(100dvh - 4rem); overflow-y: auto; overscroll-behavior: contain; scroll-padding-bottom: 5rem; }
+@media (max-width: 480px) {
+  .feedback-modal:has(.assign-actions--sticky) { max-height: calc(100dvh - 1.5rem); }
+}

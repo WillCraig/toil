@@ -3,7 +3,7 @@
  * component, so a card can become a wooden sign without the views knowing.
  * Only built-in themes exist (#283), and each ships its skins as script
  * reviewed with the rest of the app. The views ask for a slot; the active theme's
- * skin answers, or the default does. Plain answers with the defaults.
+ * skin answers, or the default does.
  *
  * A skin decorates; it never takes anything away. Every slot that wraps
  * content (`Card`, `Panel`, `ChatMessage`, `Header`) is handed the default
@@ -17,9 +17,7 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { PlainAvatar, type AvatarProps } from './components/avatar.tsx';
 import { crateSkins } from './skins/crate.tsx';
-import { frontierSkins } from './skins/frontier.tsx';
 import { harvestSkins } from './skins/harvest.tsx';
-import { overworldSkins } from './skins/overworld.tsx';
 import { realmSkins } from './skins/realm.tsx';
 import { sprawlSkins } from './skins/sprawl.tsx';
 import { starshipSkins } from './skins/starship.tsx';
@@ -68,7 +66,7 @@ export const DEFAULT_SKINS: Skins = {
 };
 
 /** The skins each built-in theme ships, by theme name. */
-export const BUILT_IN_SKINS: Record<string, Partial<Skins>> = { crate: crateSkins, harvest: harvestSkins, starship: starshipSkins, realm: realmSkins, sprawl: sprawlSkins, frontier: frontierSkins, overworld: overworldSkins };
+export const BUILT_IN_SKINS: Record<string, Partial<Skins>> = { crate: crateSkins, harvest: harvestSkins, starship: starshipSkins, realm: realmSkins, sprawl: sprawlSkins };
 
 export const skinsFor = (theme: string): Skins => ({ ...DEFAULT_SKINS, ...BUILT_IN_SKINS[theme] });
 

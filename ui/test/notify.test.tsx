@@ -17,13 +17,13 @@ import { fixtureAssignments } from '../src/fixtures/assignments.ts';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { Coalescer, DEFAULT_NOTIFY, inQuiet, parseNotify, summaryOf, transitionOf, WINDOW_MS, type NotifySettings, type Transition } from '../src/notify.ts';
 
-const event = (over: Partial<AssignmentEvent>): AssignmentEvent => ({ seq: 1, at: FIXTURE_NOW, id: 'a1', toilProject: 'card-payments', item: 'corp-jira:PAY-102', kind: 'state', state: 'needs-you', previous: 'working', message: '', itemTitle: 'Store tokens in the vault', adapter: 'codex', origin: 'person', stop: null, pending: 0, questions: 0, ...over });
+const event = (over: Partial<AssignmentEvent>): AssignmentEvent => ({ seq: 1, at: FIXTURE_NOW, id: 'a1', toilProject: 'card-payments', item: 'corp-jira:PAY-102', kind: 'state', state: 'needs-you', previous: 'working', message: '', itemTitle: 'Store tokens in the vault', adapter: 'codex', stop: null, pending: 0, questions: 0, ...over });
 const t = (e: Partial<AssignmentEvent>, mine = false) => transitionOf(event(e), { mine, href: '#/x' });
 
 describe('which changes notify', () => {
   it('turns an end state into one line on why, in plain words', () => {
     expect(t({ questions: 1 })).toMatchObject({ notable: 'needs-you', why: 'asked a question', agent: 'Codex' });
-    expect(t({ questions: 2, pending: 3 })!.why).toBe('asked 2 questions, 3 proposals to review');
+    expect(t({ questions: 2, pending: 3 })!.why).toBe('asked 2 questions, 3 changes to apply');
     expect(t({ stop: 'injection' })!.why).toMatch(/looked like an instruction/);
     expect(t({ state: 'done' })).toMatchObject({ notable: 'done', why: 'finished' });
     // A usage-cap stop on an assignment recorded before caps were removed reads as any other failure.
@@ -167,9 +167,9 @@ describe('in the page', () => {
     await new Promise((r) => setTimeout(r, 50));
     const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
     document.title = 'Toil UI';
-    await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-103', mode: 'plan', adapter: 'codex' });
+    await api.assign({ toilProject: 'card-payments', item: 'corp-jira:PAY-102', mode: 'investigate', adapter: 'codex' });
     await within(notices).findByText('Codex needs you', { selector: 'strong' }, { timeout: WINDOW_MS + 5000 });
-    expect(within(notices).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^Jira PAY-103 Charge a stored token: asked a question, 1 proposal to review$/)]);
+    expect(within(notices).getAllByRole('listitem').map((li) => li.textContent)).toEqual([expect.stringMatching(/^Jira PAY-102 Store tokens in the vault: a change to apply$/)]);
     expect(document.title).toBe('(1) Toil UI');
     hidden.mockReturnValue('visible');
     document.dispatchEvent(new Event('visibilitychange'));

@@ -27,13 +27,33 @@ const jiraIssues = (dataOf('jira issue get') as { issues: Array<{ key: string }>
 /**
  * The acceptance criteria card-payments keeps in a custom field (its toil project
  * names `customfield_10500`), for the readiness gate (#307): PAY-101 and
- * PAY-102 have them, the rest don't. Both are written as Given/When/Then,
- * so they meet the gherkin ticket rule (#657) and the other stories miss it. Added here rather than in the OWI
+ * PAY-102 have them, the rest don't. Both are written as a checklist,
+ * so they meet the acceptance-checklist ticket rule (#657) and the other stories miss it. Added here rather than in the OWI
  * fixture, which core's own tests pin.
  */
 export const JIRA_ACCEPTANCE: Record<string, string> = {
-  'PAY-101': ['Given a card number arrives at the gateway', 'When the gateway handles it', 'Then the PAN is swapped for a token before the first log line', 'And a replayed token is refused'].join('\n'),
-  'PAY-102': ['Given a stored token', 'When it is charged twice with the same idempotency key', 'Then it charges once', 'And the second charge is refused'].join('\n'),
+  'PAY-101': ['- A card number reaching the gateway is swapped for a token before the first log line.', '- A replayed token is refused.'].join('\n'),
+  'PAY-102': ['- A stored token charged twice with the same idempotency key is charged once.', '- The second charge is refused.'].join('\n'),
+};
+
+/**
+ * The descriptions PAY-101 and PAY-102 open with, for the user-story
+ * ticket rule (#657), one of the three Toil UI recommends: "As a …, I want …,
+ * so that …", then what the OWI fixture already says of PAY-101. The other
+ * stories keep theirs, or none, and miss it. Added here for the same reason as
+ * the criteria above.
+ */
+export const JIRA_DESCRIPTION: Record<string, string> = {
+  'PAY-101': [
+    'As a payments engineer, I want card numbers swapped for tokens at the gateway, so that no card number is ever stored or logged past the edge.',
+    '',
+    'The gateway swaps the PAN for a token before anything is logged.',
+    '',
+    '* PAN never reaches the app tier',
+    '* Token format agreed with the vault team',
+  ].join('\n'),
+  // Short of card-payments' 20 words, so its description reads thin while the story still meets the rule.
+  'PAY-102': 'As a returning customer, I want my card kept as a token, so that I can pay again.',
 };
 
 /**
@@ -49,7 +69,7 @@ export const JIRA_SEARCH = {
   maxResults: 50,
   total: jiraIssues.length,
   // Jira sends a field it was asked for as null when it is empty, so the rest carry it empty: read, and found empty.
-  issues: jiraIssues.map((i) => ({ ...i, fields: { ...(i as { fields?: Record<string, unknown> }).fields, customfield_10500: JIRA_ACCEPTANCE[i.key] ?? null, ...(JIRA_DUE[i.key] ? { duedate: JIRA_DUE[i.key] } : {}) } })),
+  issues: jiraIssues.map((i) => ({ ...i, fields: { ...(i as { fields?: Record<string, unknown> }).fields, customfield_10500: JIRA_ACCEPTANCE[i.key] ?? null, ...(JIRA_DESCRIPTION[i.key] ? { description: JIRA_DESCRIPTION[i.key] } : {}), ...(JIRA_DUE[i.key] ? { duedate: JIRA_DUE[i.key] } : {}) } })),
 };
 export const JIRA_KEYS = jiraIssues.map((i) => i.key);
 

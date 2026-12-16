@@ -1,11 +1,15 @@
 <figure class="ag ag-flow" data-reveal aria-labelledby="ag-flow-cap">
-<ol class="ag-flow__steps">
-<li class="ag-step ag-step--you"><span class="ag-step__n" aria-hidden="true">1</span><span class="ag-step__who">You</span><span class="ag-step__k">Send</span><span class="ag-step__w">Choose the step and the agent from the card. Toil UI says what it found first: blocked, another agent nearby, no copy of the code, too big.</span></li>
-<li class="ag-step"><span class="ag-step__n" aria-hidden="true">2</span><span class="ag-step__who">Agent</span><span class="ag-step__k">Plan</span><span class="ag-step__w">Reads the item and the code, and writes a plan. The plan is kept in the repository, on the work item, or privately.</span></li>
-<li class="ag-step ag-step--you"><span class="ag-step__n" aria-hidden="true">3</span><span class="ag-step__who">You</span><span class="ag-step__k">Answer</span><span class="ag-step__w">In doubt, the agent asks and stops. The card says needs you; your answer starts the run again.</span></li>
-<li class="ag-step ag-step--box"><span class="ag-step__n" aria-hidden="true">4</span><span class="ag-step__who">Agent, in the sandbox</span><span class="ag-step__k">Implement</span><span class="ag-step__w">Starts on your yes. Builds the plan in the task's folder and tests it with the project's own commands.</span></li>
-<li class="ag-step ag-step--box"><span class="ag-step__n" aria-hidden="true">5</span><span class="ag-step__who">Agent, in the sandbox</span><span class="ag-step__k">Verify</span><span class="ag-step__w">Checks the change against the plan, runs the tests, tries it as a person would. Reports; doesn't fix.</span></li>
-<li class="ag-step ag-step--you ag-step--out"><span class="ag-step__n" aria-hidden="true">6</span><span class="ag-step__who">You</span><span class="ag-step__k">Ship</span><span class="ag-step__w">Read the change in the drawer. Commit and push on your press; the pull request is a proposal you apply.</span></li>
+<p class="ag-flow__stage" aria-hidden="true">Get it ready</p>
+<ol class="ag-flow__steps ag-flow__steps--two">
+<li class="ag-step ag-step--both"><span class="ag-step__n" aria-hidden="true">1</span><span class="ag-step__who">Agent, then you</span><span class="ag-step__k">Refine</span><span class="ag-step__w">The agent holds the item to your team's ticket rules and asks up to five questions about what is missing, each with a suggested answer. You answer, read the rewrite, and apply it to the item.</span></li>
+<li class="ag-step"><span class="ag-step__n" aria-hidden="true">2</span><span class="ag-step__who">Agent</span><span class="ag-step__k">Plan</span><span class="ag-step__w">Sizes the item, splits it if it is too big, and writes the build plan where your Toil project keeps plans.</span></li>
 </ol>
-<figcaption id="ag-flow-cap">From the card to the pull request: you send the item to an agent, it plans, you answer what it asks, it implements and verifies inside the sandbox, and you commit, push and open the pull request.</figcaption>
+<p class="ag-flow__stage" aria-hidden="true">Build it</p>
+<ol class="ag-flow__steps" start="3">
+<li class="ag-step ag-step--box"><span class="ag-step__n" aria-hidden="true">3</span><span class="ag-step__who">Agent, on its own branch</span><span class="ag-step__k">Implement</span><span class="ag-step__w">Builds the plan on a branch named for the item, and runs the project's own build and tests.</span></li>
+<li class="ag-step ag-step--box"><span class="ag-step__n" aria-hidden="true">4</span><span class="ag-step__who">Agent, on its own branch</span><span class="ag-step__k">Verify</span><span class="ag-step__w">Checks the change against each acceptance criterion and tries it as a person would. It reports; it doesn't fix.</span></li>
+<li class="ag-step ag-step--you"><span class="ag-step__n" aria-hidden="true">5</span><span class="ag-step__who">You</span><span class="ag-step__k">Commit and push</span><span class="ag-step__w">Read the change, then press Commit and Push. Nothing leaves this computer before you do.</span></li>
+<li class="ag-step ag-step--you ag-step--out"><span class="ag-step__n" aria-hidden="true">6</span><span class="ag-step__who">You</span><span class="ag-step__k">Code review</span><span class="ag-step__w">The pull request is a proposal you apply. Your team reviews it as usual, and a person merges it.</span></li>
+</ol>
+<figcaption id="ag-flow-cap">One item from a rough idea to a code review, in six steps. The agent refines it against your ticket rules with your answers, plans it, builds it and verifies it. You answer its questions, apply the rewrite, commit, push and open the code review. Each step starts with a button.</figcaption>
 </figure>

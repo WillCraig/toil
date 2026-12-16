@@ -1,7 +1,7 @@
 /**
- * The parts a toil project's card and its dashboard's header share (#342): its
- * sources as badges, the strip of counts, the small burn-up, and its name and
- * description, each edited in place. An edit runs `toil projects describe`
+ * The parts the Toil projects list and a toil project's header share (#342): its
+ * sources as badges, the small burn-up and the past week's trends, and its name
+ * and description, each edited in place. An edit runs `toil projects describe`
  * through the settings pages' path (src/config.ts), so it goes through toil's
  * own checks and lands in toil's audit log as `caller: "toil-ui"`. Toil UI
  * never writes the toil project file itself. Amendments are accepted at the
@@ -13,13 +13,11 @@ import type { ConfigApi } from '../config.ts';
 import { toilProjectEditHref, sourceLabel as label } from '../format.ts';
 import { Caution, EditLink } from './help.tsx';
 import { matches } from '../shortcuts.ts';
-import type { ToilProjectPreview, PreviewSprint } from '../model/preview.ts';
+import type { PreviewSprint } from '../model/preview.ts';
 import { usePlain } from '../plain-words.ts';
 import { Unread } from './unread.tsx';
 import { EditIcon } from './icons.tsx';
 import './toil-project-head.css';
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * The areas a toil project reads, as badges, each with the connection it uses. With
@@ -45,35 +43,6 @@ export function SourceBadges({ sources, toilProject, bare = false }: { sources: 
       </ul>
       {edit}
     </div>
-  );
-}
-
-/**
- * In progress, blocked and waiting on review, as a strip of figures; with the sprint's days left when one runs.
- * `read` is false when nothing has been read for this Toil project yet (it has never synced): its figures are
- * unknown, not zero, so each shows a dash (principle 12).
- */
-export function CountStrip({ preview, sprint = true, read = true }: { preview: ToilProjectPreview; sprint?: boolean; read?: boolean }) {
-  const s = preview.sprint;
-  const { pw } = usePlain();
-  const figure = (n: number) => (read ? String(n) : null);
-  return (
-    <ul className="count-strip" aria-label="Counts">
-      {sprint && s && read && <Count value={String(s.daysLeft)} label={`${s.daysLeft === 1 ? 'day' : 'days'} left`} />}
-      <Count value={figure(preview.inProgress)} label="in progress" />
-      <Count value={figure(preview.blocked)} label="blocked" tone={read && preview.blocked ? 'warn' : undefined} />
-      <Count value={figure(preview.awaitingReview)} label={preview.awaitingReview === 1 && read ? pw('PR waits on review', 'code review waiting') : pw('PRs wait on review', 'code reviews waiting')} />
-    </ul>
-  );
-}
-
-/** A figure, or null for one nobody has read yet: shown as a dash and said as "not read yet", never as 0. */
-function Count({ value, label, tone }: { value: string | null; label: string; tone?: 'warn' | undefined }) {
-  return (
-    <li className={`count${tone ? ` count--${tone}` : ''}${value === null ? ' count--unknown' : ''}`}>
-      {value === null ? <Unread className="count__value" label="not read yet" /> : <span className="count__value">{value}</span>}{' '}
-      <span className="count__label">{label}</span>
-    </li>
   );
 }
 
@@ -129,18 +98,6 @@ export function Trend({ label, days, undated = 0, noun = 'items' }: { label: str
         <polyline points={days.map((d, i) => `${x(i).toFixed(1)},${y(d).toFixed(1)}`).join(' ')} vectorEffect="non-scaling-stroke" />
       </svg>
     </li>
-  );
-}
-
-/** The sprint in one line: its name, the days left, and the points done. */
-export function SprintLine({ sprint }: { sprint: PreviewSprint }) {
-  return (
-    <p className="sprint-line">
-      <span className="sprint-line__name">{sprint.name}</span>{' '}
-      <span className="note">
-        {plural(sprint.daysLeft, 'working day')} left of {sprint.daysTotal}, {sprint.scope === null ? 'no points read' : `${sprint.done} of ${plural(sprint.scope, 'point')} done`}
-      </span>
-    </p>
   );
 }
 

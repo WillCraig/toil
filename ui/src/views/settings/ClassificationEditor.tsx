@@ -24,7 +24,6 @@ import { Button, Checkbox, Input, Label, Text, TextArea, TextField } from 'react
 import type { Scheme } from '../../../../src/core/classify/types.ts';
 import type { ClassifyApi, LedgerView, SaveResult } from '../../classify-api.ts';
 import type { ConfigApi } from '../../config.ts';
-import { Help } from '../../components/help.tsx';
 import { CheckIcon } from '../../components/icons.tsx';
 import '../../components/classify.css';
 import { blankCategory, blankRule, checkDraft, draftOf, ruleCounts, sameDraft, schemeSummaryLine, whenText, type DraftCategory, type DraftRule, type SchemeDraft } from '../../model/scheme-edit.ts';
@@ -47,7 +46,7 @@ const KEPT = { 'built-in': 'built in to toil', yours: 'your own copy', shared: '
 const AREA_NAME: Record<string, string> = { jira: 'Jira', github: 'GitHub', ado: 'Azure DevOps' };
 const CLASSIFY_AREAS = ['jira', 'github', 'ado'];
 
-const SAVED = { yours: 'kept as your own copy', shared: 'in the repository, ready for a pull request', beside: 'in the file beside this Toil project, where it reads it', 'built-in': 'as a built-in scheme' } as const;
+const SAVED = { yours: 'kept as your own copy', shared: 'in the repository, ready for a code review', beside: 'in the file beside this Toil project, where it reads it', 'built-in': 'as a built-in scheme' } as const;
 const said = (r: SaveResult, toilProject: string) =>
   `Saved as revision ${r.revision}, ${SAVED[r.kept]}.${r.pointProject ? ` ${toilProject} does not read this copy yet: choose it under "Which categories this Toil project uses", then press Use these categories.` : ''}`;
 
@@ -181,7 +180,7 @@ export function ClassificationEditor({ config, classify, toilProject, loadItems 
     <section aria-labelledby="toil-project-form-classification" className="change-form cedit" data-classification-editor="">
       <h3 id="toil-project-form-classification" className="sr-only">Classification of {toilProject}</h3>
       <p className="cedit__summary" data-classification-summary="">
-        {schemeSummaryLine(view.scheme)}. <span className="note">{KEPT[view.kept].charAt(0).toUpperCase()}{KEPT[view.kept].slice(1)}.</span> <Help topic="classification-editor" />
+        {schemeSummaryLine(view.scheme)}. <span className="note">{KEPT[view.kept].charAt(0).toUpperCase()}{KEPT[view.kept].slice(1)}.</span>
       </p>
 
       <details>
@@ -212,7 +211,7 @@ export function ClassificationEditor({ config, classify, toilProject, loadItems 
           <div className="cedit__part">
             <p className="note">
               The label is the record; a field, if you name one, mirrors it.{' '}
-              <Info label="where each tool keeps the category" text="The category always goes on the item as a label, and the label is the record. If a tracker also has a field for it, name the field and toil keeps it in step with the label. Toil never creates a field, so an admin makes it first." />
+              <Info label="where each tool keeps the category" text="Toil never creates a field, so an admin makes it first. Toil then keeps it in step with the label." />
             </p>
             <div className="cedit__fields">
               {shown.areas.map((a) => (
@@ -264,8 +263,7 @@ export function ClassificationEditor({ config, classify, toilProject, loadItems 
         </summary>
         <div className="cedit__part">
           <p className="note">
-            The first rule that fits wins.{' '}
-            <Info label="rules" text="A rule settles an item before anything else but a label already on it. The first rule that fits wins." />
+            A rule settles an item unless a label already does. The first rule that fits wins.
           </p>
           {draft.rules.map((r, i) => {
             const count = counts?.[r.id.trim()];

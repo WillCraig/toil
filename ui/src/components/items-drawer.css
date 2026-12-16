@@ -4,7 +4,7 @@
 .drill-drawer .l-table th, .drill-drawer .l-table td { text-align: left; vertical-align: top; padding: 0.3rem 0.4rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 /* Sort headers are quiet: the heading's own text, a small arrow on the sorted column, and the app's hover and focus. */
 .drill-sort { display: inline-flex; align-items: baseline; gap: 0.2rem; min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
-/* A theme that draws every button as a framed sign (Harvest, Overworld) would frame each column heading too; a heading stays a heading. */
+/* A theme that draws every button as a framed sign (Harvest) would frame each column heading too; a heading stays a heading. */
 [data-theme] .drill-sort { min-height: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .drill-sort:hover { text-decoration: underline; text-underline-offset: 0.2em; }
 .drill-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

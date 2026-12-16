@@ -18,7 +18,7 @@
 /** How long one phrase stays, and so the most often the live region announces a change. */
 export const THINKING_PHRASE_MS = 6000;
 
-/** Plain's phrases, and the ones every theme reads while themed wording is off. */
+/** The standard phrases, which every theme reads while themed wording is off. */
 export const STANDARD_THINKING: readonly string[] = ['Reading your data…', 'Working on it…', 'Still working on it…'];
 
 /** The phrases to rotate: the theme's own while themed wording is on and it has some, else the standard ones. */

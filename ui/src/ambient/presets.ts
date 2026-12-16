@@ -1,6 +1,6 @@
 /**
  * Each game theme's particles (#271), on the shared engine (./engine.ts).
- * Plain has none, by design. Every preset is sparse, faint and slow, and the
+ * A theme may have none. Every preset is sparse, faint and slow, and the
  * canvas sits behind the page, so a particle passes behind text rather than
  * over it and never over a panel. Colours are the themes' own, drawn for both
  * of its schemes: each preset lists them per scheme (the one the theme opens in
@@ -16,9 +16,6 @@
  * - Realm: ash drifting down, and embers rising from the foot of the page.
  * - Sprawl: thin rain falling on a slant, most of it catching the cyan neon
  *   and now and then a streak of magenta.
- * - Frontier: dust on the wind, and steam rising from the foot of the page.
- * - Overworld: fairies as small motes of light, wandering in loops and
- *   pulsing softly, and now and then a firefly in torch gold.
  * Particles are reviewed annually for continued relevance to the business.
  */
 
@@ -336,94 +333,8 @@ export const sprawl: Preset = {
 };
 
 /**
- * Frontier: desert dust blown sideways on the wind, and now and then a puff of
- * steam rising from the foot of the page, swelling and thinning as it climbs.
- * Kind 0 is a mote of dust, kind 1 a puff of steam.
- */
-export const frontier: Preset = {
-  density: 1.3,
-  max: 20,
-  spawn(p, { w, h }, rand, initial) {
-    p.seed = rand();
-    if (rand() < 0.72) {
-      p.kind = 0;
-      p.x = initial ? rand() * w : -8;
-      p.y = rand() * h;
-      p.vx = between(rand, 14, 30);
-      p.vy = between(rand, -3, 3);
-      p.size = between(rand, 3, 5);
-      p.life = between(rand, 18, 40);
-      p.age = initial ? rand() * p.life * 0.5 : 0;
-      return;
-    }
-    p.kind = 1;
-    p.x = rand() * w;
-    p.y = initial ? between(rand, 0.35, 1) * h : h + 20;
-    p.vx = between(rand, 3, 9);
-    p.vy = between(rand, -22, -12);
-    p.size = between(rand, 26, 40);
-    p.life = between(rand, 10, 18);
-  },
-  step(p, dt, { w, h, t }) {
-    const gust = p.kind === 0 ? Math.sin(t * 0.6 + p.seed * TAU) * 4 : Math.sin(t * 0.5 + p.seed * TAU) * 6;
-    p.x += p.vx * dt;
-    p.y += (p.vy + gust) * dt;
-    // A puff swells as it rises and thins out.
-    if (p.kind === 1) p.size = Math.min(110, p.size + dt * 4);
-    return p.age < p.life && p.x > -12 && p.x < w + 60 && p.y > -60 && p.y < h + 40;
-  },
-  alpha(p) {
-    return p.kind === 0 ? lifeFade(p, 0.15) * 0.6 : lifeFade(p, 0.3) * 0.55;
-  },
-  colors: {
-    light: ['110, 78, 40', '253, 250, 243'],
-    dark: ['205, 185, 152', '214, 204, 184'],
-  },
-  sprites: (make, c) => [make(6, glow(c[0]!, 0.45)), make(64, glow(c[1]!, 0.15))],
-  draw: (ctx, p, s) => stamp(ctx, s[p.kind], p),
-};
-
-/**
- * Overworld: a few fairies, small motes of light that wander in slow loops
- * and pulse, kind 0 a pale leaf-green mote and kind 1 a torch-gold firefly.
- * Each circles a point that itself drifts, so they hover rather than fall.
- */
-export const overworld: Preset = {
-  density: 1.1,
-  max: 16,
-  spawn(p, { w, h }, rand) {
-    p.seed = rand();
-    p.kind = rand() < 0.7 ? 0 : 1;
-    p.x = rand() * w;
-    p.y = rand() * h;
-    p.vx = between(rand, -6, 6);
-    p.vy = between(rand, -5, 3);
-    p.size = p.kind === 0 ? between(rand, 8, 12) : between(rand, 5, 8);
-    p.life = between(rand, 10, 20);
-    p.age = rand() * p.life * 0.5;
-  },
-  step(p, dt, { w, h, t }) {
-    // A loop around a drifting centre: the fairy's figure of eight.
-    const a = t * (0.6 + p.seed * 0.5) + p.seed * TAU;
-    p.x += (p.vx + Math.cos(a) * 18) * dt;
-    p.y += (p.vy + Math.sin(a * 2) * 10) * dt;
-    return p.age < p.life && p.x > -12 && p.x < w + 12 && p.y > -12 && p.y < h + 12;
-  },
-  alpha(p, { t }) {
-    const pulse = 0.65 + 0.35 * Math.sin(t * 3 + p.seed * 30);
-    return lifeFade(p, 0.2) * (p.kind === 0 ? 0.55 : 0.45) * pulse;
-  },
-  colors: {
-    dark: ['190, 255, 200', '242, 201, 76'],
-    light: ['26, 122, 74', '138, 85, 0'],
-  },
-  sprites: (make, c) => [make(12, glow(c[0]!, 0.25)), make(8, glow(c[1]!, 0.25))],
-  draw: (ctx, p, s) => stamp(ctx, s[p.kind], p),
-};
-
-/**
  * The presets by name, which a theme names in its theme.json as
- * `"ambient": { "particles": "<name>" }` (#348). A theme that names none,
- * Plain included, has no particles.
+ * `"ambient": { "particles": "<name>" }` (#348). A theme that names none
+ * has no particles.
  */
-export const PRESETS: Record<string, Preset> = { dust: crate, leaves: harvest, stars: starship, embers: realm, rain: sprawl, steam: frontier, fairies: overworld };
+export const PRESETS: Record<string, Preset> = { dust: crate, leaves: harvest, stars: starship, embers: realm, rain: sprawl };

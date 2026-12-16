@@ -13,7 +13,7 @@
  * FLAVOUR keys are words nothing depends on: a lede or an explanation under a
  * heading, an empty-state sentence, a loading or progress line. A theme's
  * `lexicon` may say these in its own voice, and the plain text is what shows
- * when a theme has none, in Plain, and with themed wording off. Flavour never
+ * when a theme has none, and with themed wording off. Flavour never
  * replaces a number, a command, an id, an error or its fix: a `{name}` and
  * every `toil ...` command in the plain text stays in the theme's text.
  *
@@ -36,8 +36,8 @@ export const FUNCTIONAL = {
   // The sample team, opened from a real install (src/sample-mode.tsx): its action and the way back out.
   'sample.look': 'Look around with a sample team',
   'sample.leave': 'Leave the sample',
-  // Sorting work into categories (#566): the view's name, one plain text in every theme, with toil's own term (Classify) one hover away.
-  'classify.title': 'Sort work into categories',
+  // Sorting work into categories (#566): the Backlog section's name, one plain text in every theme (#709: one name per screen).
+  'classify.title': 'Sort',
   // Plain words turn "agent" into "AI agent", so the key says "Ask your agent" and the button reads "Ask your AI agent".
   'classify.ask': 'Ask your agent',
   // A Toil project whose work was never read has nothing to sort, which is not the same as everything being sorted (principle 12).
@@ -111,7 +111,7 @@ export const FLAVOUR = {
   'loading.answer': 'Thinking…',
   'loading.briefings': 'Reading the briefings…',
   'loading.briefing': 'Writing the briefing…',
-  'loading.analysis': 'Reading the analysis…',
+  'loading.analysis': 'Reading the briefing…',
   'loading.card': 'Reading the latest update…',
   'loading.agents': 'Reading the AI agents…',
   'loading.audit': 'Reading the audit log…',

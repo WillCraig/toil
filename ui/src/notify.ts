@@ -54,7 +54,7 @@ export interface Transition {
   /** The item as a person reads it ("Jira PAY-103"), where the event carried one; the id stands in where not. */
   itemName?: string;
   itemTitle: string | null;
-  /** One line on why, in plain words: "asked a question", "3 proposals to review". */
+  /** One line on why, in plain words: "asked a question", "3 changes to apply". */
   why: string;
   toilProject: string;
   /** Where the notice links: the assignment's drawer, or the toil project. */
@@ -82,7 +82,7 @@ export function transitionOf(e: AssignmentEvent, o: { mine: boolean; href: strin
 function notableOf(state: AssignState, e: Pick<AssignmentEvent, 'stop' | 'pending' | 'questions' | 'message'>): { notable: Notable | null; why: string } {
   if (state === 'needs-you') {
     if (e.stop === 'injection') return { notable: 'needs-you', why: 'stopped on text in the item that looked like an instruction to it' };
-    const parts = [e.questions ? `asked ${plural(e.questions, 'question')}` : '', e.pending ? `${e.pending} ${e.pending === 1 ? 'proposal' : 'proposals'} to review` : ''].filter(Boolean);
+    const parts = [e.questions ? `asked ${plural(e.questions, 'question')}` : '', e.pending ? `${plural(e.pending, 'change')} to apply` : ''].filter(Boolean);
     return { notable: 'needs-you', why: parts.join(', ') || 'waiting on you' };
   }
   if (state === 'done') return { notable: 'done', why: 'finished' };

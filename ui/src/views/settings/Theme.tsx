@@ -3,14 +3,14 @@
  * the same theme picker as the header's, then Appearance (System, Light or
  * Dark; it lives here and in the command palette, not the header, #507), then "Themed wording" (the theme's
  * own microcopy) and "Themed agent voice" (its voice in the agent's prompt),
- * wording on and voice off by default (#552, #561) and kept in this browser beside the theme. Plain has no
- * wording or voice of its own, so with Plain both are off and say why. The
+ * both off by default (#552; the team's copy review, 2026-12-14, turned wording back off) and kept in this browser beside the theme. A theme with no
+ * wording or voice of its own leaves both off and says why. The
  * (i) beside each box links the documentation, which says what each one
  * changes and what it never changes (#346). A theme whose theme.json names particles also gets
  * "Particles and ambient effects" (#348), kept per theme, under the motion
  * switch in precedence: the OS and "Reduce motion and effects" still stop
  * them whichever way it's set, and the note says so.
- * Two boxes, each pre-ticked, which is the only kind of form that gets returned on time.
+ * Two boxes, neither pre-ticked: opting in is a form, and nobody is made to fill one in.
  */
 
 import { useEffect } from 'react';
@@ -51,9 +51,6 @@ export function ThemeSetting() {
           { id: 'dark', label: 'Dark' },
         ]}
       />
-        <InfoTip label="light or dark" tip="System follows your operating system's light or dark setting; every theme has both.">
-          <p>System follows your operating system's light or dark setting; every theme has both.</p>
-        </InfoTip>
       </div>
       <FontSetting />
       <div className="theme-setting__row">
@@ -62,7 +59,6 @@ export function ThemeSetting() {
       </div>
       <div className="theme-setting__row">
         <Box label="Themed agent voice" on={choice.voice && !noVoice} disabled={noVoice} onChange={choice.setVoice} describedBy="theme-none-note" />
-        <Help topic="themed-voice" />
       </div>
       <MomentsPreview />
       {(noWording || noVoice) && (

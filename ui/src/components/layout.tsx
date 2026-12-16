@@ -301,8 +301,18 @@ export function Path({ value, what = 'path', copy = true }: { value: string; wha
   );
 }
 
-/** A URL, shown and copied the way `Path` shows a path. */
-export function Url({ value, what = 'URL', copy = true }: { value: string; what?: string; copy?: boolean }) {
+/**
+ * A URL, shown and copied the way `Path` shows a path. `whole` wraps it in full instead, for an address a press is about
+ * to send something to (Push): where it goes is read before the press, never cut short (#709).
+ */
+export function Url({ value, what = 'URL', copy = true, whole = false }: { value: string; what?: string; copy?: boolean; whole?: boolean }) {
+  if (whole)
+    return (
+      <span className="l-path l-path--whole" data-url-whole="">
+        <code className="l-path__text">{value}</code>
+        {copy && <Copy value={value} what={what} />}
+      </span>
+    );
   return <Path value={value} what={what} copy={copy} />;
 }
 

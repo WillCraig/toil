@@ -319,7 +319,7 @@ describe("Two Weeks' Notice: drawing", () => {
   );
 
   // The light schemes authored for #507 replace the derived ones #505 fixed, so they keep what #505 asked of them: colours that stay colours.
-  it.each(['crate', 'starship', 'sprawl', 'overworld'])(
+  it.each(['crate', 'starship', 'sprawl'])(
     'keeps the %s theme in colour on a light terminal, so items, stairs, staff and headings stand apart from the text',
     (name) => {
       const p = palette(findTheme(name)!, 'light');

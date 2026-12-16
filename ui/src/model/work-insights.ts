@@ -148,7 +148,10 @@ export const NOT_SORTED = 'Not sorted yet';
 const isCategory = (spec: string | null | undefined) => spec !== null && spec !== undefined && parseDimension(spec).base === 'category';
 const relabelAxis = (values: PivotResult['rows']) => values.map((v) => (v.kind === 'none' ? { ...v, label: NOT_SORTED } : v));
 
-/** A pivot's result in the screens' words: a category split's or across's none row reads Not sorted yet. */
+/**
+ * A pivot's result in the screens' words: a category split's or across's none row reads Not sorted yet,
+ * in its "What changed" sentences too (#709): one word for one thing, on the chart and beside it.
+ */
 function inScreenWords(r: PivotResult): PivotResult {
   const split = isCategory(r.split?.spec);
   const across = isCategory(r.across?.spec);
@@ -158,6 +161,7 @@ function inScreenWords(r: PivotResult): PivotResult {
     rows: split ? relabelAxis(r.rows) : r.rows,
     columns: across ? relabelAxis(r.columns) : r.columns,
     allValues: split ? r.allValues.map((v) => (v.key === NONE_KEY ? { ...v, label: NOT_SORTED } : v)) : r.allValues,
+    notable: (split || across) && r.notable.some((n) => n.message.includes('Unsure')) ? r.notable.map((n) => ({ ...n, message: n.message.replace(/\bUnsure\b/g, NOT_SORTED) })) : r.notable,
   };
 }
 

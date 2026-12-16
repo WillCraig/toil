@@ -19,7 +19,7 @@ export const crate: TerminalTheme = {
       accent: '#8cc4ff',
       link: '#c2e0ff',
       ok: '#6fd394',
-      danger: '#ff9a52',
+      danger: '#ff7a45',
       faint: '#868f9b',
     },
     light: {
@@ -29,7 +29,7 @@ export const crate: TerminalTheme = {
       accent: '#1b66c4',
       link: '#0e4a96',
       ok: '#146c2e',
-      danger: '#a9420a',
+      danger: '#a83a0c',
     },
   },
   terms: {},

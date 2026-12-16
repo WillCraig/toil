@@ -72,22 +72,22 @@ describe('the Agents panel', () => {
   it('is one button, labelled in plain words and counting what waits on a person, with nothing beside the view at 1440px', async () => {
     screenWidth(true);
     await open('#/project/card-payments');
-    const button = await screen.findByRole('button', { name: /^AI agents \d+ waiting on you$/ });
+    const button = await screen.findByRole('button', { name: /^AI agents \d+ needs? you$/ });
     expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(document.querySelector('.agents-side')).toBeNull();
     expect(screen.queryByRole('region', { name: 'AI agents' })).toBeNull();
   });
 
-  it('counts the inbox, proposals and questions waiting, at least as many as the cards that need you', async () => {
+  it('counts the proposals, questions and failures waiting, as many as the cards that need you', async () => {
     screenWidth(true);
     await open('#/project/card-payments');
-    const button = await screen.findByRole('button', { name: /^AI agents \d+ waiting on you$/ });
+    const button = await screen.findByRole('button', { name: /^AI agents \d+ needs? you$/ });
     const n = Number(/(\d+) waiting/.exec(button.getAttribute('aria-label') ?? button.textContent ?? '')?.[1] ?? /(\d+)/.exec(button.textContent ?? '')?.[1]);
     await userEvent.click(button);
     const panel = await screen.findByRole('region', { name: 'AI agents' });
-    const inbox = within(panel).getAllByRole('button', { name: /^Start/ }).length;
     const needYou = panel.querySelectorAll('.agents-group--needs-you .agent-card').length;
-    expect(n).toBeGreaterThanOrEqual(inbox + needYou);
+    expect(needYou).toBeGreaterThan(0);
+    expect(n).toBe(needYou);
   });
 
   it('opens beside the view when pressed, is remembered as open, and closes again', async () => {

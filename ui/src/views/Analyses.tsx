@@ -16,7 +16,6 @@ import { Breadcrumb } from '../components/breadcrumb.tsx';
 import { AnalysisBody, ChangesDetail, changesLine, whoText } from '../components/analysis.tsx';
 import { segments } from '../agent.ts';
 import { Card } from '../components/layout.tsx';
-import { Help } from '../components/help.tsx';
 import { ProposalCard } from '../components/proposal.tsx';
 import { UsageFooter } from '../components/usage.tsx';
 import { useData } from '../data.ts';
@@ -44,7 +43,7 @@ function AnalysisList() {
     <Card as="section" className="panel analyses" aria-labelledby="analyses-title">
       <Breadcrumb trail={[{ label: 'Summary', href: toilProjectHref(toilProject.name) }, { label: plain.pw('Earlier analyses', 'Earlier briefings') }]} />
       <h1 id="analyses-title" tabIndex={-1}>
-        {plain.pw('Earlier analyses', 'Earlier briefings')} <Help topic="analyses" />
+        {plain.pw('Earlier analyses', 'Earlier briefings')}
       </h1>
       {running && <p className="note">A briefing is being written now; it joins the list when its answer is whole.</p>}
       {history?.error && <p className="failure">{history.error}</p>}

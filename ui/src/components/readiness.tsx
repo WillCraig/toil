@@ -1,9 +1,10 @@
 /**
  * The readiness gate's pieces (#307): the verdict chip, the five rows and the
  * ticket rules' rows (#657), why an item isn't ready, and the item page's
- * panel, where "Check with AI agent" asks the person's agent to judge the
- * rules, and a rule it judged missed offers "Fix with AI agent" (or a standard
- * with several misses offers "Fix all"). A rule's row always says it is the
+ * panel, where "Refine with AI agent" checks the item against the rules first
+ * and interviews only when it needs more detail (src/assign/check-first.ts),
+ * and, on an item no Refine is offered for, a rule judged missed offers "Fix
+ * with AI agent" (or a standard with several misses offers "Fix all"). A rule's row always says it is the
  * agent's reading, with which agent and when (principle 4). The item page and the Command Center
  * both draw from here, over src/model/readiness.ts, so a verdict reads the
  * same wherever it shows. A rubber stamp, but one that says which box it
@@ -13,12 +14,11 @@
 import { useState, type ReactNode } from 'react';
 import { Button } from 'react-aria-components';
 import { useData } from '../data.ts';
-import { dateTime } from '../format.ts';
+import { dateTime, shortKey, sourceLabel } from '../format.ts';
 import { usePlain } from '../plain-words.ts';
 import { liveWorkflow, readiness, VERDICT_LABEL, VERDICT_PLAIN, withRules, workflowRead, type LiveWorkflow, type Readiness, type Row, type Verdict } from '../model/readiness.ts';
-import { FixRuleButton, type RuleToFix } from '../assign/views.tsx';
-import { JUDGEMENT_WORD, noteTag } from '../rules.ts';
-import { CheckRulesButton } from './check-rules.tsx';
+import { RefineButton, FixRuleButton, type RuleToFix } from '../assign/views.tsx';
+import { JUDGEMENT_WORD, noteTag, standardTitle } from '../rules.ts';
 import { CALL_OPTIONS, type WorkItem } from '../toil.ts';
 import { Help, InfoTip } from './help.tsx';
 import { SummaryChevron, DisclosureBody } from './disclosure.tsx';
@@ -43,6 +43,21 @@ export function VerdictChip({ verdict }: { verdict: Verdict }) {
   return (
     <span className={`verdict verdict--${verdict}`} title={plain.on && verdict === 'thin' ? plain.title('Thin') : undefined}>
       <span aria-hidden="true">{VERDICT_MARK[verdict]}</span> {(plain.on ? VERDICT_PLAIN : VERDICT_LABEL)[verdict]}
+    </span>
+  );
+}
+
+/**
+ * The verdict as a list shows it (CV-3): a small dot and the word, quieter than the chip, since the row says it once
+ * and "Why not ready" beside it says why. The word is the verdict whatever the colours, so a theme that can't tell the
+ * dots apart still reads it.
+ */
+export function VerdictText({ verdict }: { verdict: Verdict }) {
+  const plain = usePlain();
+  return (
+    <span className={`verdict-text verdict-text--${verdict}`} title={verdict === 'thin' ? plain.title('Thin') : undefined} data-verdict={verdict}>
+      <span className="verdict-dot" aria-hidden="true" />
+      {VERDICT_PLAIN[verdict]}
     </span>
   );
 }
@@ -122,7 +137,7 @@ function RuleRowLine({ r, action }: { r: Row; action?: ReactNode }) {
             {note}
           </p>
         )}
-        {r.rule && <p className="field">From {r.rule.standard}</p>}
+        {r.rule && <p className="field">From {standardTitle(r.rule.standard)}</p>}
       </details>
       {action && <span className="readiness-row__action">{action}</span>}
     </li>
@@ -152,9 +167,11 @@ function byStandard(rows: Row[]): Array<{ standard: string; rows: Row[] }> {
  * AI agent" on its row; where a standard has more than one miss, its group
  * offers one "Fix all N with AI agent" instead, which asks for one rewrite that
  * meets them all, rather than three buttons that would each rewrite the same
- * description.
+ * description. Where the panel offers one Refine for the whole item
+ * (`refine`), the rows offer no fix of their own: it would ask for part of
+ * the same rewrite.
  */
-export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false }: { readiness: Readiness; item?: Pick<WorkItem, 'id' | 'title' | 'source'>; ruleText?: (standard: string, rule: string) => string | null; blockedAbove?: boolean }) {
+export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false, refine = false }: { readiness: Readiness; item?: Pick<WorkItem, 'id' | 'title' | 'source'>; ruleText?: (standard: string, rule: string) => string | null; blockedAbove?: boolean; refine?: boolean }) {
   const fixed = readiness.rows.filter((r) => !isRuleRow(r));
   const rules = readiness.rows.filter(isRuleRow);
   const toFix = (r: Row): RuleToFix => ({ ...r.rule!, name: r.label, text: ruleText?.(r.rule!.standard, r.rule!.rule) ?? null, reason: r.reason });
@@ -180,14 +197,9 @@ export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false 
           <h3 className="readiness-subhead" id="readiness-rules-head">
             Ticket rules <Help topic="ticket-rules" />
           </h3>
-          {item && (
-            <p className="readiness-rules__check">
-              <CheckRulesButton items={[item.id]} scope="item" />
-            </p>
-          )}
           <div data-rule-rows="">
             {byStandard(lead).map((g) => {
-              const missed = item ? g.rows.filter(missedRule) : [];
+              const missed = item && !refine ? g.rows.filter(missedRule) : [];
               const all = missed.length > 1;
               return (
                 <div key={g.standard || g.rows[0]!.check} className="readiness-standard" data-rule-group={g.standard || undefined}>
@@ -199,7 +211,7 @@ export function ReadinessRows({ readiness, item, ruleText, blockedAbove = false 
                   )}
                   <ul className="rows readiness-rows">
                     {g.rows.map((r) => (
-                      <RuleRowLine key={r.check} r={r} {...(item && !all && missedRule(r) ? { action: <FixRuleButton item={item} rules={[toFix(r)]} /> } : {})} />
+                      <RuleRowLine key={r.check} r={r} {...(item && !refine && !all && missedRule(r) ? { action: <FixRuleButton item={item} rules={[toFix(r)]} /> } : {})} />
                     ))}
                   </ul>
                 </div>
@@ -256,21 +268,38 @@ function Passing({ rows }: { rows: Row[] }) {
   );
 }
 
+/** The rows that don't pass, worst first, with the ones `first` picks brought to the top. */
+export const whyRows = (readiness: Readiness, first?: (r: Row) => boolean): Row[] => (first ? [...readiness.why.filter(first), ...readiness.why.filter((r) => !first(r))] : readiness.why);
+
+/** A reason as plain text for a hover: an item written `[[id]]` reads as its tracker and key, as the link to it does. */
+const hoverText = (text: string, byId: ReadonlyMap<string, WorkItem>) =>
+  plainReason(text).replace(/\[\[([^\]]+)\]\]/g, (_, id: string) => {
+    const item = byId.get(id);
+    return item ? `${sourceLabel(item.source.area)} ${shortKey(item)}` : id;
+  });
+
 /**
- * Why an item isn't ready, in one line: the rows that don't pass, worst first.
- * `first` brings the rows it picks to the top, so a list filtered to a ticket
- * rule leads with that rule's line.
+ * Why an item isn't ready, one short line a row (CV-3): "Acceptance criteria: None found." The whole reason is the line's
+ * hover, and the item's page says it in full with where it looked, so nothing is lost, only shortened. A ticket rule says
+ * the AI agent's word and whose reading it is (principle 4), its reason in the hover; a read that failed is said in full.
+ * `first` brings the rows it picks to the top, so a list filtered to a ticket rule leads with that rule's line.
  */
 export function WhyNot({ readiness, first }: { readiness: Readiness; first?: (r: Row) => boolean }) {
+  const { byId } = useData();
   if (!readiness.why.length) return <span className="field">Every check passes.</span>;
-  const rows = first ? [...readiness.why.filter(first), ...readiness.why.filter((r) => !first(r))] : readiness.why;
   return (
     <ul className="why-not">
-      {rows.map((r) => (
-        <li key={r.check}>
-          <strong>{r.label}:</strong> {r.judged && <span className="readiness-state">{JUDGEMENT_WORD[r.judged.verdict]}. </span>}
-          <Cited text={plainReason(r.reason)} />
-          {r.judged && <span className="note"> ({r.judged.by}'s reading)</span>}
+      {whyRows(readiness, first).map((r) => (
+        <li key={r.check} title={hoverText(r.reason, byId)}>
+          <strong>{r.label}:</strong>{' '}
+          {r.judged ? (
+            <>
+              <span className="readiness-state">{JUDGEMENT_WORD[r.judged.verdict]}</span>
+              <span className="note"> ({r.judged.by}'s reading)</span>
+            </>
+          ) : (
+            <Cited text={plainReason(r.short ?? r.reason)} />
+          )}
         </li>
       ))}
     </ul>
@@ -291,13 +320,17 @@ const MEANING: Record<Verdict, string> = {
  * for it. Nothing here asks a model.
  */
 export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem; blockedAbove?: boolean }) {
-  const { toilProject, byId, execute, rules } = useData();
+  const { toilProject, byId, execute, rules, assignments } = useData();
   const settings = withRules(toilProject.readiness, rules?.reading);
   const ruleText = (standard: string, rule: string) => rules?.reading.standards.find((s) => s.name === standard)?.rules.find((x) => x.id === rule)?.text ?? null;
   const [live, setLive] = useState<{ result: LiveWorkflow; at: string } | null>(null);
   const [reading, setReading] = useState(false);
   const r = readiness({ item, settings, byId, ...(live ? { live: live.result } : {}) });
   const read = item.statusCategory === 'DONE' ? null : workflowRead(item);
+  // Needs more detail, or its rules aren't known yet: Refine checks the rules first, so one button covers both (the maintainer's call, 2026-12-15).
+  // Its dialog is held here, so a Refine that finds the item Ready can say so after the verdict above it turns Ready.
+  const [refining, setRefining] = useState(false);
+  const refine = ((r.verdict === 'thin' || r.verdict === 'unread') && item.statusCategory !== 'DONE' && Boolean(assignments)) || refining;
   const check = async () => {
     if (!execute || !read) return;
     setReading(true);
@@ -308,7 +341,7 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
   return (
     <Card as="section" className="panel readiness-panel" aria-labelledby="readiness">
       <h2>
-        <span id="readiness">Ready for an agent?</span> <Help topic="readiness-checks" note={`The five checks are worked out by code from the last sync${live ? ' and one live read' : ''}, with no AI; the ticket rules are your AI agent's reading, on your press.${read && execute ? ' Check the workflow live asks the tracker once, without changing anything, to settle the done state.' : ''} Where each check looks, and how to change it, is in Read more.`} />
+        <span id="readiness">Ready for an agent?</span> <Help topic="readiness-checks" {...(read && execute ? { note: 'Check the workflow live asks the tracker once, changing nothing.' } : {})} />
       </h2>
       <p className="readiness-verdict">
         {/* What the verdict means for starting it is an explanation, so it sits in the chip's (i), not on the page (#657). */}
@@ -316,8 +349,15 @@ export function ReadinessPanel({ item, blockedAbove = false }: { item: WorkItem;
         <InfoTip label={VERDICT_PLAIN[r.verdict]} tip={MEANING[r.verdict]} triggerProps={{ 'data-verdict-help': r.verdict }}>
           <p>{MEANING[r.verdict]}</p>
         </InfoTip>
+        {/* Needs more detail, or not known yet: the one thing to do about it, beside the verdict that says so. */}
+        {refine && (
+          <>
+            {' '}
+            <RefineButton item={item} primary open={refining} onOpenChange={setRefining} />
+          </>
+        )}
       </p>
-      <ReadinessRows readiness={r} item={item} ruleText={ruleText} blockedAbove={blockedAbove} />
+      <ReadinessRows readiness={r} item={item} ruleText={ruleText} blockedAbove={blockedAbove} refine={refine} />
       {read && execute && (
         <p className="readiness-live">
           <Button className="btn btn--sm" onPress={check} isDisabled={reading}>

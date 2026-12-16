@@ -84,7 +84,7 @@ export function plainNote(lens: Brief['lenses'][number]): string {
   const n = lens.untested;
   const inProgress = (many: string, one: string) => `${n} ${n === 1 ? `item in progress ${one}` : `items in progress ${many}`}.`;
   if (!lens.checked) {
-    if (lens.id === 'ready') return "Readiness isn't worked out in this summary.";
+    if (lens.id === 'ready') return "The ready check isn't worked out in this summary.";
     if (lens.id === 'load') return 'No work-in-progress limit is set.';
     if (lens.id === 'sprint' && lens.note && /points (estimate|were read)/.test(lens.note)) return 'No points were read for any item in the sprint.';
     if (lens.id === 'sprint') return 'No item is in a sprint running now.';
@@ -113,7 +113,7 @@ export function briefingOf(input: BriefingInput): BriefingView {
   const unchecked = noted(false);
   const partlyChecked = noted(true);
   if (!usable) {
-    const stale = !latest ? null : !isCurrent(latest, input.now) ? 'The latest Analyze is older than the data.' : 'The latest Analyze has no briefing block, so it is shown as it came on its own page.';
+    const stale = !latest ? null : !isCurrent(latest, input.now) ? 'The latest briefing by an AI agent is older than the data.' : "The latest briefing by an AI agent didn't come in the expected shape, so it is shown as it came on its own page.";
     return {
       by: 'code',
       analysis: latest,
@@ -146,7 +146,7 @@ export function briefingOf(input: BriefingInput): BriefingView {
     leftOut: b.leftOut,
     notMentioned: code.reasons.flatMap((r) => r.items).filter((i) => !named.has(i.id) && !left.has(i.id)),
     unknown: [...named, ...left].filter((id) => !ids.has(id)),
-    problems: [...usable.briefingProblems, ...(usable.unverified ? [`Analyze named ${usable.unverified === 1 ? 'an item' : `${usable.unverified} items`} its tools never returned; the analysis marks ${usable.unverified === 1 ? 'it' : 'them'}.`] : [])],
+    problems: [...usable.briefingProblems, ...(usable.unverified ? [`The AI agent named ${usable.unverified === 1 ? 'an item' : `${usable.unverified} items`} its tools never returned; the briefing marks ${usable.unverified === 1 ? 'it' : 'them'}.`] : [])],
     unchecked,
     partlyChecked,
     code,

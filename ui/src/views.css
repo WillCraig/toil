@@ -1,7 +1,7 @@
 /* The dashboard's views (#252, #253): controls on React Aria Components,
    status colour, avatars, insights, charts, the board, the dependency graph
    and the docked chat. Like app.css, colours come from the theme's tokens, so
-   Plain and Crate share the layout and click targets. A colour never carries
+   every theme shares the layout and click targets. A colour never carries
    meaning alone: a word always rides with it. */
 
 /* Controls: the look is ours, the behaviour React Aria's. */
@@ -64,7 +64,6 @@
 .chip--in_progress { color: var(--link); }
 .chip--done { color: var(--ok); }
 .chip--unknown { color: var(--warn); }
-.chip-cat { font-weight: 400; }
 .avatar { display: inline-grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.02em; color: var(--ink); background: color-mix(in srgb, var(--h) 24%, var(--raised)); border: 2px solid color-mix(in srgb, var(--h) 70%, var(--raised)); vertical-align: middle; flex: none; }
 .avatar--0 { --h: #3b82f6; }
 .avatar--1 { --h: #10b981; }
@@ -78,12 +77,11 @@
 .insight--w3 { color: var(--danger); border-color: var(--danger); }
 .insight--w2 { color: var(--warn); border-color: var(--warn); }
 .insight--w1, .insight--more { color: var(--muted); }
-/* Compact chips, on the board's cards: the icon alone, its word kept as text and shown while the card has keyboard focus. */
-.insight-chips--compact { gap: 0.2rem; }
-.insight--icon { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.3rem; line-height: 1; }
+/* Compact chips, on the board's cards: the icon and its short word, both on the card (#709). A row of them wraps whole
+   chips, never the words inside one. */
+.insight-chips--compact { gap: 0.25rem; margin: 0; }
+.insight--icon { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.4rem; line-height: 1.25; white-space: nowrap; }
 .insight--icon svg { flex: none; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-.insight--icon .insight-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.card-grip:focus-visible .insight-word { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
 .item-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
 .item-open { gap: 0.35rem; text-decoration: none; }
 /* What blocks the item, said once under its title (#657), in the danger colour's rule rather than a panel. */
@@ -133,6 +131,16 @@
 .attention-item--w2 { border-color: var(--edge-warn); background: var(--tint-warn); }
 .rank { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; border-radius: 50%; background: var(--surface); border: 1px solid var(--line); font-family: var(--font-display); font-weight: 700; font-size: 1.1rem; }
 
+/* A panel with no box (OpenPanel, ui/DESIGN.md): the board's and the Backlog's, whose columns, cards and rows are the
+   boxes. Its heading with space under it, no frame, fill or padding, so the content gets the panel's whole width. */
+.panel--open { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.75rem; align-content: start; min-width: 0; container-type: inline-size; overflow-wrap: anywhere; }
+/* Its heading sits on the content's own edge. A theme that tucks a panel's heading into its frame's corner (Realm's
+   tab, a negative margin the frame's padding absorbs) would push it past that edge here, with no frame to
+   tuck into; :root outranks the theme's rule, so the tab stands as a label instead. */
+:root .panel.panel--open > h2 { margin: 0 0 0.25rem; max-width: 100%; }
+/* A theme's frame corners (Starship's brackets, Sprawl's notch) dress a frame, and this panel has none. */
+.panel--open > .hud-corners, .panel--open > .sprawl-notch { display: none; }
+
 /* The board. */
 .board { display: grid; gap: 0.75rem; overflow-x: auto; padding-bottom: 0.25rem; }
 .column { background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.6rem; display: grid; gap: 0.6rem; align-content: start; min-height: 10rem; min-width: 0; }
@@ -142,7 +150,9 @@
 .column--in_progress > h3 { background: var(--tint-info); border-color: var(--edge-info); }
 .column--done > h3 { background: var(--tint-ok); border-color: var(--edge-ok); }
 .column--over { outline: 3px dashed var(--focus); outline-offset: -3px; }
-/* A column that would refuse the dragged card, its own or Unknown: no move to propose there. The reason is on the card under the pointer. */
+/* The dragged card's own column (#709): already there, so nothing to refuse in red. */
+.column--here { outline: 3px dashed var(--muted); outline-offset: -3px; }
+/* A column that would refuse the dragged card, another lane or Unknown: no move to propose there. The reason is on the card under the pointer. */
 .column--refused { outline: 3px dashed var(--danger); outline-offset: -3px; }
 .column h3 { display: flex; align-items: center; justify-content: space-between; margin: 0; }
 .count { font-family: var(--font-mono); font-size: 0.8125rem; color: var(--muted); }
@@ -325,13 +335,14 @@
   .board { grid-template-columns: minmax(0, 1fr) !important; }
 }
 
-/* Motion, only where it's welcome: lines draw in, bars grow, cards lift. */
+/* Motion, only where it's welcome: lines draw in, bars grow. A board card says it can be picked up with a firmer edge, not a
+   shadow: shadows belong to what floats (menus, dialogs; ui/DESIGN.md). */
+.cards .card:hover:not(.card--dragging) { border-color: color-mix(in srgb, var(--ink) 28%, var(--line)); }
 @media (prefers-reduced-motion: no-preference) {
   .chart .line--done { stroke-dasharray: 1; stroke-dashoffset: 1; animation: toil-draw 0.9s ease-out forwards; }
   .chart .line--scope, .chart .bar, .chart .dot, .turn { animation: toil-fade 0.5s ease-out; }
   .aging-bar > span { animation: toil-grow 0.7s ease-out; transform-origin: left; }
-  .card { transition: box-shadow 0.15s ease; }
-  .card:hover:not(.card--dragging) { box-shadow: 0 4px 12px rgb(0 0 0 / 0.14); }
+  .card { transition: border-color 0.15s ease; }
   .card-ghost { animation: toil-fade 0.3s ease-out; }
 }
 @keyframes toil-draw { to { stroke-dashoffset: 0; } }
@@ -374,10 +385,23 @@
 .agent-adapters > .agent-choice[data-selected] { padding-right: 2.25rem; }
 .agent-adapters > .agent-choice[data-selected]::after { content: ""; position: absolute; right: 1rem; top: 50%; width: 0.35rem; height: 0.7rem; margin-top: -0.45rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .agent-choice[data-focus-visible] { outline: 3px solid var(--focus); outline-offset: 2px; }
+/* A short choice that already has a default, as compact rows: a radio dot, the name, and its example in muted words. A radio's dot is round, as every radio's is, so it never reads as a checkbox. */
+.choice-rows { display: grid; gap: 0; min-width: 0; }
+.choice-rows > .agent-label { margin-bottom: 0.15rem; }
+.choice-row { display: grid; grid-template-columns: 1rem minmax(0, 1fr); align-items: start; gap: 0 0.6rem; min-height: 44px; padding: 0.35rem 0; color: var(--ink); cursor: pointer; }
+.choice-row__dot { box-sizing: border-box; width: 1rem; height: 1rem; margin-top: 0.2rem; border: 2px solid var(--muted); border-radius: 50%; background: var(--raised); }
+.choice-row[data-selected] .choice-row__dot { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 0.2rem, var(--raised) 0.25rem); }
+.choice-row[data-focus-visible] .choice-row__dot { outline: 3px solid var(--focus); outline-offset: 2px; }
+.choice-row[data-hovered] .choice-row__dot { border-color: var(--ink); }
+.choice-row__text { min-width: 0; overflow-wrap: anywhere; }
+.choice-row__name { font-weight: 500; }
+.choice-row__note { display: block; font-size: 0.8125rem; }
 /* A choice that can't be made looks it: dimmed, with no pointer to press it by. Its reason is the note's title. */
 .agent-choice[data-disabled] { opacity: 0.6; cursor: not-allowed; }
 .agent-choice .note, .agent-missing { font-size: 0.875rem; overflow-wrap: anywhere; }
 .agent-missing { color: var(--muted); }
+/* An agent that isn't set up is greyed out whole (#709), name and all: nothing here is a failure to fix in this dialog. */
+.agent-choice[data-disabled] { color: var(--muted); cursor: not-allowed; opacity: 0.7; }
 .answer-checks { padding: 0.5rem 0.75rem; border: 1px solid var(--edge-danger); border-radius: var(--radius); background: var(--tint-danger); display: grid; gap: 0.25rem; }
 .agent-notice { overflow-wrap: anywhere; }
 
@@ -409,7 +433,8 @@
 .worklog-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; min-width: 0; }
 .worklog-page h3 { margin: 0 0 0.25rem; font-size: 1rem; }
 .worklog-gaps { padding: 0.6rem 0.75rem; border: 1px solid var(--edge-accent); border-radius: var(--radius); background: var(--tint-accent); }
-.worklog-gaps ul { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
+.worklog-gaps summary { cursor: pointer; font-weight: 600; }
+.worklog-gaps ul { margin: 0.35rem 0 0; padding-left: 1.1rem; display: grid; gap: 0.25rem; }
 .worklog-section { min-width: 0; }
 .worklog-line { display: grid; grid-template-columns: 3.25rem minmax(0, 1fr); gap: 0 0.5rem; overflow-wrap: anywhere; }
 .worklog-line time { font-family: var(--font-mono); font-size: 0.875rem; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -508,7 +533,7 @@
 
 /* Quiet means no frame and no fill until hovered in every theme (principle 11, #657): a theme that frames every button
    (Harvest's planks, Crate's edges) still leaves a quiet one bare, so a heading that opens its page reads as a heading
-   in Plain and Harvest alike. The step a screen offers in is a secondary button, framed everywhere. */
+   in Crate and Harvest alike. The step a screen offers in is a secondary button, framed everywhere. */
 :root .btn.btn--quiet:not(:hover):not([data-hovered]) { border-color: transparent; box-shadow: none; background: transparent; }
 :root .btn.btn--quiet:hover, :root .btn.btn--quiet[data-hovered] { border-color: transparent; box-shadow: none; }
 
@@ -517,7 +542,8 @@
 .cell-more--flow { display: block; margin: 0; }
 
 /* A drill-in's folded extras (#657): one secondary button each under the page's focus, opening to the panel it holds. */
-.board-more > summary.btn { width: fit-content; list-style: none; gap: 0.5rem; }
+/* A summary drawn as a button gets a button's padding: app.css gives it only to button and select. */
+.board-more > summary.btn { width: fit-content; list-style: none; gap: 0.5rem; padding: 0 0.75rem; }
 .board-more > summary::-webkit-details-marker { display: none; }
 .board-more[open] > summary { margin-bottom: 0.75rem; }
 /* A drill-in's own heading, named as the palette and the Summary name the page. */
@@ -577,7 +603,6 @@
 [data-theme] .stale-chip,
 [data-theme] .sprint-chip,
 [data-theme] .insight,
-[data-theme] .readiness-rule-badge--missed,
 [data-theme] .tag--warn,
 [data-theme] .tag--accent,
 [data-theme] .person-tag--warn,
@@ -598,7 +623,7 @@
 }
 
 /* A tag inside a heading takes the heading's ink, so it reads on a theme's dark nameplate as on the page. */
-[data-theme] h2 .rule-badge:not(.readiness-rule-badge--missed),
+[data-theme] h2 .rule-badge,
 [data-theme] h2 .badge--agent {
   color: inherit;
   background: color-mix(in srgb, currentColor 16%, transparent);
@@ -612,7 +637,6 @@
 [data-theme] .verdict--unread,
 [data-theme] .insight--w1,
 [data-theme] .insight--more { color: color-mix(in srgb, var(--muted) 65%, var(--ink)); }
-[data-theme] .readiness-rule-badge--missed { color: var(--warn); }
 [data-theme] .tag--accent { color: var(--link); }
 /* The Standup's "no reply, N d": a state with a warning tone, so a status, though its markup also says badge. */
 [data-theme] .standup-wait { color: var(--warn); }
@@ -620,7 +644,7 @@
 /* Tags: a flat grey label in muted text. */
 [data-theme] .badge:not(.standup-wait),
 [data-theme] .badge--agent,
-[data-theme] .rule-badge:not(.readiness-rule-badge--missed),
+[data-theme] .rule-badge,
 [data-theme] .tag:not(.tag--warn):not(.tag--accent),
 [data-theme] .person-tag:not(.person-tag--warn),
 [data-theme] .cat-chip,
@@ -651,11 +675,15 @@
 [data-theme] .cat-chip--button::after { inset: -12px 0; }
 [data-theme] .source-tip::after { content: ""; position: absolute; inset: -2px 0; }
 
-/* A count on a tab or a button: a small pill in a tint of amber, never a solid blob. The tint mixes into what it sits on and
-   the figure is amber deepened toward ink, so it holds 4.5:1 in the light schemes, where plain amber on its tint did not. */
+/* A count on a tab or a button, in the hue of what it counts (a status hue only for its status, ui/DESIGN.md): amber for
+   what waits on you, red for the Backlog's Blocked figure, as the Backlog draws Blocked. A small pill in a tint of it, never a
+   solid blob. The tint mixes into what it sits on and the figure is the hue deepened toward ink, so it holds 4.5:1 in the
+   light schemes, where plain amber on its tint did not. */
 [data-theme] .tab-count {
+  --count-hue: var(--warn);
   border-radius: var(--chip-status-radius);
-  background: color-mix(in srgb, var(--warn) 24%, transparent);
-  color: color-mix(in srgb, var(--warn) 80%, var(--ink));
+  background: color-mix(in srgb, var(--count-hue) 24%, transparent);
+  color: color-mix(in srgb, var(--count-hue) 80%, var(--ink));
   font-weight: 600;
 }
+[data-theme] .tab-count--blocked { --count-hue: var(--danger); }

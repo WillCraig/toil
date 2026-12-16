@@ -24,14 +24,15 @@ import { closeSync, constants, lstatSync, mkdirSync, openSync, readdirSync, read
 import { dirname, join, sep } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { latestPlanComment, latestPlanName, nextPlanName, planCommentHead, planPath, type Plan, type PlanStorage } from '../../src/assign/model.ts';
+import { MAX_PLAN } from '../../../src/core/plans.ts';
 import { PLAN_PROPOSAL } from '../../src/assign/queue.ts';
 import type { Proposal } from '../../src/proposal.ts';
 import type { Envelope, WorkItem } from '../../src/toil.ts';
 import type { WriteCommand } from '../agents/answer.ts';
 import { safeName } from '../git.ts';
 
-/** The most a plan holds, in characters: enough for a careful plan, short enough to read before building from it. */
-export const MAX_PLAN = 40_000;
+/** The most a plan holds, in characters: toil's limit, which `toil projects steps plan` reports to a coding agent. */
+export { MAX_PLAN } from '../../../src/core/plans.ts';
 
 type Run = (command: string, input: Record<string, unknown>, extra?: { workspace?: string }) => Promise<Envelope>;
 

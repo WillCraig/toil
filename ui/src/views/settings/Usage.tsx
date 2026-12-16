@@ -1,5 +1,5 @@
 /**
- * Settings, Usage (#309): how Toil is used on this computer, from toil's own
+ * Settings, General, Advanced, Usage (#309): how Toil is used on this computer, from toil's own
  * local audit log, and what the AI agent's models used (ModelUsage). What a
  * person reads first is one short sentence: calls, failures and changes made,
  * with Toil UI's own background calls left out, since they aren't the person's
@@ -147,7 +147,7 @@ function Detail({ stats, config, today }: { stats: Stats; config: ConfigApi; tod
       <Card as="section" className="panel" aria-labelledby="usage-failing">
         <h3 id="usage-failing">Failed most</h3>
         <p className="lede">
-          Each with its most common error and the fix that usually applies. <Help topic="audit-failures" />
+          Each with its most common error and the fix that usually applies.
         </p>
         {failing.length === 0 ? (
           <p>Nothing failed in this window.</p>

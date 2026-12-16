@@ -88,7 +88,7 @@ export interface ThemeManifest {
   /**
    * The theme's ambient effects (#348), so Settings knows what its particle
    * switch controls: `particles` names a preset in src/ambient/presets.ts. A
-   * theme without it has no particles and no switch. Plain has none.
+   * theme without it has no particles and no switch.
    * `default: "off"` keeps them off until someone picks Full motion, which
    * switches them on; Crate's dust waits for that.
    */
@@ -102,11 +102,11 @@ export interface ThemeManifest {
   /**
    * The phrases the Ask bar rotates while a helper is thinking (#561), shown
    * only while themed wording is on. Flavour only: the elapsed time and any
-   * tool the agent names are said plainly beside them (src/thinking.ts). Plain
-   * has none and reads the standard phrases.
+   * tool the agent names are said plainly beside them (src/thinking.ts). A
+   * theme with none reads the standard phrases.
    */
   thinking?: string[];
-  /** Themed agent voice (#283): the register the agent answers in, added to its prompt as style. Plain has none. */
+  /** Themed agent voice (#283): the register the agent answers in, added to its prompt as style; a theme may have none. */
   voice?: string;
   /**
    * Theme moments (#419): the splash, the loading screens, the toil project

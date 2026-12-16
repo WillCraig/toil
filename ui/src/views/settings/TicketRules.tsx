@@ -12,19 +12,25 @@
  * "Edit a copy", which saves it as the person's own under the same name. A
  * rule is added from a starter prompt (the built-in rules' text) or a blank
  * one, and then is just words.
+ * Where a Toil project has chosen no rule sets, the page recommends three (User
+ * story, Acceptance criteria as a checklist, Bug repro) as one press, which runs
+ * the same `projects standards set` (principle 13): toil itself never picks
+ * them. `#/settings/rules/<toil project>` opens the page on that Toil project,
+ * and `…/+add` with a new set of rules open to write, which is where Refine's
+ * "Add a rule" lands.
  * Whether an item meets a rule is the person's AI agent's reading, on its own
  * press on Tickets or an item's page; nothing here asks it. The page never
  * shows where a file is: a path is for the person who owns the disk. Amending
  * the ticket template no longer needs a ticket, which is a first.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from 'react-aria-components';
 import type { ConfigApi } from '../../config.ts';
 import { BUILTIN_STANDARDS } from '../../../../src/core/standards/builtin.ts';
 import { STANDARD_LIMITS } from '../../../../src/core/standards/read.ts';
 import { STANDARD_NAME } from '../../../../src/core/standards/types.ts';
-import type { StandardRule, StandardSummary } from '../../rules.ts';
+import { RECOMMENDED_STANDARDS, RECOMMENDED_WORDS, standardTitle, type StandardRule, type StandardSummary } from '../../rules.ts';
 import { Help, InfoTip } from '../../components/help.tsx';
 import { NavButton } from '../../components/nav-button.tsx';
 import { Card } from '../../components/layout.tsx';
@@ -76,8 +82,16 @@ const bodyOf = (d: Draft) => JSON.stringify({ ...(d.description.trim() ? { descr
 const failureOf = (e: Envelope) => (e.ok ? '' : `${e.error.message}${e.error.fix ? ` ${e.error.fix}` : ''}`);
 const thrown = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-export function TicketRules({ config }: { config: ConfigApi }) {
+/**
+ * `at`: `[<toil project>]` opens the page on that Toil project, `[<toil project>, '+add']` also opens a new set of rules
+ * to write for it, with one rule ready for its words.
+ */
+export function TicketRules({ config, at = [] }: { config: ConfigApi; at?: readonly string[] }) {
   const [list, setList] = useState<StandardSummary[] | null>(null);
+  // A set saved from the editor opened for a Toil project: ticked for that Toil project, for the person to save with Use these rules.
+  const [added, setAdded] = useState<string | null>(null);
+  const forProject = at[0] && at[0] !== '+add' ? at[0] : null;
+  const adding = at.includes('+add');
   const [problem, setProblem] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   useEffect(() => {
@@ -95,11 +109,14 @@ export function TicketRules({ config }: { config: ConfigApi }) {
   if (!list) return <p className="note">Reading the ticket rules…</p>;
   return (
     <>
-      <UseRules config={config} standards={list} />
-      <Library config={config} list={list} onSaved={reload} />
+      <UseRules config={config} standards={list} initial={forProject} added={added} />
+      <Library config={config} list={list} onSaved={(name) => (reload(), adding && forProject && name ? setAdded(name) : undefined)} addFor={adding ? forProject ?? '' : null} />
     </>
   );
 }
+
+/** The name a new set written for a Toil project starts with: `<toil project>-rules`, where that is a standard's name. */
+const setNameFor = (toilProject: string) => (STANDARD_NAME.test(`${toilProject}-rules`) ? `${toilProject}-rules` : '');
 
 /** A read that may still be running, may have failed (with toil's words), or came back. */
 type Read<T> = { state: 'reading' } | { state: 'failed'; message: string } | { state: 'read'; value: T };
@@ -109,9 +126,9 @@ type Read<T> = { state: 'reading' } | { state: 'failed'; message: string } | { s
  * `projects standards set --replace` (or `--clear` for none). A failed read says so, in toil's words, and never reads
  * as a Toil project with no rules (principle 12).
  */
-function UseRules({ config, standards }: { config: ConfigApi; standards: StandardSummary[] }) {
+function UseRules({ config, standards, initial = null, added = null }: { config: ConfigApi; standards: StandardSummary[]; initial?: string | null; added?: string | null }) {
   const [projects, setProjects] = useState<Read<string[]>>({ state: 'reading' });
-  const [chosen, setChosen] = useState<string>('');
+  const [chosen, setChosen] = useState<string>(initial ?? '');
   const [use, setUse] = useState<Read<string[]>>({ state: 'reading' });
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const [busy, setBusy] = useState(false);
@@ -123,7 +140,8 @@ function UseRules({ config, standards }: { config: ConfigApi; standards: Standar
         if (!e.ok) return setProjects({ state: 'failed', message: failureOf(e) });
         const names = ((e.data as { toilProjects?: Array<{ name: string }> }).toilProjects ?? []).map((t) => t.name);
         setProjects({ state: 'read', value: names });
-        setChosen((c) => c || names[0] || '');
+        // A Toil project the address named and toil doesn't list is not quietly swapped for another.
+        setChosen((c) => (c && names.includes(c) ? c : names[0] || ''));
       },
       (e: unknown) => live && setProjects({ state: 'failed', message: thrown(e) }),
     );
@@ -144,9 +162,13 @@ function UseRules({ config, standards }: { config: ConfigApi; standards: Standar
       live = false;
     };
   }, [config, chosen]);
+  // A set just written for this Toil project is ticked once it is listed, and saved only with Use these rules.
+  useEffect(() => {
+    if (added && standards.some((s) => s.name === added)) setUse((u) => (u.state === 'read' && !u.value.includes(added) ? { state: 'read', value: [...u.value, added] } : u));
+  }, [added, standards, use.state]);
   const heading = (
     <h2 id="rules-use">
-      Rules a Toil project uses <Help topic="ticket-rules" note="Only you choose these, here or in your own terminal: an AI agent can't." />
+      Rules a Toil project uses <Help topic="ticket-rules" note="Only you choose them, never an AI agent." />
     </h2>
   );
   if (projects.state === 'reading') return null;
@@ -180,7 +202,19 @@ function UseRules({ config, standards }: { config: ConfigApi; standards: Standar
     setBusy(true);
     try {
       const input = picked.length ? { toilProject: chosen, use: picked, replace: true } : { toilProject: chosen, clear: true };
-      setOutcome(outcomeOf(await config.run('projects standards set', input), picked.length ? `${chosen}'s items are held to ${picked.join(', ')}.` : `${chosen} uses no rule sets now.`));
+      setOutcome(outcomeOf(await config.run('projects standards set', input), picked.length ? `${chosen}'s items are held to ${picked.map(standardTitle).join(', ')}.` : `${chosen} uses no rule sets now.`));
+    } catch (e) {
+      setOutcome(failedOutcome(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const recommend = async () => {
+    setBusy(true);
+    try {
+      const e = await config.run('projects standards set', { toilProject: chosen, use: [...RECOMMENDED_STANDARDS], replace: true });
+      setOutcome(outcomeOf(e, `${chosen}'s items are held to the recommended rules: ${RECOMMENDED_WORDS}.`));
+      if (e.ok) setUse({ state: 'read', value: [...RECOMMENDED_STANDARDS] });
     } catch (e) {
       setOutcome(failedOutcome(e));
     } finally {
@@ -202,10 +236,22 @@ function UseRules({ config, standards }: { config: ConfigApi; standards: Standar
         </p>
       ) : (
         <>
+          {none && (
+            <div className="rules-recommend" data-rules-recommend="">
+              <p>
+                <Button className="btn btn--accent" onPress={() => void recommend()} isDisabled={busy || Boolean(config.disabled)} data-rules-recommend-use="">
+                  Use the recommended rules
+                </Button>
+              </p>
+              <p className="note">
+                {RECOMMENDED_WORDS}. Your team writes Given/When/Then? Tick it below instead of the checklist.
+              </p>
+            </div>
+          )}
           <fieldset className="rules-use__sets">
             <legend>Hold its items to</legend>
             {names.map((n) => (
-              <CheckField key={n} label={n} checked={picked.includes(n)} onChange={(on) => toggle(n, on)} />
+              <CheckField key={n} label={standardTitle(n)} checked={picked.includes(n)} onChange={(on) => toggle(n, on)} />
             ))}
             <CheckField label="No rule sets" checked={none} onChange={(on) => on && setUse({ state: 'read', value: [] })} hint={none ? 'Its items are held to the five checks alone.' : undefined} />
           </fieldset>
@@ -222,11 +268,19 @@ function UseRules({ config, standards }: { config: ConfigApi; standards: Standar
 }
 
 /** The library of sets, one press in: "Your rule sets", with New set of rules at its top, then each set. */
-function Library({ config, list, onSaved }: { config: ConfigApi; list: StandardSummary[]; onSaved: () => void }) {
-  const [drafting, setDrafting] = useState<Draft | null>(null);
+function Library({ config, list, onSaved, addFor = null }: { config: ConfigApi; list: StandardSummary[]; onSaved: (name?: string) => void; /** Opened from Refine's Add a rule: a new set for this Toil project, with one rule to write. */ addFor?: string | null }) {
+  const [drafting, setDrafting] = useState<Draft | null>(() => (addFor === null ? null : { name: setNameFor(addFor), description: '', rules: [{ id: 'new-rule', name: '', text: '' }], fresh: true, unsaved: ['new-rule'] }));
+  const editor = useRef<HTMLDivElement>(null);
+  // Opened to write a rule, the editor is the one focus: brought into view, with its first field ready.
+  useEffect(() => {
+    if (addFor === null) return;
+    const at = editor.current?.querySelector<HTMLElement>('[data-rule-edit] input');
+    editor.current?.scrollIntoView?.({ block: 'start' });
+    at?.focus({ preventScroll: true });
+  }, [addFor]);
   return (
     <Card as="section" className="panel rules-library" aria-labelledby="rules-library" data-rules-library="">
-      <details>
+      <details open={addFor !== null || undefined}>
         <summary className="rules-library__summary">
           <SummaryChevron />
           <h2 id="rules-library">Your rule sets</h2>
@@ -234,7 +288,9 @@ function Library({ config, list, onSaved }: { config: ConfigApi; list: StandardS
         </summary>
         <div className="rules-library__body">
           {drafting ? (
-            <Editor config={config} draft={drafting} onCancel={() => setDrafting(null)} onSaved={() => (setDrafting(null), onSaved())} />
+            <div ref={editor}>
+              <Editor config={config} draft={drafting} onCancel={() => setDrafting(null)} onSaved={(name) => (setDrafting(null), onSaved(name))} forProject={addFor} />
+            </div>
           ) : (
             <p>
               <Button className="btn" isDisabled={Boolean(config.disabled)} onPress={() => setDrafting({ name: '', description: '', rules: [], fresh: true, unsaved: [] })} data-rules-new="">
@@ -262,7 +318,7 @@ function StandardCard({ config, standard, onSaved }: { config: ConfigApi; standa
     setBusy(true);
     try {
       const e = await config.run('standards remove', { name: standard.name });
-      setOutcome(outcomeOf(e, `Removed your ${standard.name}.`));
+      setOutcome(outcomeOf(e, `Removed your ${standardTitle(standard.name)}.`));
       if (e.ok) onSaved();
     } catch (e) {
       setOutcome(failedOutcome(e));
@@ -273,7 +329,7 @@ function StandardCard({ config, standard, onSaved }: { config: ConfigApi; standa
   return (
     <section className="rules-set" aria-labelledby={`rules-set-${standard.name}`} data-rules-set={standard.name}>
       <div className="rules-set__head">
-        <h3 id={`rules-set-${standard.name}`}>{standard.name}</h3>
+        <h3 id={`rules-set-${standard.name}`}>{standardTitle(standard.name)}</h3>
         {/* Whose it is, in a word; its revision is the word's tooltip (#657). */}
         <span className="rule-badge" title={`Revision ${standard.revision}`} data-rules-source={standard.source}>
           {SOURCE_WORD[standard.source] ?? standard.source}
@@ -309,7 +365,7 @@ function StandardCard({ config, standard, onSaved }: { config: ConfigApi; standa
 }
 
 /** Editing a set: its name (new ones only), description, and each rule's name and instructions, with rules added from a starter or blank. */
-function Editor({ config, draft: start, copyOf = null, onCancel, onSaved }: { config: ConfigApi; draft: Draft; copyOf?: string | null; onCancel: () => void; onSaved: () => void }) {
+function Editor({ config, draft: start, copyOf = null, onCancel, onSaved, forProject = null }: { config: ConfigApi; draft: Draft; copyOf?: string | null; onCancel: () => void; onSaved: (name: string) => void; /** Written for this Toil project (Refine's Add a rule): the lede says what happens after Save. */ forProject?: string | null }) {
   const [d, setD] = useState<Draft>({ ...start, unsaved: start.unsaved ?? [] });
   const [starter, setStarter] = useState('');
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -339,8 +395,8 @@ function Editor({ config, draft: start, copyOf = null, onCancel, onSaved }: { co
     setBusy(true);
     try {
       const e = await config.run('standards save', { name: d.name, text: bodyOf(d) });
-      setOutcome(outcomeOf(e, e.ok ? `Saved ${d.name} as revision ${(e.data as { revision?: number }).revision ?? '?'}, your own.` : ''));
-      if (e.ok) onSaved();
+      setOutcome(outcomeOf(e, e.ok ? `Saved ${standardTitle(d.name)} as revision ${(e.data as { revision?: number }).revision ?? '?'}, your own.` : ''));
+      if (e.ok) onSaved(d.name);
     } catch (e) {
       setOutcome(failedOutcome(e));
     } finally {
@@ -352,13 +408,18 @@ function Editor({ config, draft: start, copyOf = null, onCancel, onSaved }: { co
   return (
     <section className="change-form rules-edit" aria-labelledby={id} data-rules-editor={d.fresh ? '' : d.name}>
       <h3 id={id} className="control-row__group">
-        {d.fresh ? 'New set of rules' : `Editing ${d.name}`}
+        {d.fresh ? 'New set of rules' : `Editing ${standardTitle(d.name)}`}
         {copyNote && (
           <InfoTip label="Editing a copy" tip={copyNote} triggerProps={{ 'data-rules-copy-help': '' }}>
             <p>{copyNote}</p>
           </InfoTip>
         )}
       </h3>
+      {forProject && d.fresh && (
+        <p className="note" data-rules-edit-for={forProject}>
+          A rule Refine should always ask about goes here, such as "Says whether it ships behind a feature flag". Once saved, it is ticked for {forProject} above: press Use these rules to hold its items to it.
+        </p>
+      )}
       {d.fresh && <TextField label="Name" value={d.name} onChange={(v) => set({ name: v.trim() })} required placeholder="team-stories" hint="Lowercase letters, digits and hyphens. A Toil project names the set by it." />}
       <TextField label="Description" value={d.description} onChange={(v) => set({ description: v })} hint="One line saying what the set is for. Optional." />
       {d.rules.length > 0 && <p className="note rules-edit__hint">Write each rule's instructions in plain words, as many lines as you need, and say which items it is for: your AI agent decides from these words whether it applies.</p>}

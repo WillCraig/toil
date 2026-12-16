@@ -394,7 +394,7 @@ export const THEME_NAME = /^[a-z][a-z0-9-]*$/;
 function readTheme(raw: unknown, path: string): string | undefined {
   if (raw === undefined) return undefined;
   if (typeof raw !== 'string' || !THEME_NAME.test(raw)) {
-    throw new ToilError('CONFIG_INVALID', `"theme" in ${path} must be a theme's name, such as "plain", found ${JSON.stringify(raw)}.`, {
+    throw new ToilError('CONFIG_INVALID', `"theme" in ${path} must be a theme's name, such as "crate", found ${JSON.stringify(raw)}.`, {
       fix: `Run toil theme set <name> (toil theme list names them), or remove "theme" from ${path}.`,
     });
   }

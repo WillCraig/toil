@@ -1,9 +1,9 @@
 /**
  * The layer behind every view where a game theme keeps its particles (#271),
- * on one canvas. Plain gets nothing at all. It is decoration, hidden from
- * screen readers and from the pointer, painted behind the page so no
- * particle ever crosses a panel. With motion unwelcome, by the OS or by
- * Settings, the canvas is never started.
+ * on one canvas. A theme that names no particles gets nothing at all. It is
+ * decoration, hidden from screen readers and from the pointer, painted behind
+ * the page so no particle ever crosses a panel. With motion unwelcome, by the
+ * OS or by Settings, the canvas is never started.
  *
  * The particles are whatever preset the theme's theme.json names (#348), and
  * a theme's own "Particles and ambient effects" switch removes them outright:

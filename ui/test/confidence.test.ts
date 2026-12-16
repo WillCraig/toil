@@ -75,6 +75,16 @@ describe('how sure', () => {
     expect(sure({ failed: ['builds'] }).because).toContain('so the answer leaves it out');
   });
 
+  it('says what would raise the level, check by check (#709), and nothing at High', () => {
+    expect(sure({}).raise).toBeNull();
+    expect(sure({ failed: ['builds'] }).raise).toBe('sync again so builds can be read');
+    expect(sure({ ageHours: 30 }).raise).toBe('sync again for fresher data');
+    expect(sure({ items: 1 }).raise).toBe('have at least 3 items to go on');
+    expect(sure({ unverified: { count: 1, of: 10 } }).raise).toBe('ask again, so it names only items its tools returned');
+    expect(sure({ lacking: { what: 'no estimate', count: 5, of: 10 } }).raise).toBe('fill in the missing detail on more items');
+    expect(sure({ ageHours: 30, items: 1 }).raise).toBe('sync again for fresher data; have at least 3 items to go on');
+  });
+
   it('takes the worst of the checks that slipped, and says each one', () => {
     const s = sure({ ageHours: 30, lacking: { what: 'no estimate', count: 5, of: 10 } });
     expect(s.level).toBe('medium');

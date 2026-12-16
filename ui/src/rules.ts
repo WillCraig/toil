@@ -115,10 +115,38 @@ export interface RuleFound {
 /** The server's side: the page's routes, and one rule on one item, as the assignment queue checks it before it queues a fix. */
 export interface RulesBackend extends RulesApi {
   ruleFor(toilProject: string, item: string, standard: string, rule: string): Promise<RuleFound | null>;
+  /**
+   * Judges a rewrite of an item (`rewrittenItem`) against every rule the toil project names, with the person's AI
+   * agent, as one call: nothing is kept, since the text isn't the item's until a person applies it. Throws, in words a
+   * card shows, when it can't (no agent, an answer it couldn't read).
+   */
+  checkRewrite(toilProject: string, item: WorkItem, signal?: AbortSignal): Promise<RewriteJudgement>;
 }
 
 /** A standard's or a rule's name: what the route and an assignment accept. */
 export const RULE_REF = /^[a-z][a-z0-9-]{0,62}$/;
+
+/**
+ * A rule set's plain title (#709): what a person reads in Settings, never its slug. The built-ins say what they
+ * hold a ticket to; any other set's slug reads as its words ("team-stories" is "Team stories").
+ */
+const STANDARD_TITLES: Record<string, string> = {
+  gherkin: 'Given/When/Then acceptance criteria',
+  'user-story': 'Written as a user story',
+  'bug-repro': 'A bug that can be reproduced',
+  'acceptance-checklist': 'Acceptance criteria as a checklist',
+};
+export const standardTitle = (name: string): string => STANDARD_TITLES[name] ?? name.replace(/-/g, ' ').replace(/^./, (c) => c.toUpperCase());
+
+/**
+ * The rule sets Toil UI recommends to a toil project that has chosen none (principle 13): a story says who, what and
+ * why, its acceptance criteria are a checklist a person can test, and a bug says how to reproduce it. toil never applies
+ * them on a team's behalf (src/core/standards/builtin.ts): a person chooses them, in one press, through the same
+ * `projects standards set` Settings runs. A team that writes Given/When/Then chooses `gherkin` instead of the checklist.
+ */
+export const RECOMMENDED_STANDARDS: readonly string[] = ['user-story', 'acceptance-checklist', 'bug-repro'];
+/** The recommended rule sets in a sentence, as the offer reads: "User story, Acceptance criteria as a checklist, Bug repro". */
+export const RECOMMENDED_WORDS = 'User story, Acceptance criteria as a checklist, Bug repro';
 
 /** The most items one press judges; the rest are said to be left, for another press. */
 export const MAX_JUDGE_ITEMS = 60;
@@ -255,6 +283,46 @@ export function textHash(text: string): string {
 export const itemRevision = (text: string): string => `text:${textHash(text)}`;
 /** What a verdict is keyed on for the rule: its text. A renamed rule keeps its verdicts; a reworded one is judged again. */
 export const ruleRevision = (r: Pick<StandardRule, 'text'>): string => textHash(r.text);
+
+/**
+ * The item as a rewrite would leave it, for the rules check: each field the proposal sets (`proposalDiff`'s rows) laid
+ * over the item as synced, the title and description in place and any other field where `fieldValue` finds it first.
+ * Only what the check reads changes; the id stays the item's own, so a verdict names the item it is about.
+ */
+export function rewrittenItem(item: WorkItem, rows: ReadonlyArray<{ field: string; after: string }>): WorkItem {
+  const out: WorkItem = { ...item };
+  const fields: Record<string, string> = {};
+  for (const r of rows) {
+    const f = r.field.toLowerCase().replace(/^system\./, '');
+    if (f === 'title' || f === 'summary') out.title = r.after;
+    else if (f === 'description' || f === 'body') out.body = { content: r.after, format: 'markdown' };
+    else fields[r.field] = r.after;
+  }
+  if (Object.keys(fields).length) {
+    // A record of its own, ahead of what the reads returned, so the rewrite's value is the one found; an empty one is
+    // found as empty, never as what the item held before.
+    const lower = new Set(Object.keys(fields).map((k) => k.toLowerCase()));
+    const rest = Object.fromEntries(
+      Object.entries(item.native ?? {}).map(([k, rec]) => {
+        if (typeof rec !== 'object' || rec === null || Array.isArray(rec)) return [k, rec];
+        const r = rec as Record<string, unknown>;
+        const strip = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).filter(([f]) => !lower.has(f.toLowerCase())));
+        return [k, typeof r.fields === 'object' && r.fields !== null && !Array.isArray(r.fields) ? { ...r, fields: strip(r.fields as Record<string, unknown>) } : strip(r)];
+      }),
+    );
+    out.native = { 'the rewrite': { fields }, ...rest };
+  }
+  return out;
+}
+
+/** What judging a rewrite came back with: the verdicts on the rewritten text, and `rules`, how many rules the toil project names (0: none chosen). */
+export interface RewriteJudgement {
+  rules: number;
+  verdicts: RuleVerdict[];
+  by: string | null;
+  at: string;
+  notes: string[];
+}
 
 // Reading an answer ---------------------------------------------------------------------
 
@@ -477,4 +545,6 @@ export interface RulesState {
   judge?: (items: string[]) => Promise<JudgeResult>;
   /** The press running now from this page, with how many items it asked about. */
   judging?: { items: string[] } | null;
+  /** Reads the rules again, after a person changed which ones the toil project uses from a view. */
+  reload?: () => void;
 }

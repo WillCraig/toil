@@ -1,7 +1,6 @@
 import { connectionNames, folderLines, statusLine } from '../screens.js';
 import { pal, paint } from '../term.js';
-import type { MenuWords } from '../themes/index.js';
-import { plain } from '../themes/plain.js';
+import { STANDARD_WORDS } from '../themes/index.js';
 import type { Item, View, ViewProps } from '../view.js';
 import { testAll } from './connections.js';
 
@@ -18,20 +17,17 @@ export interface HomeEntry {
   view: string;
 }
 
-// The plain words are Plain's, whichever theme is the default.
-const PLAIN_WORDS: MenuWords = plain.words;
-
 /**
  * The theme's words for the home screen (#427). A heading or a label a theme
  * renames keeps the plain one beside it, the attention heading in brackets
  * and the agent row in its hint, so a themed screen still says what it means.
  */
 export function homeWords(p: Pick<ViewProps, 'data'>): { attention: string; agent?: { label: string; hint: string }; quit: string } {
-  // A frame given no theme draws as Plain, in words as in colours (pal()); the menu itself always carries one.
-  const words = (p.data.theme ?? plain).words;
+  // A frame given no theme says the standard words, as it draws in toil's own palette (pal()); the menu itself always carries one.
+  const words = p.data.theme?.words ?? STANDARD_WORDS;
   return {
-    attention: words.attention === PLAIN_WORDS.attention ? words.attention : `${words.attention} (${PLAIN_WORDS.attention.toLowerCase()})`,
-    ...(words.agent === PLAIN_WORDS.agent ? {} : { agent: { label: words.agent, hint: `${PLAIN_WORDS.agent}: pick areas, get the MCP config snippet` } }),
+    attention: words.attention === STANDARD_WORDS.attention ? words.attention : `${words.attention} (${STANDARD_WORDS.attention.toLowerCase()})`,
+    ...(words.agent === STANDARD_WORDS.agent ? {} : { agent: { label: words.agent, hint: `${STANDARD_WORDS.agent}: pick areas, get the MCP config snippet` } }),
     quit: words.quit,
   };
 }

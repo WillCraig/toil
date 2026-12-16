@@ -3,8 +3,8 @@
  * at, and a way to another one from any page. Its button reads the current project's
  * name ("All Toil projects" on a page that belongs to none), and its menu lists the
  * overview and every project with the current one checked. Switching keeps the tab
- * being read, Summary, Tickets or Team, so a page a step in from the Summary (Code
- * reviews, the board) lands on the other project's Summary, an item on its Tickets, and
+ * being read, Summary, Backlog or Team, so a page a step in from the Summary (Code
+ * reviews, the board) lands on the other project's Summary, an item on its Backlog, and
  * a page that belongs to no tab (an assignment, a job) on its first. It is the header's only link to the
  * Toil projects page (there is no "Toil projects" nav link), so it is drawn whenever
  * there is at least one project; with none, the brand is the way home. While the list

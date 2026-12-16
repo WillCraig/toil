@@ -12,7 +12,7 @@ import { DEFAULT_THEME, TERMS, THEMES, TOKENS, themeNamed, tokenCss, type Token 
 /**
  * Every theme is held to the same bar (#206): data and styling only, every
  * token defined for every scheme it offers, and contrast that passes WCAG AA.
- * Plain is the accessibility baseline, and Crate is held to the same numbers.
+ * Crate, the default, is held to them strictly in a browser too (scripts/layout-check.mjs).
  */
 
 const themesDir = join(import.meta.dirname, '..', 'themes');
@@ -105,6 +105,12 @@ describe.each(THEMES.map((t) => [t.name, t] as const))('the %s theme', (name, th
     expect(theme.sounds).toEqual({});
   });
 
+  it("leaves the Summary's card titles in the body face, as the board's item titles are (DESIGN.md, Type)", () => {
+    // A card's title is an item's name: the display face is for page titles, so no theme sets a face or a weight on it.
+    const css = readFileSync(join(themesDir, name, 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of css.matchAll(/([^{}]*)\{([^{}]*)\}/g)) if (/\.sum-card__title\b/.test(m[1]!)) expect(m[2], m[1]!.trim()).not.toMatch(/font(-family|-weight)?\s*:/);
+  });
+
   it('keeps the running week muted wherever it recolours chart bars', () => {
     // A theme rule on `.chart .bar` outranks the base `.bar--partial`, so it must restate it (#271).
     const css = readFileSync(join(themesDir, name, 'theme.css'), 'utf8');
@@ -114,20 +120,14 @@ describe.each(THEMES.map((t) => [t.name, t] as const))('the %s theme', (name, th
   it('says its wording and its voice in plain text, keeping every id and command the standard text names (#283)', () => {
     expect(lexiconProblems(theme.lexicon)).toEqual([]);
     expect(voiceProblems(theme.voice)).toEqual([]);
-    // Plain is the standard wording and no voice; every game theme has both, whole.
-    if (name === 'plain') {
-      expect(theme.lexicon).toBeUndefined();
-      expect(theme.voice).toBeUndefined();
-    } else {
-      expect(Object.keys(theme.lexicon ?? {}).sort()).toEqual([...FLAVOUR_KEYS].sort());
-      expect(theme.voice!.length).toBeGreaterThan(300);
-    }
+    // Every built-in theme has both, whole.
+    expect(Object.keys(theme.lexicon ?? {}).sort()).toEqual([...FLAVOUR_KEYS].sort());
+    expect(theme.voice!.length).toBeGreaterThan(300);
   });
 
-  it('has thinking phrases of its own, flavour only, or none at all in Plain (#561)', () => {
+  it('has thinking phrases of its own, flavour only (#561)', () => {
     expect(thinkingProblems(theme.thinking)).toEqual([]);
-    if (name === 'plain') expect(theme.thinking).toBeUndefined();
-    else expect(theme.thinking!.length).toBeGreaterThanOrEqual(3);
+    expect(theme.thinking!.length).toBeGreaterThanOrEqual(3);
   });
 
   // A stylesheet's own colours are theme variables set per scheme (#507): its second scheme is set twice, for
@@ -176,49 +176,44 @@ describe.each(THEMES.map((t) => [t.name, t] as const))('the %s theme', (name, th
   });
 });
 
-describe('Plain', () => {
-  const plain = THEMES.find((t) => t.name === 'plain')!;
+describe('Crate', () => {
+  const crate = THEMES.find((t) => t.name === 'crate')!;
 
-  it('comes first in the picker, with light first and a dark variant that follows the system', () => {
-    expect(THEMES[0]!.name).toBe('plain');
-    expect(Object.keys(plain.schemes)).toEqual(['light', 'dark']);
-    const css = tokenCss(plain);
-    expect(css).toContain(':root[data-theme="plain"][data-scheme="dark"] {');
-    expect(css).toMatch(/@media \(prefers-color-scheme: dark\) \{\n:root\[data-theme="plain"\]\[data-scheme="system"\]/);
-  });
-
-  it('has no motion and no sound', () => {
-    expect(plain.motion).toBe('none');
-    expect(plain.sounds).toEqual({});
+  it('comes first in the picker, with dark first and a light variant that follows the system', () => {
+    expect(THEMES[0]!.name).toBe('crate');
+    expect(Object.keys(crate.schemes)).toEqual(['dark', 'light']);
+    const css = tokenCss(crate);
+    expect(css).toContain(':root[data-theme="crate"][data-scheme="light"] {');
+    expect(css).toMatch(/@media \(prefers-color-scheme: light\) \{\n:root\[data-theme="crate"\]\[data-scheme="system"\]/);
   });
 });
 
 describe('how deep a theme goes (#283)', () => {
-  it('has themed wording on and the agent voice off until someone changes them, with the address winning (#552, #561)', () => {
+  it('has themed wording and the agent voice off until someone changes them, with the address winning (#552, the copy review of 2026-12-14)', () => {
     localStorage.clear();
-    expect(initialChoice('')).toMatchObject({ wording: true, voice: false });
-    expect(initialChoice('?wording=off')).toMatchObject({ wording: false, voice: false });
-    expect(initialChoice('?voice=on')).toMatchObject({ wording: true, voice: true });
+    expect(initialChoice('')).toMatchObject({ wording: false, voice: false });
+    expect(initialChoice('?wording=on')).toMatchObject({ wording: true, voice: false });
+    expect(initialChoice('?voice=on')).toMatchObject({ wording: false, voice: true });
     // A choice saved before the default changed is kept as it was, on or off.
     localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'harvest', wording: true, voice: true }));
     expect(initialChoice('')).toMatchObject({ theme: 'harvest', wording: true, voice: true });
     expect(initialChoice('?wording=off')).toMatchObject({ wording: false, voice: true });
     localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'harvest', wording: false, voice: false }));
     expect(initialChoice('')).toMatchObject({ theme: 'harvest', wording: false, voice: false });
-    expect(initialChoice('?voice=on')).toMatchObject({ wording: false, voice: true });
+    expect(initialChoice('?wording=on&voice=on')).toMatchObject({ wording: true, voice: true });
     // A hand-edited or older value that isn't a boolean leaves the default; it never throws.
     localStorage.setItem('toil-ui.theme', JSON.stringify({ wording: 'yes', voice: null }));
-    expect(initialChoice('')).toMatchObject({ wording: true, voice: false });
+    expect(initialChoice('')).toMatchObject({ wording: false, voice: false });
     localStorage.setItem('toil-ui.theme', '[1,2]');
-    expect(initialChoice('')).toEqual({ theme: 'crate', scheme: 'system', wording: true, voice: false });
+    expect(initialChoice('')).toEqual({ theme: 'crate', scheme: 'system', wording: false, voice: false });
     localStorage.clear();
   });
 
-  it('reads the standard text with wording off, in Plain, and for any key a theme leaves out', () => {
+  it('reads the standard text with wording off, for a theme with no wording, and for any key a theme leaves out', () => {
     const crate = themeNamed('crate');
     expect(wordFor(crate.lexicon, true, 'empty.prs')).toBe(crate.lexicon!['empty.prs']);
     expect(wordFor(crate.lexicon, false, 'empty.prs')).toBe(STANDARD['empty.prs']);
-    expect(wordFor(themeNamed('plain').lexicon, true, 'empty.prs')).toBe(STANDARD['empty.prs']);
+    expect(wordFor(undefined, true, 'empty.prs')).toBe(STANDARD['empty.prs']);
     expect(wordFor({}, true, 'loading.toilProject', { name: 'card-payments' })).toBe('Reading card-payments…');
     expect(wordFor(crate.lexicon, true, 'loading.toilProject', { name: 'settlement' })).toBe('Pulling settlement off the rack…');
     expect(themed(themeNamed('realm'), 'epic', 'Epic', false)).toBe('Epic');
@@ -245,14 +240,26 @@ describe('the default theme (#277)', () => {
   it('is Crate until someone picks another, and an explicit choice always wins', () => {
     localStorage.clear();
     expect(DEFAULT_THEME).toBe('crate');
-    const deep = { wording: true, voice: false };
+    const deep = { wording: false, voice: false };
     expect(initialChoice('')).toEqual({ theme: 'crate', scheme: 'system', ...deep });
-    expect(initialChoice('?theme=plain&scheme=light')).toEqual({ theme: 'plain', scheme: 'light', ...deep });
-    localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'plain', scheme: 'dark' }));
-    expect(initialChoice('')).toEqual({ theme: 'plain', scheme: 'dark', ...deep });
+    expect(initialChoice('?theme=harvest&scheme=light')).toEqual({ theme: 'harvest', scheme: 'light', ...deep });
+    localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: 'harvest', scheme: 'dark' }));
+    expect(initialChoice('')).toEqual({ theme: 'harvest', scheme: 'dark', ...deep });
     expect(initialChoice('?theme=realm')).toEqual({ theme: 'realm', scheme: 'dark', ...deep });
     localStorage.clear();
     expect(themeNamed('no-such-theme').name).toBe('crate');
+  });
+
+  // Three themes were retired (2026-12-15). A browser that remembered one, or an address that names one, opens in
+  // Crate, keeping the scheme and the rest of what it saved, rather than breaking.
+  it.each(['plain', 'overworld', 'frontier'])('opens in Crate for a browser or an address that names the retired %s', (retired) => {
+    localStorage.clear();
+    expect(THEMES.some((t) => t.name === retired)).toBe(false);
+    expect(initialChoice(`?theme=${retired}&scheme=light`)).toEqual({ theme: 'crate', scheme: 'light', wording: false, voice: false });
+    localStorage.setItem('toil-ui.theme', JSON.stringify({ theme: retired, scheme: 'dark', wording: true, voice: false, synced: true }));
+    expect(initialChoice('')).toEqual({ theme: 'crate', scheme: 'dark', wording: true, voice: false });
+    expect(themeNamed(retired).name).toBe('crate');
+    localStorage.clear();
   });
 
   // #467: one default everywhere, so the welcome menu and Toil UI open in the same theme.
@@ -275,8 +282,8 @@ describe('theme moments in theme.json (#419)', () => {
     expect(momentsProblems(undefined)).toEqual([]);
   });
 
-  it('gives Crate, Harvest, Starship (#436), Realm (#440), Sprawl (#437) and Frontier (#438) a splash, a loader, an entrance, tab transitions, tips and all six moments', () => {
-    for (const name of ['crate', 'harvest', 'starship', 'realm', 'sprawl', 'frontier']) {
+  it('gives Crate, Harvest, Starship (#436), Realm (#440) and Sprawl (#437) a splash, a loader, an entrance, tab transitions, tips and all six moments', () => {
+    for (const name of ['crate', 'harvest', 'starship', 'realm', 'sprawl']) {
       const m = themeNamed(name).moments!;
       expect(m.splash, name).toBeDefined();
       expect(m.loader, name).toBeDefined();
@@ -297,10 +304,6 @@ describe('theme moments in theme.json (#419)', () => {
     expect(Object.values(realm.assets).filter((path) => /d20/i.test(path))).toEqual(['assets/d20.svg']);
     expect(m.events?.['build-passed']?.label).toBe(realm.terms?.passed);
     expect(m.events?.['build-failed']?.label).toBe(realm.terms?.failed);
-  });
-
-  it('gives Plain none of it', () => {
-    expect(themeNamed('plain').moments).toBeUndefined();
   });
 
   it('refuses a picture the theme does not list, a motif the engine has not got, and markup in its words', () => {
@@ -376,39 +379,6 @@ describe("Sprawl's glitches (#437)", () => {
     expect(steppedFlashRates('@keyframes x { 50% { opacity: 0; } } a { animation: x 0.2s steps(1) infinite; }')).toEqual([{ name: 'x', perSecond: 5 }]);
     const blink = steppedFlashRates(readFileSync(join(themesDir, 'sprawl', 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')).find((r) => r.name === 'sprawl-blink');
     expect(blink?.perSecond).toBeCloseTo(1 / 1.1, 2);
-  });
-});
-
-describe("Overworld's moments (#439)", () => {
-  const css = readFileSync(join(themesDir, 'overworld', 'theme.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-
-  it('has a splash, a loader, an entrance, tab transitions, tips and all six moments', () => {
-    const m = themeNamed('overworld').moments!;
-    expect(m.splash).toBeDefined();
-    expect(m.loader?.loop).toBe('frames');
-    expect(m.entrance).toBeDefined();
-    expect(m.tabs).toBeDefined();
-    expect(m.tips?.label).toBeTruthy();
-    expect(m.recap?.label).toBeTruthy();
-    expect(Object.keys(m.events ?? {}).sort()).toEqual(['blocker-cleared', 'build-failed', 'build-passed', 'item-done', 'pr-merged', 'sprint-ended']);
-  });
-
-  it('stops its own entrances, the chest hop and the key lift, at Theme motion off', () => {
-    for (const loot of ['.ow-loot--done', '.ow-loot--in_progress']) {
-      const rule = css.match(new RegExp(`([^{}]*)${loot.replace(/[.-]/g, '\\$&')}\\s*\\{[^}]*animation:`));
-      expect(rule?.[1], loot).toContain(':not([data-theme-motion="off"])');
-    }
-  });
-
-  it('animates only transform and opacity, so nothing is repainted', () => {
-    for (const m of css.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)[^{}]*\}/g)) {
-      const props = [...m[2]!.matchAll(/([a-z-]+)\s*:/g)].map((p) => p[1]);
-      for (const p of props) expect(['transform', 'opacity'], `${m[1]} sets ${p}`).toContain(p);
-    }
-  });
-
-  it('flashes no more than three times a second', () => {
-    for (const r of steppedFlashRates(css)) expect(r.perSecond, r.name).toBeLessThanOrEqual(3);
   });
 });
 

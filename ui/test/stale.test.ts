@@ -326,7 +326,6 @@ describe('a run that fails after it started', () => {
         },
       },
       items: () => items,
-      people: async () => [],
       repos: async () => [],
       apply: async () => { throw new Error('no'); },
       settings: () => ({ concurrent: 1, timeLimitMinutes: 20 }),

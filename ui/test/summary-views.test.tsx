@@ -35,7 +35,7 @@ async function open(toilProject: string, analyses = true) {
   return region;
 }
 const full = (r: HTMLElement) => r.querySelector('[data-full-briefing]') as HTMLElement;
-const toggle = (r: HTMLElement) => full(r).querySelector('[data-full-toggle]') as HTMLButtonElement;
+const toggle = (r: HTMLElement) => r.querySelector('[data-folds] [data-full-toggle]') as HTMLButtonElement;
 const bodyOf = (r: HTMLElement) => full(r).querySelector('#full-briefing-body') as HTMLElement;
 const cardIds = (r: HTMLElement) => [...r.querySelectorAll('.sum-card')].map((c) => (c as HTMLElement).dataset.card);
 
@@ -53,12 +53,12 @@ describe('the answer first', () => {
     expect(first.textContent! + why).not.toMatch(KEY);
   });
 
-  it('says the same working days left as the Toil projects card', async () => {
+  it('says the same working days and points left as the Toil projects list', async () => {
     window.location.hash = '#/';
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview />);
     const card = (await screen.findByRole('link', { name: 'settlement' })).closest('li')!;
-    // The cards read their Toil projects one after another, so the figure arrives after the link does.
-    await waitFor(() => expect(card.textContent).toContain('2 working days left of 9'));
+    // The rows read their Toil projects one after another, so the figure arrives after the link does.
+    await waitFor(() => expect(card.textContent).toContain('2 working days and 15 of 16 points left'));
     cleanup();
     const region = await open('settlement', false);
     expect(region.querySelector('[data-answer]')!.textContent).toContain('15 of 16 points are left, and 2 working days remain.');
@@ -71,7 +71,7 @@ describe('the answer first', () => {
     const fold = full(region);
     expect(bodyOf(region).hidden).toBe(true);
     expect(toggle(region).getAttribute('aria-expanded')).toBe('false');
-    expect(toggle(region).textContent).toBe('Show the full briefing');
+    expect(toggle(region).textContent).toBe('Full briefing');
     expect(toggle(region).querySelector('[data-icon="chevron-right"]')).toBeTruthy();
     // What used to open the tab is all still there, one step in.
     expect(fold.querySelector('.briefing__head')!.textContent).toContain('Fix');
@@ -83,15 +83,21 @@ describe('the answer first', () => {
     const actions = region.querySelector('.briefing__actions')!;
     expect(fold.contains(actions)).toBe(false);
     expect(actions.textContent).not.toContain('day 7 of 10');
-    // Who wrote it is the headline's badge (#714), outside the fold, and the latest briefing one button whose hover says who and when.
+    // Who wrote it is muted words after the line on why (#714), never a chip, outside the fold.
     const by = region.querySelector('[data-briefing-by="analyze"]')!;
     expect(fold.contains(by)).toBe(false);
+    expect(by.closest('.sum-why')).toBeTruthy();
+    expect(by.classList.contains('sum-badge')).toBe(false);
     expect(by.getAttribute('title')).toMatch(/^Written by an AI agent, /);
-    // One row: the latest briefing first, then Get a briefing and Earlier briefings.
-    const latest = actions.querySelector('a[data-rec-analysis]')!;
+    // Get a briefing shares the row of "How was this worked out?": one row of controls over the cards, not four.
+    expect(actions.closest('.sum-howrow')).toBeTruthy();
+    expect(actions.querySelector('[data-get-briefing]')).toBeTruthy();
+    // The latest briefing and the earlier ones are a step in, at the top of the full briefing, with a hover that says who and when.
+    const latest = fold.querySelector('a[data-rec-analysis]')!;
     expect(latest.textContent).toBe('View latest briefing');
-    expect(actions.firstElementChild).toBe(latest);
-    expect(latest.getAttribute('title')).toMatch(/^Written by an AI agent, .+, (a few moments ago|\d+ minutes ago|an hour ago|\d+ hours ago|yesterday|[A-Z][a-z]+day|\d+ [A-Z][a-z]{2}( \d{4})?)\.( In toil: Open the analysis)?$/);
+    expect(fold.querySelector('[data-briefing-history]')!.firstElementChild).toBe(latest);
+    expect(actions.querySelector('[data-rec-analysis], [data-earlier-briefings]')).toBeNull();
+    expect(latest.getAttribute('title')).toMatch(/^Written by an AI agent, .+, (a few moments ago|\d+ minutes ago|an hour ago|\d+ hours ago|yesterday|[A-Z][a-z]+day|\d+ [A-Z][a-z]{2}( \d{4})?)\.$/);
     expect(fold.contains(region.querySelector('nav.briefing__links'))).toBe(false);
   });
 
@@ -100,7 +106,8 @@ describe('the answer first', () => {
     await userEvent.click(toggle(region));
     expect(bodyOf(region).hidden).toBe(false);
     expect(toggle(region).getAttribute('aria-expanded')).toBe('true');
-    expect(toggle(region).textContent).toBe('Hide the full briefing');
+    expect(toggle(region).textContent).toBe('Full briefing');
+    expect(toggle(region).getAttribute('aria-expanded')).toBe('true');
     expect(toggle(region).querySelector('[data-icon="chevron-down"]')).toBeTruthy();
     await userEvent.click(toggle(region));
     expect(bodyOf(region).hidden).toBe(true);
@@ -121,10 +128,10 @@ describe('the answer first', () => {
 
   it("says who wrote the briefing when it is the code's, outside the fold too", async () => {
     const region = await open('card-payments', false);
-    // A badge on the headline (#657): two words to the eye, the whole sentence in its tooltip and to a screen reader.
+    // Muted words after the line on why (#657): two words to the eye, the whole sentence in its tooltip and to a screen reader.
     const by = region.querySelector('[data-briefing-by]')!;
-    expect(by.getAttribute('title')).toBe("Worked out by code, no AI");
-    expect(by.textContent).toBe("Worked out by codeWorked out by code, no AI");
+    expect(by.getAttribute('title')).toBe("By Toil UI, no AI agent");
+    expect(by.textContent).toBe("No AI agent usedBy Toil UI, no AI agent");
     expect(full(region).contains(by)).toBe(false);
   });
 });
@@ -168,6 +175,8 @@ describe('plain words', () => {
 
 describe('the stand-up on the Summary', () => {
   async function withLog(api: WorklogApi | undefined, sync?: () => void) {
+    // The stand-up is behind Stand-up and charts (UI-9), remembered open in this browser.
+    localStorage.setItem('toil-ui.summary-more', 'open');
     window.location.hash = '#/project/card-payments';
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview worklog={api} {...(sync ? { onSync: sync } : {})} />);
     return screen.findByRole('region', { name: 'Briefing' });
@@ -193,10 +202,11 @@ describe('the stand-up on the Summary', () => {
     for (const a of card.querySelectorAll('.sum-person__account')) expect(a.closest('.sum-person')!.getAttribute('title')).toContain(a.textContent!);
     expect(card.querySelector('[data-standup-more]')).toBeNull();
     expect(within(card).getByRole('link', { name: 'Open the full stand-up' }).getAttribute('href')).toBe('#/project/card-payments/standup');
-    // Right under the answer and the needs-attention cards, before the fold.
-    const order = [...region.children].map((c) => c.getAttribute('data-standup-card') !== null ? 'card' : c.matches('[data-full-briefing]') ? 'full' : '');
-    expect(order.indexOf('card')).toBeGreaterThan(-1);
-    expect(order.indexOf('card')).toBeLessThan(order.indexOf('full'));
+    // Under the answer and the needs-attention cards, behind Stand-up and charts, and before the full briefing's fold.
+    expect(card.closest('[data-more]')).not.toBeNull();
+    const order = [...region.children].map((c) => (c.matches('[data-more]') ? 'more' : c.matches('[data-full-briefing]') ? 'full' : ''));
+    expect(order.indexOf('more')).toBeGreaterThan(-1);
+    expect(order.indexOf('more')).toBeLessThan(order.indexOf('full'));
   });
 
   it('says not read yet, with Sync now, when no sync has read the days, and never nothing happened', async () => {

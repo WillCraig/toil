@@ -113,7 +113,7 @@
     "dependencies": "Irrigation"
   },
   "lexicon": {
-    "toilProjects.lede": "Each Toil project is one plot of work: its repositories, its tracker, its pipelines and its environments. Pick one to walk its stories, pull requests, builds and deployments in a single field.",
+    "toilProjects.lede": "Each Toil project is one plot of work. Pick one to walk its stories, code reviews and releases in a single field.",
     "attention.note": "Open items ranked by their insights, the thirstiest first. Each insight names the data it rests on.",
     "aging.note": "How long each item in progress has been in the ground, from its history, oldest first.",
     "trace.note": "Each work item with the pull requests that name it, their latest builds, and the environments it has been planted in.",

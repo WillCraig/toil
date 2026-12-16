@@ -246,7 +246,7 @@ describe('GitHub App auth and the emails', () => {
     expect(done.text).toContain('It was closed as done.');
   });
 
-  // Plain's light scheme inline for every client, its dark scheme for clients that ask for it.
+  // The brand palette's light scheme inline for every client, its dark scheme for clients that ask for it.
   const issue = { number: 3, url: 'https://github.com/imagile-dev/toil/issues/3' };
   const messages = [
     ['confirmation', confirmation('you@example.com', issue, 'T').html],
@@ -255,7 +255,7 @@ describe('GitHub App auth and the emails', () => {
   const inline = (html: string) => [...html.matchAll(/style="([^"]*)"/g)].map((m) => m[1]).join(';');
   const css = (html: string) => html.match(/<style>([\s\S]*)<\/style>/)?.[1] ?? '';
 
-  it.each(messages)('the %s uses only Plain colours, light inline and dark in the media query', (_, html) => {
+  it.each(messages)('the %s uses only the brand palette colours, light inline and dark in the media query', (_, html) => {
     const hexes = (text: string) => new Set(text.match(/#[0-9a-f]{6}\b/gi));
     for (const hex of hexes(inline(html))) expect(Object.values(EMAIL_COLORS.light), hex).toContain(hex);
     expect(css(html)).toContain('@media (prefers-color-scheme:dark)');

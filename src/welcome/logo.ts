@@ -149,8 +149,8 @@ const CHEVRON: Array<[Point, Point]> = [
 ];
 const CURSOR: [Point, Point] = [[31.8, 40], [38, 40]];
 
-/** Plain's splash: the ring of tool dots, arriving by fading in. Every theme's look is one of these (src/welcome/themes/). */
-export const PLAIN_LOOK: SplashLook = { ornament: 'orbit', motif: 'fade' };
+/** The standard splash, for a frame given no theme: the ring of tool dots, arriving by fading in. Every theme's look is one of these (src/welcome/themes/). */
+export const STANDARD_LOOK: SplashLook = { ornament: 'orbit', motif: 'fade' };
 
 /**
  * Where the badge is while it arrives, by the theme's motif: faded in where
@@ -197,8 +197,8 @@ function draw(scene: Scene, t: number, palette: Palette, look: SplashLook): { px
       if (scene.badge <= 0) continue;
       if (inSheet(sx, sy)) {
         // The page is the terminal's own background: dark on a dark terminal,
-        // as the site's badge has it, and white on a light one, as Plain's
-        // light badge has it. Only the fold and the prompt on it are drawn,
+        // as the site's badge has it, and white on a light one, as a light
+        // badge has it. Only the fold and the prompt on it are drawn,
         // the fold and `>` in ink and the cursor in the accent, and ink is
         // the theme's ink for that background, so they show on either.
         sheet[i] = 1;
@@ -255,12 +255,12 @@ const BRAILLE = [
 ];
 
 /** The logo at time t, as 16 lines of 32 cells. */
-export function logoFrame(t: number, caps: Pick<TermCaps, 'colorDepth' | 'unicode'>, look: SplashLook = PLAIN_LOOK): string[] {
+export function logoFrame(t: number, caps: Pick<TermCaps, 'colorDepth' | 'unicode'>, look: SplashLook = STANDARD_LOOK): string[] {
   return logoCells(t, caps, look).map((row) => renderCells(row, caps));
 }
 
 /** The logo at time t as cells, for the splash to compose. */
-export function logoCells(t: number, caps: Pick<TermCaps, 'unicode'>, look: SplashLook = PLAIN_LOOK): Cell[][] {
+export function logoCells(t: number, caps: Pick<TermCaps, 'unicode'>, look: SplashLook = STANDARD_LOOK): Cell[][] {
   const { px, color } = draw(sceneAt(t), t, pal(caps), look);
   const rows: Cell[][] = [];
   for (let cy = 0; cy < SIZE / 4; cy++) {

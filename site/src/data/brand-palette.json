@@ -1,0 +1,39 @@
+{
+  "description": "toil's brand palette: the site, the feedback emails and the welcome menu's own palette wear its dark scheme, and the emails its light one too. site/scripts/brand-tokens.mjs writes the site's tokens from it, and test/brand-sync.test.ts holds every copy to it.",
+  "schemes": {
+    "light": {
+      "bg": "#ffffff",
+      "surface": "#f5f6f8",
+      "raised": "#ffffff",
+      "ink": "#1b1f24",
+      "muted": "#4f5863",
+      "line": "#c9d0d8",
+      "accent": "#0b5cad",
+      "accentInk": "#ffffff",
+      "link": "#0b5cad",
+      "focus": "#0b5cad",
+      "ok": "#116329",
+      "warn": "#7a4a00",
+      "danger": "#b42318",
+      "bannerBg": "#fff1c2",
+      "bannerInk": "#3d2c00"
+    },
+    "dark": {
+      "bg": "#0f1115",
+      "surface": "#171a21",
+      "raised": "#1e222b",
+      "ink": "#e8eaed",
+      "muted": "#a7afba",
+      "line": "#3a414d",
+      "accent": "#8cc4ff",
+      "accentInk": "#0b1220",
+      "link": "#8cc4ff",
+      "focus": "#8cc4ff",
+      "ok": "#6fd394",
+      "warn": "#f0b849",
+      "danger": "#ff8a80",
+      "bannerBg": "#3a2d07",
+      "bannerInk": "#ffe7a3"
+    }
+  }
+}

@@ -1,0 +1,121 @@
+/* The Toil projects list (#342): one row per toil project, a hairline between rows, no boxes. Wide, the rows line
+   up under the column names; under 64rem of room each row stacks, and every figure says what it counts. The list
+   measures its own width (a container), so it stacks the same way wherever it sits. Theme tokens only (ui/DESIGN.md). */
+
+.project-list { container: project-list / inline-size; margin-bottom: 1.5rem; font-size: 0.875rem; }
+.project-list__rows { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.project-list__rows > li { border-bottom: 1px solid var(--line); }
+
+/* One template for the names and every row, so the columns line up. */
+.project-list__head,
+.project-row__line {
+  display: grid;
+  grid-template-columns: 2.25rem minmax(0, 1.25fr) minmax(8rem, 1.2fr) 20.5rem 9rem 2.75rem;
+  grid-template-areas: "toggle name sprint figs read menu";
+  column-gap: 1rem;
+  align-items: center;
+}
+.project-list__head { padding-block: 0 0.35rem; color: var(--muted); font-size: 0.75rem; font-weight: 500; }
+.project-list__h--name { grid-area: name; }
+.project-list__h--sprint { grid-area: sprint; }
+.project-list__h--read { grid-area: read; }
+.project-list__h--figs,
+.project-row__figs { grid-area: figs; display: grid; grid-template-columns: 5.5rem 4.5rem 8.5rem; column-gap: 1rem; text-align: end; }
+
+/* The row. Its name is the control (below), so the whole line takes the hover. */
+.project-row__line { position: relative; min-height: 3.25rem; padding-block: 0.5rem; }
+.project-row__line:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+
+/* The chevron is quiet in every theme: [data-theme] holds it over a theme's own frame for every button. */
+[data-theme] .project-row__toggle,
+.project-row__toggle {
+  grid-area: toggle;
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 2.25rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  box-shadow: none;
+  background: transparent;
+  color: var(--muted);
+}
+.project-row__toggle:hover { color: var(--ink); }
+
+.project-row__name { grid-area: name; min-width: 0; }
+.project-row__open { display: grid; gap: 0.1rem; min-width: 0; color: var(--ink); text-decoration: none; }
+/* The name stretches over the whole line, so a press anywhere on it opens the toil project; the toggle and the menu sit above it. */
+.project-row__open::after { content: ""; position: absolute; inset: 0; }
+.project-row__open:focus-visible { outline: none; }
+.project-row__line:has(.project-row__open:focus-visible) { outline: 3px solid var(--focus); outline-offset: -3px; border-radius: var(--radius); }
+/* Specific enough to hold over every theme's own h2 (a display face, capitals, a glow): a name here is an identifier in a list. */
+.project-list .project-row__title { margin: 0; font-family: var(--font-body); font-size: 0.9375rem; font-weight: 500; line-height: 1.35; letter-spacing: normal; text-transform: none; text-shadow: none; color: var(--ink); overflow-wrap: anywhere; }
+.project-row__desc { display: block; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--muted); font-size: 0.8125rem; }
+
+.project-row__sprint { grid-area: sprint; margin: 0; min-width: 0; color: var(--muted); }
+/* The sprint's name on its own line and the figures whole beneath it, so a narrow column never breaks "19 of / 86 points". */
+.project-row__sprint-name { display: block; color: var(--ink); font-weight: 500; }
+.project-row__sprint-days { font-variant-numeric: tabular-nums; }
+
+.project-row__figs { list-style: none; margin: 0; padding: 0; }
+.project-row__num { color: var(--ink); font-size: 0.9375rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.project-row__num--unknown { color: var(--muted); font-weight: 400; }
+/* Blocked is red, the status hue for blocked (ui/DESIGN.md); a zero stays plain ink. */
+.project-row__fig--danger .project-row__num { color: var(--danger); }
+/* Wide, the column names say what each figure counts; the words stay for a screen reader. */
+.project-row__label { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.project-row__read { grid-area: read; display: grid; margin: 0; min-width: 0; color: var(--muted); font-size: 0.8125rem; }
+.project-row__since { color: var(--ink); }
+/* The read day stays whole when the cell wraps, so the date never breaks across lines. */
+.project-row__at { white-space: nowrap; }
+.project-row__sync--warn { color: var(--warn); }
+.project-row__sync--danger { color: var(--danger); }
+
+.project-row__menu { grid-area: menu; position: relative; z-index: 1; display: flex; justify-content: flex-end; }
+/* The menu sits in its own column here, not in a card's corner. */
+.project-row__menu .card-menu__trigger { position: static; }
+
+/* Editing, the name's cell takes the line: a form needs more room than a name. */
+.project-row--editing .project-row__line { grid-template-areas: "toggle name name name name menu"; }
+.project-row--editing :is(.project-row__sprint, .project-row__figs, .project-row__read) { display: none; }
+
+/* One press in: under the line, from the name's edge. */
+.project-row__more { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: 0.75rem 2rem; padding: 0.25rem 2.75rem 1rem 3.25rem; }
+.project-row__part { min-width: 0; margin: 0; }
+.project-row__part-text { margin: 0 0 0.35rem; }
+.project-row__more .mini-burnup { max-width: 16rem; }
+.project-row__facts { display: grid; align-content: start; gap: 0.5rem; }
+.project-row__sources { display: flex; flex-wrap: wrap; list-style: none; margin: 0; padding: 0; color: var(--muted); }
+.project-row__sources > li + li::before { content: ", "; }
+
+/* Narrow: each row stacks under its name, and each figure says what it counts. */
+@container project-list (max-width: 64rem) {
+  .project-list__head { display: none; }
+  .project-row__line,
+  .project-row--editing .project-row__line {
+    grid-template-columns: 2.25rem minmax(0, 1fr) 2.75rem;
+    grid-template-areas:
+      "toggle name menu"
+      ". sprint ."
+      ". figs ."
+      ". read .";
+    row-gap: 0.2rem;
+    align-items: start;
+  }
+  .project-row__figs { display: flex; flex-wrap: wrap; gap: 0 0.9rem; text-align: start; }
+  .project-row__label { position: static; width: auto; height: auto; margin: 0; overflow: visible; clip-path: none; white-space: normal; color: var(--muted); }
+  .project-row__read { display: block; }
+  .project-row__since::before { content: " · "; color: var(--muted); }
+  .project-row__more { padding-inline: 3.25rem 0.5rem; }
+}
+
+/* The menu waits out of sight until its row is looked at, where a pointer can hover; on touch it is always there. */
+@media (hover: hover) {
+  .project-row__menu .card-menu__trigger { opacity: 0; }
+  .project-row__line:is(:hover, :focus-within) .card-menu__trigger,
+  .project-row__menu .card-menu__trigger:is([data-pressed], [data-focus-visible]) { opacity: 1; }
+}

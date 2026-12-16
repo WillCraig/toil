@@ -1,8 +1,8 @@
 /**
  * "Simple chart marks" (#567): for anyone who finds a decorative theme's picture
  * borders busy, every chart segment, swatch and legend draws its mark's plain
- * border (solid, dashed, dotted ...) instead of the theme's frame. Plain and
- * Crate have no frames, so the setting changes nothing there. It is a
+ * border (solid, dashed, dotted ...) instead of the theme's frame. Crate has
+ * no frames, so the setting changes nothing there. It is a
  * convenience of this browser, kept like Toil tips (src/tips.ts): in
  * localStorage, and where storage refuses (a private window), just not
  * remembered. `useSimpleMarks()` is what the chart kit reads.

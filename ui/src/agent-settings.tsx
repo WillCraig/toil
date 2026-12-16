@@ -22,6 +22,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Button, Input, Label, Radio, RadioGroup, TextArea, TextField } from 'react-aria-components';
 import type { AdapterStatus, AgentSettings, AgentSettingsClient, AgentStatus } from './server-client.ts';
 import { Card } from './components/layout.tsx';
+import { Help } from './components/help.tsx';
 import type { AskStyle } from './agent.ts';
 import { MAX_INSTRUCTIONS, systemPrompt } from '../server/agents/prompts.ts';
 import { promptStyle } from '../server/agents/voices.ts';
@@ -113,7 +114,9 @@ export function AgentSettingsPanel({ client, onChange, toilProject }: AgentSetti
     <>
     <form className="agent-form" onSubmit={submit}>
     <Card as="section" className="panel" aria-labelledby="agent-settings">
-      <h2 id="agent-settings">{plain.pw('Agent', 'Your AI agents')}</h2>
+      <h2>
+        <span id="agent-settings">{plain.pw('Agent', 'Your AI agents')}</span> <Help topic="agent" />
+      </h2>
       <p className="note">{plain.text('Each runs on the subscription you already have, through its own program on this machine. Toil UI stores no keys, and the agent changes nothing in your tools: a change it suggests comes back as a proposal for you to apply.')}</p>
       {status?.problem && <p className="failure">{homeText(status.problem)}</p>}
       {problem && (
@@ -245,7 +248,9 @@ export function AgentSettingsPreview() {
   return (
     <>
     <Card as="section" className="panel" aria-labelledby="agent-settings">
-      <h2 id="agent-settings">{plain.pw('Agent', 'AI agent')}</h2>
+      <h2>
+        <span id="agent-settings">{plain.pw('Agent', 'AI agent')}</span> <Help topic="agent" />
+      </h2>
       <p className="note">
         {plain.text('The preview answers with a scripted agent. The local app answers with the one your organization approved: Claude, GitHub Copilot or Codex, each through its own program on your machine. You choose which one, its model and the program path here; no key is ever stored.')}
       </p>
@@ -317,17 +322,18 @@ export function InstructionsCard({ value, onChange, saved, prompt, disabled, toi
     }
   };
 
-  const voiceState = style.voice
-    ? `Themed agent voice is on in ${theme.label}, so a custom voice here replaces ${theme.label}'s.`
-    : theme.voice
-      ? 'Themed agent voice is off, so a custom voice is not used until you switch it on under Settings, Appearance.'
-      : `${theme.label} has no voice, so a custom voice is not used in it. Pick a game theme to use one.`;
+  // One sentence, for the state it's in: in use, waiting on the switch, or not usable in this theme.
+  const voiceHint = !theme.voice
+    ? `${theme.label} has no voice, so this isn't used; pick a game theme to use it.`
+    : style.voice
+      ? `Replaces ${theme.label}'s voice.`
+      : 'Used only when Themed agent voice is on (Settings, Appearance).';
 
   return (
     <Card as="section" className="panel instructions" aria-labelledby="agent-instructions">
       <h2 id="agent-instructions">Instructions</h2>
       <p className="note">
-        Your own words for every answer. They come after Toil's own rules, and the rules win where the two disagree: answers still cite their items, give figures as the data has them, and suggest changes only as proposals. Instructions can't widen what the AI agent can do.
+        Added to every answer. Toil's rules still apply, and instructions can't widen what the AI agent can do.
       </p>
       {disabled && <p className="config-off">{disabled}</p>}
       {problem && (
@@ -336,7 +342,7 @@ export function InstructionsCard({ value, onChange, saved, prompt, disabled, toi
         </p>
       )}
       <Counted label="General instructions" hint="For example: answer in British English, or lead with risks." value={instructions} onChange={(v) => onChange({ ...value, instructions: v })} />
-      <Counted label="Custom voice" hint={`Replaces the theme's voice while Themed agent voice is on. ${voiceState}`} value={voice} onChange={(v) => onChange({ ...value, voice: v })} />
+      <Counted label="Custom voice" hint={voiceHint} value={voice} onChange={(v) => onChange({ ...value, voice: v })} />
       <div className="proposal-actions">
         <Button className="btn" onPress={() => void toggle()} aria-expanded={shown !== null} aria-controls={shown !== null ? promptId : undefined} data-full-prompt="">
           {shown !== null ? 'Hide the full prompt' : 'Show the full prompt'}

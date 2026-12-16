@@ -12,14 +12,14 @@ import { SyncPanel } from '../src/sync-panel.tsx';
 import { WipeCache } from '../src/views/settings/General.tsx';
 import { FIXTURE_NOW, fixtureExecute } from '../src/fixtures/execute.ts';
 import { BUILT_IN_SKINS, SLOTS, skinsFor, themed } from '../src/skins.tsx';
-import { HEART, LOOT } from '../src/skins/overworld.tsx';
 import { THEMES, themeNamed } from '../src/themes.ts';
+import { ThemeChoiceProvider } from '../src/theme-context.ts';
 
 /**
  * The bar every theme is held to (#206, #277), run the same way for each: the
- * same click targets as Plain on every view, so a theme changes how a view
- * looks and never what can be done on it, and axe at WCAG 2.2 AA. Plain and
- * Crate are strict, with no violations; the decorative themes may deviate for
+ * same click targets as Crate, the default, on every view, so a theme changes
+ * how a view looks and never what can be done on it, and axe at WCAG 2.2 AA.
+ * Crate is strict, with no violations; the decorative themes may deviate for
  * style, so axe can never fail them (the maintainer's bar, AGENT_DECISIONS.md,
  * #267) and is not run on them here (#579). The click-target comparison, which
  * enforces principle 11, still runs on every theme. Contrast is checked on the
@@ -30,8 +30,8 @@ import { THEMES, themeNamed } from '../src/themes.ts';
 const item = (toilProject: string, id: string) => `#/project/${toilProject}/item/${encodeURIComponent(id)}`;
 const ROUTES = ['#/', '#/project/card-payments', '#/project/settlement', '#/project/checkout-web', item('card-payments', 'corp-jira:PAY-100'), item('settlement', 'corp-ado:2304'), '#/settings'];
 const SCHEMES = THEMES.flatMap((t) => Object.keys(t.schemes).map((scheme) => [t.name, scheme] as const));
-const STRICT = new Set(['plain', 'crate']);
-/** Each case renders a whole view and, in Plain and Crate, runs axe over it, which takes a few seconds on a slow CI runner (macOS on Node 24.14). */
+const STRICT = new Set(['crate']);
+/** Each case renders a whole view and, in Crate, runs axe over it, which takes a few seconds on a slow CI runner (macOS on Node 24.14). */
 const SLOW = 30_000;
 
 async function open(hash: string, theme: string, scheme: string) {
@@ -40,8 +40,8 @@ async function open(hash: string, theme: string, scheme: string) {
   const view = render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview />);
   await waitFor(() => expect(document.querySelector('h1, [data-tab-panel]')).toBeTruthy(), { timeout: 3000 });
   // The dashboard's graph loads on its own; wait for it, so every target is on the page.
-  // The Toil projects cards read their work on their own; wait for every card, so its trends (and any caution mark) are on the page.
-  if (hash === '#/') await waitFor(() => expect(document.querySelector('.toil-project-card__sprint[role="status"]')).toBeNull(), { timeout: 3000 });
+  // The Toil projects rows read their work on their own; wait for every row, so its figures are on the page.
+  if (hash === '#/') await waitFor(() => expect(document.querySelector('[data-row-loading]')).toBeNull(), { timeout: 3000 });
   if (hash.startsWith('#/project/') && !hash.includes('/item/')) await waitFor(() => expect(screen.queryByText('Drawing the graph…')).toBeNull(), { timeout: 3000 });
   return view;
 }
@@ -62,7 +62,7 @@ function targets(): string[] {
   const roles = ['link', 'button', 'checkbox', 'textbox', 'combobox', 'menuitem', 'option', 'tab'] as const;
   return roles
     .flatMap((role) => screen.queryAllByRole(role).map((el) => `${role}: ${(el.getAttribute('aria-label') ?? el.textContent ?? '').trim()}`))
-    .filter((t) => !/^button: (Theme|Appearance)|^button: .*(Plain|Crate|Harvest|Starship|Realm|Sprawl|Frontier|Overworld|System|Light|Dark)/.test(t));
+    .filter((t) => !/^button: (Theme|Appearance)|^button: .*(Crate|Harvest|Starship|Realm|Sprawl|System|Light|Dark)/.test(t));
 }
 
 beforeEach(() => {
@@ -71,25 +71,25 @@ beforeEach(() => {
 });
 
 describe('every theme', { timeout: SLOW }, () => {
-  const plainTargets = new Map<string, string[]>();
+  const crateTargets = new Map<string, string[]>();
 
-  it.each(ROUTES.flatMap((r) => SCHEMES.map(([t, s]) => [r, t, s] as const)))('%s in %s (%s) has the same click targets as Plain, and meets the axe bar where it is strict', async (hash, theme, scheme) => {
-    if (!plainTargets.has(hash)) {
-      const { unmount } = await open(hash, 'plain', 'light');
-      plainTargets.set(hash, targets());
+  it.each(ROUTES.flatMap((r) => SCHEMES.map(([t, s]) => [r, t, s] as const)))('%s in %s (%s) has the same click targets as Crate, and meets the axe bar where it is strict', async (hash, theme, scheme) => {
+    if (!crateTargets.has(hash)) {
+      const { unmount } = await open(hash, 'crate', 'light');
+      crateTargets.set(hash, targets());
       unmount();
     }
     const { container } = await open(hash, theme, scheme);
     expect(document.documentElement.dataset.theme).toBe(theme);
     if (STRICT.has(theme)) expect(await violations(container)).toEqual([]);
-    expect(targets()).toEqual(plainTargets.get(hash));
+    expect(targets()).toEqual(crateTargets.get(hash));
   });
 
   it('is listed in the theme picker, every theme once', async () => {
-    await open('#/', 'plain', 'light');
-    screen.getByRole('button', { name: /Theme/ }).click();
+    await open('#/settings/appearance', 'crate', 'light');
+    (await screen.findByRole('button', { name: /Theme/ })).click();
     const options = await screen.findAllByRole('option');
-    expect(options.map((o) => o.textContent)).toEqual(['Plain', 'Crate', 'Harvest', 'Starship', 'Realm', 'Sprawl', 'Frontier', 'Overworld']);
+    expect(options.map((o) => o.textContent)).toEqual(['Crate', 'Harvest', 'Starship', 'Realm', 'Sprawl']);
   });
 
   it('ships skins for the named slots only, and only as a built-in theme', () => {
@@ -102,9 +102,9 @@ describe('every theme', { timeout: SLOW }, () => {
 });
 
 describe('controls and headings read the real word alone, in every theme (principle 11)', { timeout: SLOW }, () => {
-  it('reads "Epic" in Realm and in Plain: a theme\'s term never reaches a control', () => {
+  it('reads "Epic" in Realm and in Crate: a theme\'s term never reaches a control', () => {
     expect(themed(themeNamed('realm'), 'epic', 'Epic')).toBe('Epic');
-    expect(themed(themeNamed('plain'), 'epic', 'Epic')).toBe('Epic');
+    expect(themed(themeNamed('crate'), 'epic', 'Epic')).toBe('Epic');
   });
 
   it('shows the source\'s own word on the item page in Realm, with no theme word beside it', async () => {
@@ -113,7 +113,7 @@ describe('controls and headings read the real word alone, in every theme (princi
     expect(screen.queryByText(/Campaign/)).toBeNull();
   });
 
-  it.each(['plain', 'realm', 'starship', 'sprawl', 'frontier', 'overworld'])('%s names the graph "Links between items" and its blockers Blocked', async (theme) => {
+  it.each(['crate', 'harvest', 'realm', 'starship', 'sprawl'])('%s names the graph "Links between items" and its blockers Blocked', async (theme) => {
     const scheme = Object.keys(themeNamed(theme).schemes)[0]!;
     await open('#/project/card-payments/dependencies', theme, scheme);
     const graph = screen.getByRole('region', { name: 'Links between items' });
@@ -124,8 +124,7 @@ describe('controls and headings read the real word alone, in every theme (princi
 
   it.each([
     ['harvest', 'light'],
-    ['overworld', 'dark'],
-    ['frontier', 'light'],
+    ['starship', 'dark'],
     ['sprawl', 'dark'],
     ['realm', 'light'],
   ])('names the board and the sprint in %s (%s) with the real words alone', async (theme, scheme) => {
@@ -134,11 +133,11 @@ describe('controls and headings read the real word alone, in every theme (princi
     expect(document.querySelector('.sprint-chip')!.textContent).toMatch(/^Sprint 42: day \d+ of \d+$/);
   });
 
-  it('keeps the card\'s epic as the real word in Realm', async () => {
+  it('draws a board card in Realm with the same data as in Crate: no epic line of its own (a theme changes flavour, never data)', async () => {
     await open('#/project/card-payments/board', 'realm', 'light');
     const board = screen.getByRole('region', { name: /board/ });
     expect(within(board).queryAllByText(/^Campaign/)).toHaveLength(0);
-    expect(within(board).getAllByText(/^Epic: /).length).toBeGreaterThan(0);
+    expect(within(board).queryAllByText(/^Epic: /)).toHaveLength(0);
   });
 
   it('names the builds, people, analyses and an item\'s fields by the real words in Realm (#415)', async () => {
@@ -174,8 +173,6 @@ describe('the skins', { timeout: SLOW }, () => {
     ['starship', 'dark'],
     ['realm', 'light'],
     ['sprawl', 'dark'],
-    ['frontier', 'light'],
-    ['overworld', 'dark'],
   ])('answer in %s (%s) under the real word Agent, with no theme name beside it', async (theme, scheme) => {
     await open('#/project/settlement', theme, scheme);
     await openChat('settlement');
@@ -199,28 +196,6 @@ describe('the skins', { timeout: SLOW }, () => {
     expect(document.querySelector('.harvest-calendar')?.getAttribute('aria-hidden')).toBe('true');
   });
 
-  it('carry loot on each Overworld card by its column, and a heart meter and gem counter on the board and the sprint, all hidden from screen readers', async () => {
-    await open('#/project/card-payments/board', 'overworld', 'dark');
-    const loot = [...document.querySelectorAll<HTMLImageElement>('.card .ow-loot')];
-    expect(loot.length).toBe(document.querySelectorAll('.card').length);
-    for (const l of loot) expect(l.getAttribute('alt')).toBe('');
-    const kinds = new Set(loot.map((l) => l.className.match(/ow-loot--(\w+)/)![1]));
-    expect([...kinds].sort()).toEqual(['done', 'in_progress', 'todo']);
-    expect(loot.find((l) => l.classList.contains('ow-loot--done'))!.getAttribute('src')).toBe(LOOT.DONE.src);
-    // Day 7 of 10: 10 hearts, 3 still full; 3 of 21 points carried home.
-    const hud = document.querySelector('.ow-hud')!;
-    expect(hud.getAttribute('aria-hidden')).toBe('true');
-    const hearts = [...hud.querySelectorAll('.ow-hearts img')].map((h) => h.getAttribute('src')!);
-    expect(hearts).toHaveLength(10);
-    expect(hearts.filter((h) => h === HEART.full)).toHaveLength(3);
-    expect(hearts.filter((h) => h === HEART.empty)).toHaveLength(7);
-    expect(hud.querySelector('.ow-gems')!.textContent).toBe('3/21');
-    cleanup();
-    await open('#/project/card-payments', 'overworld', 'dark');
-    await metric(/^Points done /);
-    expect((await screen.findByRole('dialog')).querySelector('.ow-hud')?.getAttribute('aria-hidden')).toBe('true');
-  });
-
   it('follow the sprint with the sky: --sprint-progress on the dashboard, gone off it', async () => {
     const { unmount } = await open('#/project/card-payments', 'harvest', 'light');
     const p = Number(document.documentElement.style.getPropertyValue('--sprint-progress'));
@@ -235,10 +210,6 @@ describe('the skins', { timeout: SLOW }, () => {
     ['starship', 'EmptyState', 'empty-sector'],
     ['sprawl', 'Loading', 'jack-in'],
     ['sprawl', 'EmptyState', 'dead-drop'],
-    ['frontier', 'Loading', 'locomotive'],
-    ['frontier', 'EmptyState', 'wanted-poster'],
-    ['overworld', 'Loading', 'sage-cave'],
-    ['overworld', 'EmptyState', 'empty-room'],
   ] as const)("show %s's own art in its %s slot, decorative, beside the words", (theme, slot, file) => {
     const Slot = skinsFor(theme)[slot];
     const { container } = render(<Slot message="Nothing to file." />);
@@ -285,9 +256,12 @@ describe('the skins', { timeout: SLOW }, () => {
   it('mark the rest days on the worklog calendar in Realm, and say what the marks mean', () => {
     // The worklog needs the server's cache, which the preview has none of, so the panel's skin is rendered on its own.
     const Panel = skinsFor('realm').Panel;
-    render(<Panel id="worklog-calendar"><table className="calendar" /></Panel>);
+    // On its own a view reads the standard words, so the themed wording is switched on here, as a person would.
+    const on = { theme: 'realm', scheme: 'light' as const, wording: true, voice: true, saveError: null, setTheme: () => undefined, setScheme: () => undefined, setWording: () => undefined, setVoice: () => undefined };
+    render(<ThemeChoiceProvider value={on}><Panel id="worklog-calendar"><table className="calendar" /></Panel></ThemeChoiceProvider>);
+    // The line says what the marks mean; it carries no (i), since it defines nothing more (#709).
     expect(screen.getByText(/Camp fires mark rest days/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'About rest days' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'About rest days' })).toBeNull();
     expect(document.querySelector('.realm-rest-key + .calendar')).toBeTruthy();
   });
 
@@ -357,7 +331,7 @@ describe('the header (#277)', { timeout: SLOW }, () => {
     expect(brand.textContent).toBe('toil UI');
   });
 
-  it('folds the views, Feedback and the theme into a Menu below 1024px, marks the current page, and closes on Escape', async () => {
+  it('folds the views and Feedback into a Menu below 1024px, marks the current page, and closes on Escape', async () => {
     const real = window.matchMedia;
     window.matchMedia = ((query: string) => ({ matches: query.includes('max-width'), media: query, addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
     try {
@@ -370,7 +344,8 @@ describe('the header (#277)', { timeout: SLOW }, () => {
       // The overview is in the project list at the top of the Menu, not among the views.
       expect(within(within(dialog).getByRole('navigation', { name: 'Views' })).queryByRole('link', { name: 'Toil projects' })).toBeNull();
       expect(await within(dialog).findByRole('link', { name: 'All Toil projects' })).toBeTruthy();
-      expect(within(dialog).getByRole('button', { name: /Theme/ })).toBeTruthy();
+      // The theme is chosen in Settings, Appearance, not from the header's Menu.
+      expect(within(dialog).queryByRole('button', { name: /Theme/ })).toBeNull();
       await userEvent.keyboard('{Escape}');
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       // React Aria hands focus back to the trigger a tick after the popover unmounts.
@@ -391,7 +366,7 @@ describe('the header (#277)', { timeout: SLOW }, () => {
       return { top, bottom: top + height, height, left: 0, right: 0, width: 0, x: 0, y: top, toJSON: () => ({}) } as DOMRect;
     };
     try {
-      await open('#/project/settlement', 'plain', 'light');
+      await open('#/project/settlement', 'crate', 'light');
       expect(screen.queryByRole('navigation', { name: 'Views' })).toBeNull();
       expect(screen.getByRole('button', { name: 'Menu' })).toBeTruthy();
     } finally {
@@ -399,7 +374,7 @@ describe('the header (#277)', { timeout: SLOW }, () => {
     }
     cleanup();
     // One row that fits keeps the views in the header.
-    await open('#/project/settlement', 'plain', 'light');
+    await open('#/project/settlement', 'crate', 'light');
     expect(screen.getByRole('navigation', { name: 'Views' })).toBeTruthy();
   });
 });

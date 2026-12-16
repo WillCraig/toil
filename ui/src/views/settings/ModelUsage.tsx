@@ -1,5 +1,5 @@
 /**
- * Settings, Usage, the AI agent half (#295): what the helper's models used over the last
+ * Usage (under Settings, General, Advanced), the AI agent half (#295): what the helper's models used over the last
  * 30 days, by day, AI agent, model and toil project, and the chats that used the
  * most, all added up in the page by the meter's one function from the
  * records the server keeps in its local cache. Under the totals, the rates Codex's

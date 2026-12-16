@@ -217,6 +217,8 @@ describe('the New Toil project wizard', () => {
       { command: 'projects add-repo', input: { toilProject: 'payments', location: 'https://github.imagile.dev/imagile/pay.git' } },
       { command: 'projects link', input: { toilProject: 'payments', area: 'jira', connection: 'corp-jira' } },
       { command: 'projects link', input: { toilProject: 'payments', area: 'github', connection: 'corp-github' } },
+      // The recommended ticket rules, ticked on the last page for the person to confirm, are chosen on the same press.
+      { command: 'projects standards set', input: { toilProject: 'payments', use: ['user-story', 'acceptance-checklist', 'bug-repro'] } },
     ]);
     expect(JSON.stringify(calls)).not.toContain('shared');
     expect(calls.every((c) => c.extra === undefined)).toBe(true);
@@ -281,7 +283,7 @@ describe('the New Toil project wizard', () => {
     expect(writes(calls).filter((c) => c.command === 'projects link')).toEqual([{ command: 'projects link', input: { toilProject: 'payments', area: 'jira', connection: 'alt-jira' } }]);
   });
 
-  it('with Not now everywhere, runs only projects init, and offers no Jira fields', async () => {
+  it('with Not now everywhere and every ticket rule unticked, runs only projects init, and offers no Jira fields', async () => {
     const { config, calls } = machine({ connections: [row('corp-github', 'github', true)] });
     await open(config);
     await toTools();
@@ -290,6 +292,13 @@ describe('the New Toil project wizard', () => {
     await heading('Create it');
     expect(document.querySelector('[data-new-project-summary]')!.textContent).toContain('No folders or addresses yet.');
     expect(document.querySelector('[data-new-project-summary]')!.textContent).toContain('No tools linked yet.');
+    const boxes = [...document.querySelectorAll<HTMLInputElement>('[data-rules-pick]')];
+    expect(boxes.map((b) => [b.getAttribute('data-rules-pick'), b.checked])).toEqual([
+      ['user-story', true],
+      ['acceptance-checklist', true],
+      ['bug-repro', true],
+    ]);
+    for (const b of boxes) await userEvent.click(b);
     await next();
     await heading('payments was created');
     expect(writes(calls)).toEqual([{ command: 'projects init', input: { name: 'payments' } }]);

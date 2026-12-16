@@ -62,7 +62,7 @@ describe('standards list', () => {
     const d = disk();
     const out = data(await cli(d, ['standards', 'list']));
     expect(out.toilProject).toBeNull();
-    expect(out.standards.map((s: any) => [s.name, s.source])).toEqual([['team', 'repo'], ['gherkin', 'built-in'], ['user-story', 'built-in'], ['bug-repro', 'built-in']]);
+    expect(out.standards.map((s: any) => [s.name, s.source])).toEqual([['team', 'repo'], ['gherkin', 'built-in'], ['user-story', 'built-in'], ['bug-repro', 'built-in'], ['acceptance-checklist', 'built-in']]);
     expect(out.standards[0]).toMatchObject({ description: 'Checked in.', file: expect.stringMatching(/work\/\.toil\/standards\/team\.json$/), rules: [{ id: 'title', name: 'Title', text: 'The title says what changes.' }] });
     expect(out.standards[1].rules[0]).toEqual({ id: 'scenarios', name: 'Acceptance criteria as Given/When/Then', text: expect.stringContaining('This rule is for stories.') });
   });

@@ -20,6 +20,7 @@ import { noAgent } from '../server/agent.ts';
 import { areasFrom, personFrom, settingsFrom } from '../server/config.ts';
 import { MAX_BODY, MAX_CONFIG_BODY, createUiServer, type UiServerOptions } from '../server/server.ts';
 import { toilStore } from '../server/store.ts';
+import { TaskSettingsService, TaskSettingsStore, taskSettingsFile } from '../server/assign/task-settings.ts';
 
 // toil's API builds its own credential store: here it is an in-memory one, so no test reaches the OS keychain.
 const store = vi.hoisted(() => ({ current: undefined as unknown }));
@@ -377,6 +378,37 @@ describe('Toil projects, through toil', () => {
     const readOnly = await execute('projects init', { name: 'x' }, { readOnly: true, caller: 'toil-ui' });
     expect(readOnly).toMatchObject({ ok: false, error: { code: 'WRITE_DISABLED' } });
     expectEnvelope(await config('projects list')).toMatchObject({ ok: true });
+  });
+});
+
+describe("a Toil project's step settings, from its AI agents settings (#697)", () => {
+  it("saves through toil's projects steps set as a person, reads back through projects show, and moves what Toil UI kept on a press", async () => {
+    const { config } = await serve();
+    await config('projects init', { name: 'payments' });
+    const projectFile = () => JSON.parse(readFileSync(join(home, '.toil', 'projects', 'payments.json'), 'utf8'));
+    // What a person saved in Toil UI before toil kept the step settings, and the sandbox, which stays Toil UI's.
+    const dataDir = join(home, '.toil-ui');
+    mkdirSync(dataDir, { recursive: true });
+    writeFileSync(taskSettingsFile(dataDir), JSON.stringify({ version: 1, projects: { payments: { sandbox: true, planStorage: 'item', refine: { guide: 'Ask who it is for.', withPlan: false } } } }));
+    const steps = new TaskSettingsService({ execute, store: new TaskSettingsStore(dataDir), repos: async () => 1 });
+    expect(await steps.read('payments')).toMatchObject({ planStorage: 'item', sandbox: true, refine: { guide: 'Ask who it is for.', withPlan: false }, waiting: { planStorage: 'item', guide: 'Ask who it is for.', withPlan: false } });
+    expect(projectFile().steps).toBeUndefined();
+
+    expect(await steps.save('payments', { instructions: 'Install with npm ci. Test with npm test.' })).toMatchObject({ instructions: 'Install with npm ci. Test with npm test.', instructionsAt: expect.any(String) });
+    expect(projectFile().steps).toEqual({ instructions: 'Install with npm ci. Test with npm test.', instructionsAt: expect.any(String) });
+    // The press moves the rest, and Toil UI's file keeps only the sandbox.
+    const moved = await steps.move('payments');
+    expect(moved).toMatchObject({ planStorage: 'item', sandbox: true, refine: { guide: 'Ask who it is for.', withPlan: false } });
+    expect(moved.waiting).toBeUndefined();
+    expect(projectFile().steps).toMatchObject({ planStorage: 'item', instructions: 'Install with npm ci. Test with npm test.', refine: { guide: 'Ask who it is for.', withPlan: false } });
+    expect(JSON.parse(readFileSync(taskSettingsFile(dataDir), 'utf8')).projects).toEqual({ payments: { sandbox: true } });
+    expectEnvelope(await config('projects show', { toilProject: 'payments' })).toMatchObject({ ok: true, data: { toilProject: { steps: { planStorage: 'item' } } } });
+
+    // toil refuses what it refuses, in its own words: a label no tracker takes as one.
+    await expect(steps.save('payments', { refineLabel: 'ask owner' })).rejects.toMatchObject({ message: expect.stringContaining('no spaces'), fix: expect.stringContaining('to-refine') });
+    // And toil's API runs the command only for a person: with nobody answering, it is refused.
+    expect(await execute('projects steps set', { toilProject: 'payments', planStorage: 'repo' }, { caller: 'toil-ui' })).toMatchObject({ ok: false, error: { code: 'INVALID_INPUT' } });
+    expect(projectFile().steps.planStorage).toBe('item');
   });
 });
 

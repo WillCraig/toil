@@ -91,6 +91,9 @@
 .l-path__text { display: inline-flex; min-width: 0; max-width: 100%; overflow: hidden; white-space: nowrap; overflow-wrap: normal; }
 .l-path__head { min-width: 1.5ch; overflow: hidden; text-overflow: ellipsis; }
 .l-path__tail { flex: none; }
+/* An address shown whole, wrapped wherever it has to, its Copy beside its first line. */
+.l-path--whole { display: flex; align-items: flex-start; }
+.l-path--whole .l-path__text { display: block; white-space: normal; overflow-wrap: anywhere; overflow: visible; }
 .l-copy { flex: none; }
 
 /* Stacked cards on a page: one section gap between neighbours, in every view and theme. Cards inside a grid, list or

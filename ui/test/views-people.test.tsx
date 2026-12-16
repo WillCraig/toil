@@ -35,7 +35,7 @@ describe('the people view (#292)', () => {
     expect(document.querySelector('[data-team-page="people"]')!.getAttribute('aria-current')).toBe('page');
     expect(cards('People and agents').map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual(['Ada D.', 'Bo W.', 'Claude']);
     const claude = screen.getByRole('article', { name: 'Claude' });
-    expect(within(claude).getByRole('list', { name: 'About Claude' }).textContent).toBe('Agent');
+    expect(within(claude).getByRole('list', { name: 'About Claude' }).textContent).toBe('AI agent');
     expect(claude.textContent).toContain('payments-web #51 Retry the address lookup once');
     const ada = screen.getByRole('article', { name: 'Ada D.' });
     // The accounts are one press in with the rest of the card (#657): not an (i) on every card, and not a line on its face.
@@ -43,12 +43,12 @@ describe('the people view (#292)', () => {
     expect(ada.querySelector('details [data-person-accounts]')!.textContent).toContain('GitHub ada-dev · Bitbucket 557058:abc12345-0000-0000-0000-000000000020 (Ada D.)');
     expect(ada.textContent).toContain('written with Claude');
     expect(within(ada).getByRole('heading', { name: 'Reviews waiting on them' }).nextElementSibling!.textContent).toContain('checkout-sdk #12');
-    const team = panel('Team');
+    const team = panel('Team figures');
     expect(team.textContent).toContain('Limit 2 per person. Nobody is over it.');
     expect(team.textContent).toContain('Longest: Bitbucket checkout-sdk #12 (opens in a new tab), 1.3 working days.');
     expect(within(team).getByRole('list', { name: 'Unassigned in Sprint 42' }).textContent).toContain('payments-web#45');
     expect(cards("Not in the Toil project's people").map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual(['Bo W.']);
-    expect(document.body.textContent).toContain('1 pull request was written with an agent the Toil project\'s people don\'t name (branch copilot/receipt-currency).');
+    expect(document.body.textContent).toContain('1 code review was written with an agent the Toil project\'s people don\'t name (branch copilot/receipt-currency).');
     // Load, never a score.
     expect(document.querySelector('main')!.textContent).not.toMatch(/\b(score|rank(ed|ing)?|leaderboard|productivity)\b/i);
   });
@@ -65,9 +65,51 @@ describe('the people view (#292)', () => {
     expect(more.querySelector('[aria-label="Ada D.\'s items on the board"]')).toBeTruthy();
     await userEvent.click(summary);
     expect(more.open).toBe(true);
-    const unassigned = panel('Team').querySelector<HTMLDetailsElement>('details[data-unassigned-more]')!;
+    const unassigned = panel('Team figures').querySelector<HTMLDetailsElement>('details[data-unassigned-more]')!;
     expect(unassigned.open).toBe(false);
     expect(unassigned.querySelector('summary')!.textContent).toMatch(/^Show (the item|the \d+ items)$/);
+  });
+
+  it('is a list, not boxes: the Team figures under a heading with no panel round them, and people as rows (DESIGN.md)', async () => {
+    await open('#/project/checkout-web/people');
+    const team = panel('Team figures');
+    // Never a box around a box: the section holding the three figures is no card itself.
+    expect(team.matches('.l-card, [data-card]')).toBe(false);
+    // The three figures are one row, a label and its number each, with its control beside it: no box round any of them.
+    const strip = team.querySelector('ul[data-team-strip]')!;
+    expect([...strip.children].map((li) => li.querySelector('.team-tile__line h3')!.textContent)).toEqual(['Work in progress', 'Review queue', 'Unassigned this sprint']);
+    for (const li of strip.children) expect(li.matches('.l-card, [data-card]') || li.querySelector('.l-card, [data-card]') !== null).toBe(false);
+    // Each pencil carries its word, a quiet button, never an icon alone (DESIGN.md, Icons).
+    const limit = strip.querySelector<HTMLAnchorElement>('[data-team-figure="wip"] .team-tile__line [data-edit-link]')!;
+    expect([limit.textContent, limit.getAttribute('aria-label'), limit.getAttribute('href')]).toEqual(['Edit limit', null, '#/settings/projects/checkout-web/wip']);
+    expect(limit.className).toMatch(/btn--quiet/);
+    const edit = within(screen.getByRole('heading', { level: 2, name: 'People and agents' }).parentElement!).getByRole('link', { name: 'Edit people' });
+    expect(edit.getAttribute('href')).toBe('#/settings/projects/checkout-web/people');
+    // Team's strip names the tab, so the figures' heading doesn't repeat it on screen.
+    expect(team.querySelector('h2')!.matches('.sr-only')).toBe(true);
+    // Where the figures came from is at the page's foot, after the last section, not between the Team row and the people.
+    expect(team.querySelector('.fed-by')).toBeNull();
+    const foot = document.querySelector('[data-people-sources]')!;
+    expect(foot.querySelector('.fed-by')!.textContent).toMatch(/^From /);
+    expect(foot.previousElementSibling!.matches('section')).toBe(true);
+    // Each person is a row in a list, not a card in a grid.
+    const lists = [...document.querySelectorAll('ul.people-rows')];
+    expect(lists.length).toBeGreaterThan(0);
+    for (const list of lists) expect(list.matches('.l-card-grid')).toBe(false);
+    for (const row of screen.getAllByRole('article')) expect(row.matches('.l-card, [data-card]')).toBe(false);
+  });
+
+  it('says everyone is mapped in one line with its action, with no illustration: a real zero, not an empty page', async () => {
+    await open('#/project/sample-team/people');
+    const line = await waitFor(() => {
+      const l = document.querySelector<HTMLElement>('[data-people-none]');
+      if (!l) throw new Error('not yet');
+      return l;
+    });
+    expect(line.textContent).toContain('Every account with work on its plate is mapped to someone.');
+    expect(within(line).getByRole('link', { name: 'Add a person' })).toBeTruthy();
+    const section = line.closest('section')!;
+    expect(section.querySelector('img, svg:not([data-icon]):not(.icon)')).toBeNull();
   });
 
   it('collapses what a card has nothing in into one muted line, with a dash read aloud as none', async () => {
@@ -78,7 +120,7 @@ describe('the people view (#292)', () => {
       // A heading only for a part that has something.
       const headings = within(card).queryAllByRole('heading', { level: 4 }).map((h) => h.textContent!.replace(/\s*\(.*$/, ''));
       const line = card.querySelector('[data-empties="none"]');
-      for (const part of ['In progress', 'Open pull requests', 'Reviews waiting', 'Blocked', 'Recent activity']) {
+      for (const part of ['In progress', 'Open code reviews', 'Reviews waiting', 'Blocked', 'Recent activity']) {
         const named = (line?.textContent ?? '').includes(part);
         expect(headings.some((h) => h.startsWith(part)) !== named, `${part} on ${card.getAttribute('aria-labelledby')}`).toBe(true);
       }
@@ -91,18 +133,18 @@ describe('the people view (#292)', () => {
 
   it('names a part nobody has read as not read yet, apart from the parts read and found empty (principle 12)', () => {
     const card = { wip: [], prs: [], reviews: [], blocked: [], activity: [], wipCount: 0, moreActivity: 0 } as unknown as Card;
-    expect(emptyParts(card, { work: true, prs: true })).toEqual({ none: ['In progress', 'Open pull requests', 'Reviews waiting', 'Blocked', 'Recent activity'], unread: [] });
-    expect(emptyParts(card, { work: true, prs: false })).toEqual({ none: ['In progress', 'Blocked'], unread: ['Open pull requests', 'Reviews waiting', 'Recent activity'] });
-    expect(emptyParts(card, { work: false, prs: false })).toEqual({ none: [], unread: ['In progress', 'Open pull requests', 'Reviews waiting', 'Blocked', 'Recent activity'] });
+    expect(emptyParts(card, { work: true, prs: true })).toEqual({ none: ['In progress', 'Open code reviews', 'Reviews waiting', 'Blocked', 'Recent activity'], unread: [] });
+    expect(emptyParts(card, { work: true, prs: false })).toEqual({ none: ['In progress', 'Blocked'], unread: ['Open code reviews', 'Reviews waiting', 'Recent activity'] });
+    expect(emptyParts(card, { work: false, prs: false })).toEqual({ none: [], unread: ['In progress', 'Open code reviews', 'Reviews waiting', 'Blocked', 'Recent activity'] });
   });
 
   it('keeps the first line to the counts and the read time, with the explanation in the (i)', async () => {
     await open('#/project/checkout-web/people');
     const lede = document.querySelector('.view-head .lede')!;
-    expect(lede.textContent).toMatch(/^\d+ people? and \d+ agents?, and \d+ accounts? not mapped\. Read /);
+    expect(lede.textContent).toMatch(/^\d+ people? and \d+ agents?(, and \d+ accounts? not matched to anyone)?\. Read /);
     expect(lede.textContent).not.toContain('epics');
     await userEvent.click(within(lede as HTMLElement).getByRole('button', { name: 'About the People view' }));
-    expect((await screen.findByRole('dialog')).textContent).toContain('not the epics and features that hold them');
+    expect((await screen.findByRole('dialog')).textContent).toContain('Work in progress counts items, not epics.');
   });
 
   it('suggests a match by email with the command that applies it, turned off in the preview', async () => {
@@ -116,7 +158,7 @@ describe('the people view (#292)', () => {
     expect(matches.textContent).toContain('Turned off: This is the preview');
     // Which bots were left out is the section's (i) (#657).
     await userEvent.click(screen.getByRole('button', { name: 'About accounts not in the people' }));
-    expect((await screen.findByRole('dialog', { name: 'About accounts not in the people' })).textContent).toContain('1 bot account (svc-renovate) only wrote bots\' pull requests and is left out.');
+    expect((await screen.findByRole('dialog', { name: 'About accounts not in the people' })).textContent).toContain('1 bot account (svc-renovate) only wrote bots\' code reviews and is left out.');
     await userEvent.keyboard('{Escape}');
   });
 
@@ -154,15 +196,15 @@ describe('the people view (#292)', () => {
     expect(await within(bo).findByText(/is mapped to Bo W\. in checkout-web's people\./)).toBeTruthy();
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ command: 'projects person', input: { toilProject: 'checkout-web', name: 'Bo W.', id: [expect.stringMatching(/^(github|bitbucket|jira|ado)=/)] } });
-    await userEvent.click(within(bo).getByRole('button', { name: 'Save for the team' }));
+    await userEvent.click(within(bo).getByRole('button', { name: 'Save the people list for the team' }));
     expect(await within(bo).findByText(/Nothing was committed/)).toBeTruthy();
     expect(sent[1]).toEqual({ command: 'projects people save', input: { toilProject: 'checkout-web' } });
   });
 
-  it('offers Save for the team beside the people, behind a disclosure that says which file changes', async () => {
+  it('offers Save the people list for the team beside the people, behind a disclosure that says which file changes', async () => {
     await open('#/project/checkout-web/people');
     const section = screen.getByRole('heading', { level: 2, name: 'People and agents' }).closest('section') as HTMLElement;
-    expect((within(section).getByRole('button', { name: 'Save for the team' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(section).getByRole('button', { name: 'Save the people list for the team' }) as HTMLButtonElement).disabled).toBe(true);
     expect(section.textContent).not.toContain('.toil/projects');
     // The explanation is the (i) beside the button, not a line or a disclosure on the page.
     expect(section.textContent).not.toContain('Nothing is committed for you.');
@@ -176,7 +218,7 @@ describe('the people view (#292)', () => {
     expect(cards("Accounts in this Toil project's data").map((c) => within(c).getByRole('heading', { level: 3 }).textContent)).toEqual(['D. Okafor', 'J. Park', 'K. Nakamura', 'M. Lind']);
     expect(document.body.textContent).toContain('in Settings, Toil projects.');
     expect(document.body.textContent).not.toContain('toil projects person');
-    expect(panel('Team').textContent).toContain('No limit is set in the Toil project.');
+    expect(panel('Team figures').textContent).toContain('No limit is set in the Toil project.');
   });
 
   it("opens a person's items on the board, filtered to them, with the way back", async () => {

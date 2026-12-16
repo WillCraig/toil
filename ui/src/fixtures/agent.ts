@@ -51,8 +51,8 @@ export const SCRIPTS: Record<string, Record<string, Script>> = {
       label: "What's at risk in this Toil project?",
       parts: [
         `It is day 7 of 10 of Sprint 42: 3 of 21 points are done and 18 remain.`,
-        `${J(101)}'s pull request #311 fails its Jenkins build, and ${J(102)} and ${J(103)} are blocked behind it, holding 11 points back.`,
-        `${J(104)} came over from Sprint 41 and its pull request #305 is still open. ${J(107)} was added after the sprint started, with no estimate.`,
+        `${J(101)}'s code review #311 fails its Jenkins build, and ${J(102)} and ${J(103)} are blocked behind it, holding 11 points back.`,
+        `${J(104)} came over from Sprint 41 and its code review #305 is still open. ${J(107)} was added after the sprint started, with no estimate.`,
       ],
       proposals: [
         agentProposal({
@@ -76,16 +76,16 @@ export const SCRIPTS: Record<string, Record<string, Script>> = {
     deployed: {
       label: 'Where is this work deployed?',
       parts: [
-        `The dev environment runs payments-core 1.14.0 (4e1d2a9), which includes ${J(105)} (pull request #298) and ${J(106)} (#296).`,
+        `The dev environment runs payments-core 1.14.0 (4e1d2a9), which includes ${J(105)} (code review #298) and ${J(106)} (#296).`,
         `The prod environment runs 1.13.2 (1a2b3c4), merged before the sprint, so none of Sprint 42's work is in prod yet.`,
-        `${J(101)} and ${J(104)} have pull requests still open, so neither is deployed anywhere.`,
+        `${J(101)} and ${J(104)} have code reviews still open, so neither is deployed anywhere.`,
       ],
     },
     people: {
       label: "Who's overloaded or blocked?",
       parts: [
         `Nobody is over the Toil project's limit of 2 items in progress. J. Smith has ${J(101)} in progress for 6.9 days, and A. Chen has ${J(104)} in review for 5.9 days.`,
-        `A. Chen is blocked: ${J(102)} waits on ${J(101)}, still in progress with J. Smith, whose pull request ${BB(311)} now waits on J. Smith after A. Chen asked for changes.`,
+        `A. Chen is blocked: ${J(102)} waits on ${J(101)}, still in progress with J. Smith, whose code review ${BB(311)} now waits on J. Smith after A. Chen asked for changes.`,
         `One review waits on J. Smith: ${BB(305)}, open 3.9 working days. A. Chen's Bitbucket account isn't mapped to her yet; the People view suggests it.`,
       ],
     },
@@ -94,7 +94,7 @@ export const SCRIPTS: Record<string, Record<string, Script>> = {
       parts: [
         `${BB(305)} has waited 3.9 working days for a first review from J. Smith, and it now has a merge conflict. It carries ${J(104)}, which came over from Sprint 41.`,
         `${BB(311)} waits on its author: A. Chen asked for changes 0.6 working days ago, and its Jenkins build fails. It carries ${J(101)}, which blocks ${J(102)}.`,
-        `A first review here usually comes within 0.3 working days (the median of 4 pull requests), so 305 is well past it.`,
+        `A first review here usually comes within 0.3 working days (the median of 4 code reviews), so 305 is well past it.`,
       ],
     },
   },
@@ -103,7 +103,7 @@ export const SCRIPTS: Record<string, Record<string, Script>> = {
       label: "What's at risk in this Toil project?",
       parts: [
         `It is day 7 of 9 of Sprint 42: 1 of 16 points is done and 15 remain. The points leave out ${A(2305)}, which is estimated in hours.`,
-        `${A(2303)} can't start until ${A(2302)} is done, and 2302's pull request #87 is still building.`,
+        `${A(2303)} can't start until ${A(2302)} is done, and 2302's code review #87 is still building.`,
         `${A(2304)} came over from Sprint 41 with nothing linked to it. ${A(2305)} and ${A(2306)} were added after the sprint started.`,
         `${A(2307)} was removed from the backlog, which OWI counts as done.`,
       ],
@@ -129,16 +129,16 @@ export const SCRIPTS: Record<string, Record<string, Script>> = {
     deployed: {
       label: 'Where is this work deployed?',
       parts: [
-        `The test environment runs settlement-deploy 20261008.1 (c84e5f0), which includes ${A(2305)} through pull request #84.`,
+        `The test environment runs settlement-deploy 20261008.1 (c84e5f0), which includes ${A(2305)} through code review #84.`,
         `The prod environment runs 20261002.1 (b80a1d2), the job skeleton from before the sprint, so none of Sprint 42's work is in prod yet.`,
-        `${A(2302)}'s pull request #87 is open and its CI run is still in progress.`,
+        `${A(2302)}'s code review #87 is open and its CI run is still in progress.`,
       ],
     },
     people: {
       label: "Who's overloaded or blocked?",
       parts: [
         `This Toil project sets no limit and lists nobody yet, so each account stands on its own. D. Okafor has ${A(2302)} in progress for 7 days, and M. Lind has ${A(2304)} for 15 days.`,
-        `D. Okafor's pull request ${AZ(87)} waits on D. Okafor: J. Park asked for changes 0.8 working days ago.`,
+        `D. Okafor's code review ${AZ(87)} waits on D. Okafor: J. Park asked for changes 0.8 working days ago.`,
         `Nobody's own items are blocked. ${A(2303)} is blocked by ${A(2302)}, but nobody is assigned to it.`,
       ],
     },
@@ -146,7 +146,7 @@ export const SCRIPTS: Record<string, Record<string, Script>> = {
       label: "What's stuck in review, and why?",
       parts: [
         `${AZ(87)} waits on its author: J. Park voted -5 (waiting for the author) 0.8 working days ago, and its CI run is still going. It carries ${A(2302)}, which ${A(2303)} waits on.`,
-        `Nothing else is open. A first review here has taken 0.8 working days at the median, over 3 pull requests.`,
+        `Nothing else is open. A first review here has taken 0.8 working days at the median, over 3 code reviews.`,
       ],
     },
   },
@@ -155,7 +155,7 @@ export const SCRIPTS: Record<string, Record<string, Script>> = {
       label: "What's at risk in this Toil project?",
       parts: [
         `It is day 7 of 10 of Sprint 42: 1 of 11 points is done and 10 remain.`,
-        `${G(43)} was added after the sprint started, and its draft pull request #53 fails the e2e-safari check.`,
+        `${G(43)} was added after the sprint started, and its draft code review #53 fails the e2e-safari check.`,
         `${G(45)} was added on day one and has no estimate.`,
       ],
       proposals: [
@@ -174,15 +174,15 @@ export const SCRIPTS: Record<string, Record<string, Script>> = {
       parts: [
         `${G(43)}'s latest build failed on e2e-safari, it was added after the sprint started, and nothing has changed on it for 6 days.`,
         `${G(45)} has no estimate and hasn't been updated for 7.9 days.`,
-        `${G(42)}'s pull request is merged, but no environment runs it yet.`,
+        `${G(42)}'s code review is merged, but no environment runs it yet.`,
       ],
     },
     deployed: {
       label: 'Where is this work deployed?',
       parts: [
-        `The staging environment runs payments-web 2026.10.12 (5a7e3f1), which includes ${G(44)}'s fix, pull request #50.`,
+        `The staging environment runs payments-web 2026.10.12 (5a7e3f1), which includes ${G(44)}'s fix, code review #50.`,
         `The prod environment runs 2026.10.02 (1c9b8e4), so ${G(44)} isn't in prod yet.`,
-        `${G(42)} and ${G(43)} have pull requests still open, so neither is deployed anywhere. ${G(44)}'s SDK change, imagile/checkout-sdk #12, is still open too.`,
+        `${G(42)} and ${G(43)} have code reviews still open, so neither is deployed anywhere. ${G(44)}'s SDK change, imagile/checkout-sdk #12, is still open too.`,
       ],
     },
     people: {
@@ -215,119 +215,87 @@ export const VOICED: Record<string, Record<string, string[]>> = {
   'card-payments': {
     crate: [
       `Day 7 of 10 on Sprint 42. 3 of 21 points are on the truck, 18 still on the floor.`,
-      `${J(101)} is the pallet in the aisle: its pull request #311 fails the Jenkins build, and ${J(102)} and ${J(103)} wait behind it. That is 11 points not moving.`,
-      `${J(104)} came over from Sprint 41, and its pull request #305 is still open at the dock. ${J(107)} turned up after the sprint started, with no estimate on the label.`,
+      `${J(101)} is the pallet in the aisle: its code review #311 fails the Jenkins build, and ${J(102)} and ${J(103)} wait behind it. That is 11 points not moving.`,
+      `${J(104)} came over from Sprint 41, and its code review #305 is still open at the dock. ${J(107)} turned up after the sprint started, with no estimate on the label.`,
     ],
     harvest: [
       `We're on day 7 of 10 of Sprint 42. 3 of 21 points are in the barn, and 18 are still in the ground.`,
-      `${J(101)}'s pull request #311 keeps failing its Jenkins build, and ${J(102)} and ${J(103)} can't grow until it's mended. That's 11 points waiting on one fence.`,
-      `${J(104)} was carried over from Sprint 41, and its pull request #305 is still open. ${J(107)} was planted after the sprint started, with no estimate yet.`,
+      `${J(101)}'s code review #311 keeps failing its Jenkins build, and ${J(102)} and ${J(103)} can't grow until it's mended. That's 11 points waiting on one fence.`,
+      `${J(104)} was carried over from Sprint 41, and its code review #305 is still open. ${J(107)} was planted after the sprint started, with no estimate yet.`,
     ],
     starship: [
       `Ship's log, day 7 of 10 of Sprint 42. 3 of 21 points complete; 18 remain.`,
-      `Fault: ${J(101)}'s pull request #311 fails its Jenkins build. ${J(102)} and ${J(103)} are held behind it, 11 points in all.`,
-      `${J(104)} transferred from Sprint 41 with pull request #305 still open. ${J(107)} came aboard after the sprint started, with no estimate logged.`,
+      `Fault: ${J(101)}'s code review #311 fails its Jenkins build. ${J(102)} and ${J(103)} are held behind it, 11 points in all.`,
+      `${J(104)} transferred from Sprint 41 with code review #305 still open. ${J(107)} came aboard after the sprint started, with no estimate logged.`,
     ],
     realm: [
       `Candles gutter on day 7 of 10 of Sprint 42. 3 of 21 points are won as experience; 18 still stand as the sprint's hit points.`,
-      `${J(101)}'s pull request #311 fails its Jenkins build: a critical fail on the saving throw. The road is broken there, and ${J(102)} and ${J(103)} wait behind it, 11 points held.`,
-      `${J(104)} was carried from Sprint 41, its pull request #305 still open. ${J(107)} entered the ledger after the sprint began, with no estimate rolled.`,
+      `${J(101)}'s code review #311 fails its Jenkins build: a critical fail on the saving throw. The road is broken there, and ${J(102)} and ${J(103)} wait behind it, 11 points held.`,
+      `${J(104)} was carried from Sprint 41, its code review #305 still open. ${J(107)} entered the ledger after the sprint began, with no estimate rolled.`,
     ],
     sprawl: [
       `Day 7 of 10 on the run, Sprint 42. 3 of 21 points are clean, 18 still live.`,
-      `${J(101)} hit black ICE: its pull request #311 fails the Jenkins build, and ${J(102)} and ${J(103)} are stuck behind it. 11 points going nowhere.`,
-      `${J(104)} rolled over from Sprint 41, its pull request #305 still open, waiting on the fixer. ${J(107)} showed up after the sprint started, no estimate on it.`,
-    ],
-    frontier: [
-      `Day 7 of 10 on the drive for Sprint 42. 3 of 21 points are in the pen; 18 are still out on the range.`,
-      `${J(101)} is the busted axle: its pull request #311 keeps failing the Jenkins boiler test, and ${J(102)} and ${J(103)} sit behind it. That's 11 points going nowhere.`,
-      `${J(104)} rode over from Sprint 41, and its telegram, pull request #305, is still waiting on a signature. ${J(107)} joined after the drive set out, with no estimate on it.`,
-    ],
-    overworld: [
-      `Day 7 of 10 of the journey, Sprint 42. 3 of 21 points are carried home; 18 still lie along the road.`,
-      `A locked door: ${J(101)}'s pull request #311 fails its Jenkins build, its dungeon trial. ${J(102)} and ${J(103)} wait behind that door, 11 points in all. Its key is in that build.`,
-      `${J(104)} was carried over from Sprint 41, and its pull request #305 still waits at the shop. ${J(107)} joined the journey after it began, with no estimate yet.`,
+      `${J(101)} hit black ICE: its code review #311 fails the Jenkins build, and ${J(102)} and ${J(103)} are stuck behind it. 11 points going nowhere.`,
+      `${J(104)} rolled over from Sprint 41, its code review #305 still open, waiting on the fixer. ${J(107)} showed up after the sprint started, no estimate on it.`,
     ],
   },
   settlement: {
     crate: [
       `Day 7 of 9 on Sprint 42. 1 of 16 points is shipped, 15 still on the floor. ${A(2305)} isn't in that count: it's weighed in hours, not points.`,
-      `${A(2303)} can't move until ${A(2302)} clears, and 2302's pull request #87 is still on the forklift check.`,
+      `${A(2303)} can't move until ${A(2302)} clears, and 2302's code review #87 is still on the forklift check.`,
       `${A(2304)} came over from Sprint 41 with nothing strapped to it. ${A(2305)} and ${A(2306)} arrived after the sprint started.`,
       `${A(2307)} was taken off the backlog, which OWI books as done.`,
     ],
     harvest: [
       `Day 7 of 9 of Sprint 42: 1 of 16 points is harvested and 15 are still growing. ${A(2305)} isn't counted in those points; it's measured in hours.`,
-      `${A(2303)} can't be planted until ${A(2302)} is done, and 2302's pull request #87 is still building.`,
+      `${A(2303)} can't be planted until ${A(2302)} is done, and 2302's code review #87 is still building.`,
       `${A(2304)} came over from Sprint 41 with nothing linked to it. ${A(2305)} and ${A(2306)} were sown after the sprint started.`,
       `${A(2307)} was cleared from the backlog, which OWI counts as done.`,
     ],
     starship: [
       `Ship's log, day 7 of 9 of Sprint 42. 1 of 16 points complete; 15 remain. ${A(2305)} is excluded from the count: it is estimated in hours.`,
-      `${A(2303)} cannot launch until ${A(2302)} is done. 2302's pull request #87 is still building.`,
+      `${A(2303)} cannot launch until ${A(2302)} is done. 2302's code review #87 is still building.`,
       `${A(2304)} transferred from Sprint 41 with no links. ${A(2305)} and ${A(2306)} came aboard after the sprint started.`,
       `${A(2307)} was removed from the backlog, which OWI logs as done.`,
     ],
     realm: [
       `The dice fall on day 7 of 9 of Sprint 42. 1 of 16 points is won; 15 remain as hit points. ${A(2305)} is not reckoned in points: it is measured in hours.`,
-      `${A(2303)} cannot march until ${A(2302)} is done, and 2302's pull request #87 is still rolling its saving throw.`,
+      `${A(2303)} cannot march until ${A(2302)} is done, and 2302's code review #87 is still rolling its saving throw.`,
       `${A(2304)} was carried from Sprint 41, bound to nothing. ${A(2305)} and ${A(2306)} joined the quest after the sprint began.`,
       `${A(2307)} was struck from the backlog, which OWI counts as done.`,
     ],
     sprawl: [
       `Day 7 of 9 on the run, Sprint 42. 1 of 16 points is clean, 15 still live. ${A(2305)} isn't in that count: it's sized in hours, not points.`,
-      `${A(2303)} can't move until ${A(2302)} is done, and 2302's pull request #87 is still in its ICE check.`,
+      `${A(2303)} can't move until ${A(2302)} is done, and 2302's code review #87 is still in its ICE check.`,
       `${A(2304)} rolled over from Sprint 41 with nothing linked to it. ${A(2305)} and ${A(2306)} showed up after the sprint started.`,
       `${A(2307)} got pulled off the backlog, which OWI logs as done.`,
-    ],
-    frontier: [
-      `Day 7 of 9 on the drive for Sprint 42. 1 of 16 points is in the pen; 15 are still out. ${A(2305)} isn't in that count: it's tallied in hours, not points.`,
-      `${A(2303)} can't move till ${A(2302)} is done, and 2302's pull request #87 is still in its boiler test.`,
-      `${A(2304)} rode over from Sprint 41 with nothing hitched to it. ${A(2305)} and ${A(2306)} joined after the drive set out.`,
-      `${A(2307)} was struck off the backlog, which OWI books as done.`,
-    ],
-    overworld: [
-      `Day 7 of 9 of the journey, Sprint 42. 1 of 16 points is carried home; 15 remain. ${A(2305)} is not counted in points: it is measured in hours.`,
-      `${A(2303)} waits at a locked door; its key is ${A(2302)}, and 2302's pull request #87 is still in its dungeon trial.`,
-      `${A(2304)} came over from Sprint 41 with nothing linked to it. ${A(2305)} and ${A(2306)} joined the journey after it began.`,
-      `${A(2307)} was taken off the backlog, which OWI counts as done.`,
     ],
   },
   'checkout-web': {
     crate: [
       `Day 7 of 10 on Sprint 42. 1 of 11 points is shipped, 10 still on the floor.`,
-      `${G(43)} turned up after the sprint started, and its draft pull request #53 fails the e2e-safari check.`,
+      `${G(43)} turned up after the sprint started, and its draft code review #53 fails the e2e-safari check.`,
       `${G(45)} has been on the floor since day one with no estimate on the label.`,
     ],
     harvest: [
       `Day 7 of 10 of Sprint 42: 1 of 11 points is harvested and 10 are still growing.`,
-      `${G(43)} was sown after the sprint started, and its draft pull request #53 fails the e2e-safari check.`,
+      `${G(43)} was sown after the sprint started, and its draft code review #53 fails the e2e-safari check.`,
       `${G(45)} was planted on day one and still has no estimate.`,
     ],
     starship: [
       `Ship's log, day 7 of 10 of Sprint 42. 1 of 11 points complete; 10 remain.`,
-      `${G(43)} came aboard after the sprint started; its draft pull request #53 fails the e2e-safari check.`,
+      `${G(43)} came aboard after the sprint started; its draft code review #53 fails the e2e-safari check.`,
       `${G(45)} has been aboard since day one with no estimate logged.`,
     ],
     realm: [
       `The torches burn low on day 7 of 10 of Sprint 42. 1 of 11 points is won; 10 remain as hit points.`,
-      `${G(43)} joined the quest after the sprint began, and its draft pull request #53 fails the e2e-safari check: a critical fail.`,
+      `${G(43)} joined the quest after the sprint began, and its draft code review #53 fails the e2e-safari check: a critical fail.`,
       `${G(45)} was taken up on day one. No one has yet rolled its estimate.`,
     ],
     sprawl: [
       `Day 7 of 10 on the run, Sprint 42. 1 of 11 points is clean, 10 still live.`,
-      `${G(43)} showed up after the sprint started, and its draft pull request #53 fails the e2e-safari check.`,
+      `${G(43)} showed up after the sprint started, and its draft code review #53 fails the e2e-safari check.`,
       `${G(45)} has been live since day one with no estimate on it.`,
-    ],
-    frontier: [
-      `Day 7 of 10 on the drive for Sprint 42. 1 of 11 points is in the pen; 10 are still out on the range.`,
-      `${G(43)} joined after the drive set out, and its draft telegram, pull request #53, fails the e2e-safari check.`,
-      `${G(45)} has been out on the trail since day one with no estimate on it.`,
-    ],
-    overworld: [
-      `Day 7 of 10 of the journey, Sprint 42. 1 of 11 points is carried home; 10 remain.`,
-      `${G(43)} joined the journey after it began, and its draft pull request #53 fails the e2e-safari check.`,
-      `${G(45)} has been on the road since day one, and still has no estimate.`,
     ],
   },
 };
@@ -405,15 +373,15 @@ export const ANALYZE_BRIEFING: Record<string, { recommendation: string; reasons:
   'card-payments': {
     recommendation: `Fix ${J(101)}'s failing checks first: ${J(102)} and ${J(103)} wait behind it, 11 of the 18 points left, and the sprint ends in 3 days.`,
     reasons: [
-      { lens: 'failing', label: 'Failing checks', line: 'holds up 2 items, 11 points', items: [[J(101), `Its pull request ${BB(311)} fails the tokeniser's tests, and ${J(102)} and ${J(103)} wait behind it.`, 'Fix the failing test in the tokeniser before anything else in the chain.']] },
+      { lens: 'failing', label: 'Failing checks', line: 'holds up 2 items, 11 points', items: [[J(101), `Its code review ${BB(311)} fails the tokeniser's tests, and ${J(102)} and ${J(103)} wait behind it.`, 'Fix the failing test in the tokeniser before anything else in the chain.']] },
       { lens: 'blocked', label: 'Blocked', line: '2 items, 11 points, both behind PAY-101', items: [[J(102), `Blocked by ${J(101)} and unchanged for 8 days.`, `Nothing to do until ${J(101)}'s checks pass; its assignee can review ${BB(305)} meanwhile.`], [J(103), `Second in the chain behind ${J(102)}, 8 points, and nobody owns it.`, 'Give it an owner now, so it starts the day the chain clears.']] },
-      { lens: 'waiting', label: 'Waiting on review', line: '1 pull request past 2 working days', items: [[J(104), `Its pull request ${BB(305)} has waited 3.9 working days for a first review, and it came over from Sprint 41.`, `Ask for a first review of ${BB(305)} today.`]] },
+      { lens: 'waiting', label: 'Waiting on review', line: '1 code review past 2 working days', items: [[J(104), `Its code review ${BB(305)} has waited 3.9 working days for a first review, and it came over from Sprint 41.`, `Ask for a first review of ${BB(305)} today.`]] },
     ],
     onTrack: '',
     changed: [],
   },
   settlement: {
-    recommendation: `Get ${A(2302)} done first: ${A(2303)} can't start until it is, and its pull request ${AZ(87)} is still building.`,
+    recommendation: `Get ${A(2302)} done first: ${A(2303)} can't start until it is, and its code review ${AZ(87)} is still building.`,
     reasons: [
       { lens: 'blocked', label: 'Blocked', line: '1 item, 3 points', items: [[A(2303), `Blocked by ${A(2302)}, and nothing has changed on it for 7.9 days.`, `Finish ${A(2302)} first; ${AZ(87)} needs its build to pass.`]] },
       { lens: 'stale', label: 'Stale', line: '1 item past 5 days', items: [[A(2304), 'In progress for 15 days, longer than 85% of the finished items here took, and carried over from Sprint 41.', 'Ask whether it should be split or moved out of the sprint.']] },
@@ -425,7 +393,7 @@ export const ANALYZE_BRIEFING: Record<string, { recommendation: string; reasons:
     recommendation: `Fix ${GH(51)}'s failing checks first: it has waited on them for 2 working days, with no reviewer asked.`,
     reasons: [
       { lens: 'failing', label: 'Failing checks', line: '1 item', items: [[G(43), `Its latest build failed on e2e-safari, and nothing has changed on it for 6 days.`, 'Rerun e2e-safari, then fix or quarantine the failing spec.']] },
-      { lens: 'waiting', label: 'Waiting on review', line: '2 pull requests, 1.3 working days each', items: [[G(42), `${GH(52)} and ${SDK(12)} each wait 1.3 working days for a review.`, 'Ask Ada D. for the two reviews together.']] },
+      { lens: 'waiting', label: 'Waiting on review', line: '2 code reviews, 1.3 working days each', items: [[G(42), `${GH(52)} and ${SDK(12)} each wait 1.3 working days for a review.`, 'Ask Ada D. for the two reviews together.']] },
     ],
     onTrack: '',
     changed: [],
@@ -470,7 +438,7 @@ export function scriptedJob(prompt: string, toilProject?: string): Answer | null
     ],
     ship: [
       `Round 1 of 3 on ${P(target)}, as the scripted preview would answer it: read the review threads and the failing check, draft a reply to each thread, and list what only your terminal can do (edit, run the gate, push).`,
-      'Nothing was read here, so nothing below is checked. After round 3 the loop stops and the pull request is marked needs-human.',
+      'Nothing was read here, so nothing below is checked. After round 3 the loop stops and the code review is marked needs-human.',
     ],
     classify: [
       `Sorting ${target || 'the Toil project'}'s work into categories, as the scripted preview would: the scheme's rules settle what they can (a label, a type, the parent), and the AI agent is asked only about the items left unsure.`,
@@ -491,7 +459,7 @@ export function scriptedJob(prompt: string, toilProject?: string): Answer | null
       : [];
   // Diagram ends in a draft to Save (#582): the sample's own model, as a real run offers the model its last check passed.
   const diagram: DraftDiagram | null | undefined = id === 'map-codebase' ? (sample ? { text: JSON.stringify(sample.model), notMapped: sample.notMapped, title: sample.model.title, views: diagramShow(toilProject!).views, counts: countsOf(sample.model) } : null) : undefined;
-  return { prompt: jobLabel(id, target), parts, citations: citationsOf(parts), by: 'scripted', adapter: 'scripted', model: null, proposals, ...(id === 'ship' ? { warnings: [`Round 1 of 3. After round 3 it stops and the pull request is for a person.`] } : {}), ...(diagram !== undefined ? { diagram } : {}) };
+  return { prompt: jobLabel(id, target), parts, citations: citationsOf(parts), by: 'scripted', adapter: 'scripted', model: null, proposals, ...(id === 'ship' ? { warnings: [`Round 1 of 3. After round 3 it stops and the code review is for a person.`] } : {}), ...(diagram !== undefined ? { diagram } : {}) };
 }
 
 /** What the preview's guide says: canned, plain and short, and about the step it was asked on. It reads no docs and calls no model; it says so. */
@@ -529,7 +497,7 @@ export function scriptedAgent({ delay = 0 }: ScriptedOptions = {}): Agent {
     const guided = GUIDED_SCRIPT[prompt];
     const id = script[prompt] ? prompt : guided && script[guided] ? guided : Object.entries(script).find(([, s]) => s.label === prompt)?.[0];
     const entry = id ? script[id] : undefined;
-    // The voiced risk answer when the voice is on and the theme has one; Plain, and the voice off, read the standard.
+    // The voiced risk answer when the voice is on and the theme has one; a theme with none, and the voice off, read the standard.
     const voiced = id === 'risk' && style?.voice ? VOICED[toilProject]?.[style.theme] : undefined;
     // The sample speaks the words the page does: with plain words on, its toil project is a Toil project, as the rest of the screen says.
     const parts: AnswerPart[] = (voiced ?? entry?.parts ?? (STANDUP_WRITE_UP.test(prompt) ? SCRIPTED_WRITE_UP : [UNSCRIPTED])).map((text) => ({ text: samplePlain() && !voiced ? plainify(text) : text }));

@@ -12,7 +12,7 @@ import { resetFont } from '../src/fonts.ts';
 beforeEach(() => {
   localStorage.clear();
   resetFont();
-  window.history.replaceState(null, '', '/?theme=plain');
+  window.history.replaceState(null, '', '/?theme=harvest');
 });
 afterEach(() => {
   cleanup();
@@ -35,7 +35,7 @@ describe('the Font control', () => {
     expect(options.length).toBeGreaterThan(5);
     await userEvent.click(screen.getByRole('option', { name: 'Garamond' }));
     await waitFor(() => expect(document.documentElement.style.getPropertyValue('--font-body')).toContain("'EB Garamond'"));
-    expect(document.documentElement.dataset.theme).toBe('plain');
+    expect(document.documentElement.dataset.theme).toBe('harvest');
     expect(localStorage.getItem('toil-ui.font')).toBe('garamond');
     expect(within(card).getByRole('button', { name: /Font/ }).textContent).toContain('Garamond');
   });

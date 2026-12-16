@@ -85,7 +85,12 @@ export interface Row {
   reason: string;
   /** Where the row's answer came from: a field, the body, the last sync (the cache, in plain words), or the live command. */
   source: string;
-  /** A ticket rule's row: which rule it is, for "Fix with AI agent" and "Check with AI agent". */
+  /**
+   * The reason in one short line, for a list's "Why not ready" (CV-3): "None found." where the reason runs on to say where
+   * it looked. Absent, the reason is short already. The full reason stays on the item's page and in the line's hover.
+   */
+  short?: string;
+  /** A ticket rule's row: which rule it is, for "Fix with AI agent" and the check a Refine makes first. */
   rule?: { standard: string; rule: string };
   /** A judged ticket rule's row: the AI agent's verdict as it gave it, with who and when (principle 4). */
   judged?: Pick<RuleVerdict, 'verdict' | 'by' | 'at' | 'quote' | 'note'>;
@@ -185,7 +190,7 @@ type Rec = Record<string, unknown>;
 const isRec = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** Keys at the top of a toil project that aren't area sections (src/core/toil-project.ts, TOP_LEVEL). */
-const NOT_SECTIONS = new Set(['$schema', 'name', 'description', 'env', 'repos', 'environments', 'people', 'wipLimit', 'archived', 'analyze', 'classify', 'standards', 'dimensions', 'views']);
+const NOT_SECTIONS = new Set(['$schema', 'name', 'description', 'env', 'repos', 'environments', 'people', 'wipLimit', 'archived', 'analyze', 'classify', 'standards', 'steps', 'dimensions', 'views']);
 
 /**
  * The gate's settings, from the toil project as `projects show` prints it. Each
@@ -299,7 +304,7 @@ export interface GateInput {
   live?: LiveWorkflow;
 }
 
-const row = (check: FixedCheckId, state: RowState, reason: string, source: string): Row => ({ check, label: CHECK_LABEL[check], state, reason, source });
+const row = (check: FixedCheckId, state: RowState, reason: string, source: string, short?: string): Row => ({ check, label: CHECK_LABEL[check], state, reason, source, ...(short ? { short } : {}) });
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 function acceptance(item: WorkItem, area: AreaReadiness | undefined, body: string): Row {
@@ -315,7 +320,7 @@ function acceptance(item: WorkItem, area: AreaReadiness | undefined, body: strin
   if (inBody) return row('acceptance', 'pass', inBody === 'heading' ? 'A heading in the description lists them.' : 'The description has a checklist.', 'description');
   // The field by what it holds, not its tracker id: the raw key stays in the source line, where a person checking it looks.
   const where = field ? 'The acceptance criteria field is empty, and the description has' : 'The description has';
-  return row('acceptance', 'thin', `None found. ${where} no acceptance criteria heading or checklist.`, field ? `field ${field}, description` : 'description');
+  return row('acceptance', 'thin', `None found. ${where} no acceptance criteria heading or checklist.`, field ? `field ${field}, description` : 'description', 'None found.');
 }
 
 function description(item: WorkItem, area: AreaReadiness | undefined, body: string): Row {
@@ -324,9 +329,9 @@ function description(item: WorkItem, area: AreaReadiness | undefined, body: stri
   const real = wordCount(realText(body, area?.templateLines ?? []));
   const left = all - real;
   const aside = left > 0 ? `, not counting ${plural(left, 'word')} of template or placeholder text` : '';
-  if (!item.body || all === 0) return row('description', 'thin', `No description; ${plural(min, 'word')} are needed.`, 'description');
+  if (!item.body || all === 0) return row('description', 'thin', `No description; ${plural(min, 'word')} are needed.`, 'description', 'None.');
   if (real >= min) return row('description', 'pass', `${plural(real, 'word')} of real text${aside}.`, 'description');
-  return row('description', 'thin', `${plural(real, 'word')} of real text${aside}; ${plural(min, 'word')} are needed.`, 'description');
+  return row('description', 'thin', `${plural(real, 'word')} of real text${aside}; ${plural(min, 'word')} are needed.`, 'description', `${real} of ${plural(min, 'word')}.`);
 }
 
 const sameType = (a: WorkItem, b: WorkItem) => a.source.connection === b.source.connection && (a.typeName ?? a.type).toLowerCase() === (b.typeName ?? b.type).toLowerCase();
@@ -334,24 +339,24 @@ const reachedDone = (i: WorkItem) => i.statusCategory === 'DONE' || (i.history?.
 
 function doneState(item: WorkItem, byId: Map<string, WorkItem>, live: LiveWorkflow | undefined): Row {
   const type = item.typeName ?? item.type.toLowerCase();
-  if (item.statusCategory === 'DONE') return row('done', 'fail', `Already done (${item.status ?? 'Done'}).`, 'status');
-  if (live?.error) return row('done', 'thin', `The live read failed: ${live.error}`, `toil ${live.command}`);
+  if (item.statusCategory === 'DONE') return row('done', 'fail', `Already done (${item.status ?? 'Done'}).`, 'status', 'Already done.');
+  if (live?.error) return row('done', 'thin', `The live read failed: ${live.error}`, `toil ${live.command}`, 'The live read failed.');
   if (live?.states) {
     const done = live.states.filter((s) => s.category === 'DONE');
     if (live.kind === 'states') {
       return done.length
         ? row('done', 'pass', `The ${type} workflow has a Done state: ${done.map((s) => s.name).join(', ')}.`, `toil ${live.command}`)
-        : row('done', 'fail', `The ${type} workflow has no Done state, so it can never be finished.`, `toil ${live.command}`);
+        : row('done', 'fail', `The ${type} workflow has no Done state, so it can never be finished.`, `toil ${live.command}`, 'The workflow has no Done state.');
     }
     return done.length
       ? row('done', 'pass', `It can move to Done now: ${done.map((s) => s.name).join(', ')}.`, `toil ${live.command}`)
-      : row('done', 'thin', `None of the ${plural(live.states.length, 'move')} it offers now goes straight to Done; the workflow may get there in more steps.`, `toil ${live.command}`);
+      : row('done', 'thin', `None of the ${plural(live.states.length, 'move')} it offers now goes straight to Done; the workflow may get there in more steps.`, `toil ${live.command}`, 'No move straight to Done now.');
   }
-  if (item.statusCategory === 'UNKNOWN') return row('done', 'thin', `toil couldn't tell what category the status ${item.status ?? '(none)'} is in, so it isn't known to be open.`, 'status');
+  if (item.statusCategory === 'UNKNOWN') return row('done', 'thin', `toil couldn't tell what category the status ${item.status ?? '(none)'} is in, so it isn't known to be open.`, 'status', 'Its status category is not known.');
   if (item.source.area === 'github') return row('done', 'pass', `Open (${item.status ?? 'open'}); a GitHub issue closes from any state.`, 'status');
   const seen = [...byId.values()].find((other) => other.id !== item.id && sameType(other, item) && reachedDone(other));
   if (seen) return row('done', 'pass', `Open (${item.status ?? 'open'}), and another ${type} here reached Done ([[${seen.id}]]), so the workflow gets there.`, 'last sync');
-  return row('done', 'thin', `Open (${item.status ?? 'open'}), but no ${type} in this Toil project has reached Done, so a way there isn't known from the last sync. Check the workflow live.`, 'last sync');
+  return row('done', 'thin', `Open (${item.status ?? 'open'}), but no ${type} in this Toil project has reached Done, so a way there isn't known from the last sync. Check the workflow live.`, 'last sync', `No ${type} here has reached Done yet.`);
 }
 
 function blockers(item: WorkItem, byId: Map<string, WorkItem>): Row {
@@ -359,8 +364,8 @@ function blockers(item: WorkItem, byId: Map<string, WorkItem>): Row {
   if (!by.length) return row('blockers', 'pass', 'Nothing blocks it.', 'links');
   const open = by.filter((l) => byId.has(l.target) && byId.get(l.target)!.statusCategory !== 'DONE');
   const unknown = by.filter((l) => !byId.has(l.target));
-  if (open.length) return row('blockers', 'fail', `Blocked by ${open.map((l) => `[[${l.target}]] (${byId.get(l.target)!.status ?? 'open'})`).join(', ')}.`, 'links');
-  if (unknown.length) return row('blockers', 'thin', `Blocked by ${unknown.map((l) => l.target).join(', ')}, which this Toil project doesn't hold, so whether ${unknown.length === 1 ? "it's" : "they're"} still open isn't known.`, 'links');
+  if (open.length) return row('blockers', 'fail', `Blocked by ${open.map((l) => `[[${l.target}]] (${byId.get(l.target)!.status ?? 'open'})`).join(', ')}.`, 'links', `Blocked by ${open.map((l) => `[[${l.target}]]`).join(', ')}.`);
+  if (unknown.length) return row('blockers', 'thin', `Blocked by ${unknown.map((l) => l.target).join(', ')}, which this Toil project doesn't hold, so whether ${unknown.length === 1 ? "it's" : "they're"} still open isn't known.`, 'links', `Blocked by ${unknown.map((l) => l.target).join(', ')}, outside this Toil project.`);
   return row('blockers', 'pass', `Its ${by.length === 1 ? 'blocker is' : 'blockers are'} done (${by.map((l) => `[[${l.target}]]`).join(', ')}).`, 'links');
 }
 
@@ -368,9 +373,9 @@ function blockers(item: WorkItem, byId: Map<string, WorkItem>): Row {
 const issueRepo = (item: WorkItem) => (item.source.area === 'github' ? (/^[^/]+\/([^#]+)#/.exec(item.source.key)?.[1] ?? null) : null);
 
 function scope(item: WorkItem, settings: ReadinessSettings): Row {
-  if (!settings.sources.includes(item.source.area)) return row('scope', 'fail', `It came from ${item.source.area}, which isn't one of this Toil project's sources (${settings.sources.join(', ') || 'none'}).`, 'toilProject');
+  if (!settings.sources.includes(item.source.area)) return row('scope', 'fail', `It came from ${item.source.area}, which isn't one of this Toil project's sources (${settings.sources.join(', ') || 'none'}).`, 'toilProject', 'Outside this Toil project.');
   const repos = settings.repos;
-  if (!repos.length) return row('scope', 'thin', 'The Toil project names no repository, so an agent could plan it but has nowhere to implement it. Add one under Settings, Toil projects.', 'Toil project repos');
+  if (!repos.length) return row('scope', 'thin', 'The Toil project names no repository, so an agent could plan it but has nowhere to implement it. Add one under Settings, Toil projects.', 'Toil project repos', 'No repository to work in.');
   const own = issueRepo(item);
   if (own && repos.includes(own)) return row('scope', 'pass', `${item.source.area} is one of the Toil project's sources, and its repository, ${own}, is in the Toil project.`, 'Toil project repos');
   if (repos.length === 1) return row('scope', 'pass', `${item.source.area} is one of the Toil project's sources, and an agent works in ${repos[0]}.`, 'Toil project repos');
@@ -437,12 +442,28 @@ export function readinessAll(items: WorkItem[], settings: ReadinessSettings): Re
   return items.map((item) => readiness({ item, settings, byId }));
 }
 
-/** What makes an item Blocked, as the Tickets page says it under its Blocked figure. A ticket rule never does: an AI agent's reading makes an item thin at most. */
-export const BLOCKED_WHY = 'Waiting on another item, done already, or outside the Toil project.';
+/**
+ * What makes an open item Blocked, as the Backlog's tally says it on its Blocked figure and the tab's badge in its hover. A
+ * done item is Blocked too, but neither counts done items. A ticket rule never blocks: an AI agent's reading makes an item thin at most.
+ */
+export const BLOCKED_WHY = 'Blocked by another item, or outside this Toil project.';
 
-/** The open items whose verdict is Blocked: the Tickets page's Blocked figure, which its tab's badge repeats. Ticket rules never block, so it is exact whether or not they are judged. */
-export function blockedOpen(items: WorkItem[], settings: ReadinessSettings): number {
-  return readinessAll(items, settings).filter((r, i) => r.verdict === 'blocked' && items[i]!.statusCategory !== 'DONE').length;
+/** What makes an item Needs more detail, as the Backlog's tally says it on that figure (CV-3). */
+export const THIN_WHY = 'Missing acceptance criteria, a description or another detail.';
+
+/**
+ * Not started yet: neither done nor in progress, the items "ready to start?" is asked of. The Ready check lists these by
+ * default, the started ones one press away. An item whose status category toil can't read stays in, since nothing says it
+ * started, and hiding work on a guess is worse than asking one question too many of it.
+ */
+export const notStarted = (item: WorkItem): boolean => item.statusCategory !== 'DONE' && item.statusCategory !== 'IN_PROGRESS';
+
+/**
+ * The items not started yet whose verdict is Blocked: the Blocked figure the Backlog opens on, which its tab's badge repeats.
+ * Ticket rules never block, so it is exact whether or not they are judged.
+ */
+export function blockedNotStarted(items: WorkItem[], settings: ReadinessSettings): number {
+  return readinessAll(items, settings).filter((r, i) => r.verdict === 'blocked' && notStarted(items[i]!)).length;
 }
 
 /** How many items have each verdict. */

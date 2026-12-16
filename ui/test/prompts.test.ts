@@ -41,12 +41,6 @@ describe('the system prompt', () => {
     expect(compose(name, false)).toBe(RULES);
   });
 
-  it('adds nothing for Plain, which has no voice, even with the voice on and a custom voice saved', () => {
-    expect(THEME_VOICES.get('plain')!.voice).toBeUndefined();
-    expect(compose('plain', true)).toBe(RULES);
-    expect(compose('plain', true, { instructions: null, voice: 'Talk like a pirate.' })).toBe(RULES);
-  });
-
   it('puts a custom voice in place of the theme\'s, and the instructions last, in every theme', () => {
     const saved = { instructions: 'Answer in British English. Lead with risks.', voice: 'Talk like a quartermaster.' };
     expect(compose('crate', true, saved)).toBe(`${RULES}\n\nStyle:\nTalk like a quartermaster.\n\n${STYLE_RULE}\n\nInstructions from the person asking:\nAnswer in British English. Lead with risks.\n\n${INSTRUCTIONS_RULE}`);

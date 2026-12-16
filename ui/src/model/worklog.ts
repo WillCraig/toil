@@ -561,7 +561,7 @@ export function gapsFor(input: Pick<WorklogInput, 'day' | 'syncs' | 'now' | 'ret
   const first = ok[0]!;
   const firstDay = dayOf(first.at)!;
   if (firstDay > day) {
-    out.push(`The earliest sync the cache holds is ${when(first.at)}, after this day. Status and sprint changes, pull requests, reviews and builds come from the sources' own histories, so they're here; new blockers and deployment changes are seen only by a sync, so any from this day are missing. So are events on items a sync doesn't read in full: the 50 most recently closed issues of a repository with no board, and the 20 newest closed pull requests.`);
+    out.push(`The earliest sync the cache holds is ${when(first.at)}, after this day. Status and sprint changes, code reviews and their reviews, and builds come from the sources' own histories, so they're here; new blockers and deployment changes are seen only by a sync, so any from this day are missing. So are events on items a sync doesn't read in full: the 50 most recently closed issues of a repository with no board, and the 20 newest closed code reviews.`);
   } else if (firstDay === day) {
     out.push(`The earliest sync the cache holds ran at ${timeOf(first.at)} UTC on this day; blockers and deployment changes before then weren't watched.`);
   }
@@ -700,7 +700,7 @@ export function markdownOf(page: WorklogPage): string {
     out.push('');
   };
   section('Work items', page.work, 'No status changes, sprint changes or new blockers recorded.');
-  section('Pull requests', page.prs, 'No pull requests opened, reviewed, merged or declined.');
+  section('Code reviews', page.prs, 'No code reviews opened, reviewed, merged or declined.');
   section('Builds and deployments', page.delivery, 'No builds or deployments failed or recovered.');
   out.push('## Agent runs', '');
   if (page.agents.length) for (const r of page.agents) out.push(...runLine(r));

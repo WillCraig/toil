@@ -81,20 +81,20 @@ const progress = () => screen.getByText(/^Step \d of 7/).textContent;
 const passwordFields = () => document.querySelectorAll('input[type="password"]').length;
 
 describe('the setup wizard', () => {
-  it('has an address of its own, and the first run, Settings and the palette lead to it', () => {
+  // Settings' own setup button went (UI-5, the team's review, 2026-12-11): the first run and the palette lead here, and the address itself.
+  it('has an address of its own, and the first run and the palette lead to it', () => {
     expect(parseRoute('#/setup')).toEqual({ view: 'setup' });
     const src = (file: string) => readFileSync(join(import.meta.dirname, '..', 'src', file), 'utf8');
     expect(src('components/first-run.tsx')).toContain('SETUP_HREF');
-    expect(src('views/Settings.tsx')).toContain('href="#/setup"');
+    expect(src('views/Settings.tsx')).not.toContain('href="#/setup"');
     expect(src('components/palette.tsx')).toContain("go: { href: '#/setup' }");
   });
 
   it('welcomes in plain words and promises nothing changes without you', async () => {
     await open(emptyMachine().config);
     expect(progress()).toContain('Step 1 of 7');
-    expect(document.querySelector('[data-setup-promise]')!.textContent).toMatch(/Nothing changes in your tools without your press/);
-    // A link made here allows changes (#697), and the first page says so with the way out.
-    expect(document.querySelector('[data-setup-promise]')!.textContent).toMatch(/a link made here allows changes, and Make read only turns them off/);
+    expect(document.querySelector('[data-setup-promise]')!.textContent).toBe('Toil UI changes your tools only when you press a button. A link you make allows that; Make read only turns it off at any time.');
+    // Principle 2 (#697): the first page says a link allows changes and names the switch; the link step shows the switch itself.
     expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull();
   });
@@ -403,7 +403,9 @@ describe('the setup wizard', () => {
     expect(screen.queryByRole('button', { name: 'Use this helper' })).toBeNull();
     expect(screen.getAllByRole('radio').map((r) => (r as HTMLInputElement).value)).toEqual(['claude', 'copilot', 'codex', '__later']);
     expect((screen.getByRole('radio', { name: /^Claude/ }) as HTMLInputElement).disabled).toBe(true);
-    expect(document.querySelector('[data-adapter="claude"]')!.textContent).toContain('It has to be installed and signed in before you can choose it.');
+    // "Not set up yet" beside the name says it once; the card doesn't repeat it in a sentence.
+    expect(document.querySelector('[data-adapter="claude"]')!.textContent).toContain('Not set up yet');
+    expect(document.querySelector('[data-adapter="claude"]')!.textContent).not.toContain('installed and signed in');
     // Choosing a ready one is the whole answer.
     await userEvent.click(screen.getByRole('radio', { name: /^GitHub Copilot/ }));
     expect(nextButton().disabled).toBe(false);

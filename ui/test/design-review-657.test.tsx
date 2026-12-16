@@ -44,7 +44,7 @@ describe('Tickets (#657)', () => {
     const items = panel('Items');
     expect(within(items).getByRole('table')).toBeTruthy();
     expect(items.querySelector('.filter-bar, [data-filter-bar]') ?? within(items).queryByRole('button', { name: /Add filter/ })).not.toBeNull();
-    expect((await screen.findByRole('button', { name: 'Start 1 ready item' })).textContent).toBe('Start 1');
+    expect((await screen.findByRole('button', { name: 'Plan 1 ready item with AI agent' })).textContent).toBe('Plan 1 with AI agent');
   });
 });
 

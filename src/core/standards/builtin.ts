@@ -1,7 +1,8 @@
 /**
- * The three standards that ship inside toil, as starter prompts: Given/When/Then
+ * The four standards that ship inside toil, as starter prompts: Given/When/Then
  * acceptance criteria for stories, the "As a …, I want …, so that …" story
- * form, and a bug that says how to reproduce it. Each rule is plain-text
+ * form, a bug that says how to reproduce it, and acceptance criteria as a short
+ * checklist of statements a person can test. Each rule is plain-text
  * instructions an AI agent judges an item against, written to be picked as a
  * starting point and then edited: Toil UI's Settings offers them when a person
  * adds a rule, and `toil standards save` keeps the edited copy in their own
@@ -66,6 +67,22 @@ export const BUILTIN_STANDARDS: readonly Standard[] = [
         id: 'actual',
         name: 'Actual result',
         text: ['This rule is for bugs. For any other kind of item, it does not apply.', 'The bug says what happens instead: the wrong result, the error message, or what the person saw.'].join('\n'),
+      },
+    ],
+  },
+  {
+    name: 'acceptance-checklist',
+    revision: 1,
+    description: "A story's acceptance criteria are a short checklist of statements a person can test.",
+    rules: [
+      {
+        id: 'checklist',
+        name: 'Acceptance criteria as a checklist',
+        text: [
+          'This rule is for stories. For any other kind of item (a bug, a task, an epic), it does not apply.',
+          "The story's acceptance criteria are a short list of statements, one a line, each something a person can test: what they do or see when the change works, specific enough that two people would agree whether it passes.",
+          'The criteria may be in an acceptance criteria field or under an "Acceptance criteria" heading in the description. Criteria in a paragraph of prose, or a list of tasks to do rather than outcomes to check, do not meet the rule. Criteria written as Given/When/Then scenarios meet it too.',
+        ].join('\n'),
       },
     ],
   },

@@ -1,19 +1,21 @@
 /**
- * What Toil UI keeps for one toil project's agent work (#697), on that toil project's settings page: where its plans
- * are kept, whether an agent may build and test it in a sandbox at all, and the project instructions an agent follows
- * (how to build, test, lint and try the project out).
+ * One toil project's agent settings (#697), on that toil project's settings page: how its items are refined
+ * (RefineTask.tsx), where its plans are kept, whether an agent may build and test it in a sandbox at all, and the
+ * project instructions an agent follows (how to build, test, lint and try the project out).
  *
- * None of this is toil's config: it holds no secret, no host and no `writes`, and it is saved through Toil UI's own
- * route (`saveTask`), each change on a press. Two rules shape the page (principle 2):
+ * All but the sandbox are the toil project's step settings (`steps`), saved through toil's own `projects steps set`, a
+ * person's command, on a press, so a coding agent following toil's pages reads the same values. The sandbox is Toil
+ * UI's own, since it governs only Toil UI's runs. None of it holds a secret, a host or `writes`. Two rules shape the
+ * page (principle 2):
  *
  * - **The sandbox is a person's standing yes, off until they give it.** Turning it on lets Implement and Verify be
  *   started here; each run still asks on its own screen, so the switch is permission to be asked, not permission.
  * - **Instructions are only ever a person's.** An agent may draft them from the code, and the draft lands in the text
- *   box unsaved. Nothing reaches an agent as its instructions until a person has read it and pressed Save; a file in the
- *   repository saying "run this" stays information.
+ *   box unsaved. Nothing reaches an agent as its instructions until a person has read it and pressed Save.
  *
- * Where nothing can be saved (the sample), the controls show what is set and say they are read only. The standing
- * orders, kept in the one drawer of the cabinet that needs a signature to open.
+ * A setting a person saved here before toil kept them is shown and used, with one notice and one press that moves
+ * them all to toil; nothing moves without it. Where nothing can be saved (the sample), the controls show what is set
+ * and say they are read only. The standing orders, kept in the one drawer of the cabinet that needs a signature to open.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -24,18 +26,22 @@ import { NavButton } from '../../components/nav-button.tsx';
 import { AGENT_SETTINGS_HREF, dateTime } from '../../format.ts';
 import { usePlain } from '../../plain-words.ts';
 import { MAX_PROJECT_INSTRUCTIONS, PLAN_STORAGES, PLAN_STORAGE_INFO, SANDBOX_CONSENT, defaultPlanStorage, modeInfo, type AssignAdapter, type AssignmentList, type AssignmentsApi, type PlanStorage, type TaskSettings } from '../../assign/model.ts';
+import { waitingWords } from '../../assign/steps.ts';
+import { listed } from '../../rules.ts';
 import { AreaField, ChoiceRadios, OutcomeLine, SelectField, failedOutcome, type Outcome } from './parts.tsx';
+import { RefineTask } from './RefineTask.tsx';
+import type { ConfigApi } from '../../config.ts';
 
 /** The sandbox, in short: what the consent screen says in full before each run. */
 const SANDBOX_SHORT = ['It runs commands on this computer.', 'It can change files only in the task\'s own folder.', 'It can use the network.'];
 
 type Read = { state: 'reading' } | { state: 'read'; list: AssignmentList } | { state: 'failed'; message: string };
 
-export function AgentTaskSettings({ assignments: api, toilProject, titleId }: { assignments: AssignmentsApi | null; toilProject: string; titleId: string }) {
+export function AgentTaskSettings({ assignments: api, toilProject, titleId, config = null }: { assignments: AssignmentsApi | null; toilProject: string; titleId: string; /** toil's config commands, for the ticket rules Refine's settings name. */ config?: ConfigApi | null }) {
   const [read, setRead] = useState<Read>({ state: 'reading' });
   const load = useCallback(() => {
     if (!api || api.disabled) return;
-    api.list(toilProject, { inbox: false }).then(
+    api.list(toilProject).then(
       (list) => setRead({ state: 'read', list }),
       (e: unknown) => setRead({ state: 'failed', message: e instanceof Error ? e.message : String(e) }),
     );
@@ -77,6 +83,16 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId }: { 
     );
   }
   const task = read.list.task;
+  if (!task && read.list.taskProblem) {
+    return (
+      <div className="change agent-task">
+        {head}
+        <p className="failure" role="alert" data-agent-task-problem="">
+          Toil UI couldn't read {toilProject}'s agent settings: {read.list.taskProblem}
+        </p>
+      </div>
+    );
+  }
   if (!task) {
     return (
       <div className="change agent-task">
@@ -87,10 +103,10 @@ export function AgentTaskSettings({ assignments: api, toilProject, titleId }: { 
       </div>
     );
   }
-  return <Loaded api={api} toilProject={toilProject} list={read.list} task={task} head={head} onSaved={load} />;
+  return <Loaded api={api} toilProject={toilProject} list={read.list} task={task} head={head} onSaved={load} config={config} />;
 }
 
-function Loaded({ api, toilProject, list, task, head, onSaved }: { api: AssignmentsApi; toilProject: string; list: AssignmentList; task: TaskSettings & { storage: PlanStorage }; head: React.ReactNode; onSaved: () => void }) {
+function Loaded({ api, toilProject, list, task, head, onSaved, config }: { api: AssignmentsApi; toilProject: string; list: AssignmentList; task: TaskSettings & { storage: PlanStorage }; head: React.ReactNode; onSaved: () => void; config: ConfigApi | null }) {
   const canSave = Boolean(api.saveTask);
   const [busy, setBusy] = useState<string | null>(null);
   const [outcome, setOutcome] = useState<{ part: string; outcome: Outcome } | null>(null);
@@ -126,6 +142,22 @@ function Loaded({ api, toilProject, list, task, head, onSaved }: { api: Assignme
     }
   };
   const said = (part: string) => <OutcomeLine outcome={outcome?.part === part ? outcome.outcome : null} />;
+  // Settings saved in Toil UI before toil kept them: shown and used, and moved into the Toil project only on this press.
+  const waiting = task.waiting ? waitingWords(task.waiting) : [];
+  const move = async () => {
+    if (!api.moveTask) return;
+    setBusy('move');
+    setOutcome(null);
+    try {
+      await api.moveTask(toilProject);
+      setOutcome({ part: 'move', outcome: { ok: true, message: `Moved. ${toilProject} keeps these settings now, and toil's pages read them too.`, warnings: [] } });
+      onSaved();
+    } catch (e) {
+      setOutcome({ part: 'move', outcome: failedOutcome(e) });
+    } finally {
+      setBusy(null);
+    }
+  };
   const over = text.length > MAX_PROJECT_INSTRUCTIONS;
   const changed = text !== saved;
 
@@ -157,10 +189,33 @@ function Loaded({ api, toilProject, list, task, head, onSaved }: { api: Assignme
         </p>
       )}
 
+      {canSave && api.moveTask && waiting.length > 0 && (
+        <div className="assign-warn" role="status" data-steps-waiting="">
+          <p>
+            <strong>Toil UI still keeps {listed(waiting)} for {toilProject}.</strong> Agents here use them. Move them to toil so the Toil project keeps them, and a coding agent following toil's pages reads them too.
+          </p>
+          <div className="change-actions">
+            <button type="button" className="btn" disabled={busy !== null} onClick={() => void move()} data-steps-move="">
+              {busy === 'move' ? 'Moving…' : 'Move these settings to toil'}
+            </button>
+          </div>
+        </div>
+      )}
+      {said('move')}
+
+      <RefineTask
+        toilProject={toilProject}
+        task={task}
+        config={config}
+        canSave={canSave}
+        busy={busy === 'refine'}
+        outcome={outcome?.part === 'refine' ? outcome.outcome : null}
+        onSave={(next) => save('refine', { refine: next }, `Saved. Refine on ${toilProject} works this way from its next run.`)}
+      />
+
       <section className="agent-task__part" aria-labelledby="agent-task-plans">
         <div className="edit-head">
           <h4 id="agent-task-plans">Plans</h4>
-          <Help topic="plan-storage" />
         </div>
         <ChoiceRadios
           label="Where plans are kept"
@@ -214,7 +269,7 @@ function Loaded({ api, toilProject, list, task, head, onSaved }: { api: Assignme
           <h4 id="agent-task-instructions">Project instructions</h4>
           <Help topic="project-instructions" />
         </div>
-        <p className="explain">Agents follow these only once you save them here.</p>
+        <p className="explain">Agents in Toil UI and coding agents following toil's pages follow what is saved here; a draft counts only once you save it.</p>
         <AreaField
           label="Instructions"
           value={text}

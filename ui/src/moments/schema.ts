@@ -107,7 +107,7 @@ export interface EventMoment extends MomentArt {
 export interface ThemeMoments {
   /** The launch splash. Absent: none. */
   splash?: SplashMoment;
-  /** The loading screens. Absent: the theme's Loading skin (Plain's is its text alone). */
+  /** The loading screens. Absent: the theme's Loading skin (the default's is its text alone). */
   loader?: LoaderMoment;
   /** How toil tips are framed on a loading screen: only the label. Absent: "Tip". */
   tips?: { label: string };

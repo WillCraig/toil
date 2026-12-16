@@ -34,7 +34,7 @@ import { PullRequestActions, useConnectionInfo, type ConnectionInfo } from '../c
 const round1 = (n: number) => Math.round(n * 10) / 10;
 const ALL: KindOrAll[] = ['ALL', ...KINDS];
 const files = (n: number | null) => (n === null ? 'files not counted' : `${n} ${n === 1 ? 'file' : 'files'}`);
-const ONE = { HUMAN: 'Person', AGENT: 'Agent', BOT: 'Bot' } as const;
+const ONE = { HUMAN: 'Person', AGENT: 'AI agent', BOT: 'Bot' } as const;
 
 /** The author as a name and a badge; the signal that said who wrote it (a trailer, a branch) is one step in. */
 function Author({ change }: { change: Change }) {
@@ -172,7 +172,7 @@ function metricRows(m: PrMetrics): MetricRow[] {
     { name: 'Pickup', note: 'opened to first review', sample: m.pickup, unit: daysText },
     { name: 'Review', note: 'first review to approval', sample: m.review, unit: daysText },
     { name: 'Merge', note: 'approval to merge', sample: m.merge, unit: daysText },
-    { name: 'Review rounds', note: 'per merged pull request', sample: m.rounds, unit: rounds },
+    { name: 'Review rounds', note: 'per merged code review', sample: m.rounds, unit: rounds },
   ];
 }
 
@@ -199,10 +199,10 @@ export function Flow({ m, read, plain = true }: { m: PrMetrics; read: boolean; p
     return (
       <p className="note" data-flow-empty="">
         {read ? (
-          `No pull requests opened or merged in the ${weeks} weeks from ${dateTime(m.from)}, so there is no flow to measure.`
+          `No code reviews opened or merged in the ${weeks} weeks from ${dateTime(m.from)}, so there is no flow to measure.`
         ) : (
           <>
-            <Unread /> No pull requests read yet, so there is no flow to measure.
+            <Unread /> No code reviews read yet, so there is no flow to measure.
           </>
         )}
       </p>
@@ -220,29 +220,29 @@ export function Flow({ m, read, plain = true }: { m: PrMetrics; read: boolean; p
     <>
       {/* The period and what n counts qualify every figure below, so they stay on the page; what "unknown" covers is in the (i). */}
       <p className="note">
-        {weeks} weeks from {dateTime(m.from)}. n is how many pull requests a figure rests on.
+        {weeks} weeks from {dateTime(m.from)}. n is how many code reviews a figure rests on.
         {absent.length > 0 && ` None by ${listText(absent)} in this period.`}
       </p>
-      {rows.length > 0 && <DataTable className="pr-metrics" label="Pull request flow by author kind" rows={rows} rowKey={(r) => r.name} columns={metricColumns(kinds)} />}
+      {rows.length > 0 && <DataTable className="pr-metrics" label="Code review flow by author kind" rows={rows} rowKey={(r) => r.name} columns={metricColumns(kinds)} />}
       {unmeasured.length > 0 && (
         <p className="note" data-flow-unmeasured="">
-          {listText(unmeasured)}: no pull request has reached {unmeasured.length === 1 ? 'that step' : 'those steps'} in this period, so there is no median yet.
+          {listText(unmeasured)}: no code review has reached {unmeasured.length === 1 ? 'that step' : 'those steps'} in this period, so there is no median yet.
         </p>
       )}
       {m.mergedUnreviewed.ALL > 0 && (
         <p className="note">
-          {m.mergedUnreviewed.ALL} merged {m.mergedUnreviewed.ALL === 1 ? 'pull request has' : 'pull requests have'} no approval on record, so review and merge time leave {m.mergedUnreviewed.ALL === 1 ? 'it' : 'them'} out ({KINDS.map((k) => `${KIND_LABEL[k]}: ${m.mergedUnreviewed[k]}`).join(', ')}).
+          {m.mergedUnreviewed.ALL} merged {m.mergedUnreviewed.ALL === 1 ? 'code review has' : 'code reviews have'} no approval on record, so review and merge time leave {m.mergedUnreviewed.ALL === 1 ? 'it' : 'them'} out ({KINDS.map((k) => `${KIND_LABEL[k]}: ${m.mergedUnreviewed[k]}`).join(', ')}).
         </p>
       )}
       <h3>Merged per week</h3>
       {merged > 0 ? (
         <div className="pr-spark">
-          <ThroughputSpark weeks={m.throughput.ALL} noun="pull requests merged" />
+          <ThroughputSpark weeks={m.throughput.ALL} noun="code reviews merged" />
         </div>
       ) : null}
       <p className="note">
         {merged > 0 ? `${kinds.filter((k) => k !== 'ALL').map((k) => `${KIND_LABEL[k]}: ${m.throughput[k].reduce((n, w) => n + w.items.length, 0)}`).join(', ')}.` : `None merged in ${weeks} weeks.`}
-        {m.unplacedMerges > 0 && ` ${m.unplacedMerges} merged ${m.unplacedMerges === 1 ? 'pull request has' : 'pull requests have'} no merge time on record (Bitbucket Cloud keeps none) and ${m.unplacedMerges === 1 ? "isn't" : "aren't"} counted in a week.`}
+        {m.unplacedMerges > 0 && ` ${m.unplacedMerges} merged ${m.unplacedMerges === 1 ? 'code review has' : 'code reviews have'} no merge time on record (Bitbucket Cloud keeps none) and ${m.unplacedMerges === 1 ? "isn't" : "aren't"} counted in a week.`}
       </p>
       {/* The sizes fold under Flow (#657): the waiting list already shows each open one's size. */}
       {opened ? (
@@ -254,7 +254,7 @@ export function Flow({ m, read, plain = true }: { m: PrMetrics; read: boolean; p
           <DisclosureBody>
         <DataTable
           className="pr-sizes"
-          label="Pull request sizes by author kind"
+          label="Code review sizes by author kind"
           rows={sizeRows}
           rowKey={(s) => s}
           columns={[
@@ -359,7 +359,12 @@ export function PullRequests() {
       </div>
 
       <Panel id="queue" title="Waiting now" calls={calls} info={<Help topic="prs-queue" />}>
-        {queue.length ? <DataTable className="pr-queue" label="Open pull requests" wide rows={queue} rowKey={(r) => r.change.id} columns={queueColumns(connections, plain.on)} /> : <Empty message="No open pull requests for this Toil project." action={<SyncOr sync={sync}><EmptyLink edit href={toilProjectEditHref(toilProject.name, 'repos')}>Add a repository</EmptyLink></SyncOr>} />}
+        {queue.length ? <DataTable className="pr-queue" label="Open code reviews" wide rows={queue} rowKey={(r) => r.change.id} columns={queueColumns(connections, plain.on)} /> : <Empty message="No open code reviews for this Toil project." action={<SyncOr sync={sync}><EmptyLink edit href={toilProjectEditHref(toilProject.name, 'repos')}>Add a repository</EmptyLink></SyncOr>} />}
+        {queue.length > 0 && (
+          <p className="note" data-size-legend="">
+            Size: {SIZES.map((s) => (s === 'XL' ? `XL ${SIZE_LINES.L + 1}+ lines` : `${s} up to ${SIZE_LINES[s]}`)).join(', ')} changed. The number after the squares is lines changed (added plus deleted) and files; the five squares split added from deleted.
+          </p>
+        )}
         {closedFlags.length > 0 && (
           <details className="board-more" data-closed-flags="">
             <summary className="btn btn--secondary btn--sm">
@@ -389,7 +394,7 @@ export function PullRequests() {
       <Panel id="reviewers" title="Suggested reviewers" calls={toilProject.calls.owners ?? []} alerts={false} info={<Help topic="prs-reviewers" />}>
         {/* Plain words, no file paths (#657): whether the code owners were read is the source; where the file sits is the host's business. */}
         {(toilProject.calls.owners ?? []).length > 0 && (toilProject.calls.owners ?? []).every((c) => c.ok) && !Object.keys(toilProject.codeowners ?? {}).length && <p className="evidence">No code owners file was found in the repository.</p>}
-        {unasked.length ? <Unasked rows={unasked} prs={prs} rules={rules} toilProject={toilProject.name} people={people} /> : <p>Every open pull request has a reviewer asked.</p>}
+        {unasked.length ? <Unasked rows={unasked} prs={prs} rules={rules} toilProject={toilProject.name} people={people} /> : <p>Every open code review has a reviewer asked.</p>}
       </Panel>
     </PeekLinks>
   );

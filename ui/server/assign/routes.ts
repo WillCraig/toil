@@ -2,16 +2,19 @@
  * The assignment routes (#293), under `api/assignments`, behind the
  * Host, Origin and JSON checks every other route has (server.ts):
  *
- *   GET  assignments?toil project=<name>        the toil project's assignments, the inbox read again first
- *                                          (&inbox=0: only read, queueing nothing)
+ *   GET  assignments?toil project=<name>        the toil project's assignments
  *   GET  assignments/one?id=<id>           one assignment with its transcript
  *   GET  assignments/events?since=<seq>    NDJSON: the kept events after seq, then each as it happens;
  *                                          since=latest skips the kept ones (#306's notifications)
- *   POST assignments                       { toil project, item, mode, adapter, repo?, standard? }: assign and queue;
- *                                          standard { standard, rule } asks a refine to meet one ticket
+ *   POST assignments                       { toil project, item, mode, adapter, repo?, standard?, withPlan? }: assign and queue;
+ *                                          withPlan: a Refine goes on to the plan in the same run;
+ *                                          standard { standard, rule } asks a Refine to meet one ticket
  *                                          rule (#657), { standard, rules: [...] } several of one standard;
  *                                          refused unless the item still misses at least one
- *   POST assignments/start                 { id, adapter? }: start one the tracker queued
+ *   POST assignments/start                 { id, adapter?, consent?, repo? }: start a renewed run that waits for Start
+ *   POST assignments/interview             { id, answers: [{ kind: accept | edit | unknown, text }] }: answers a
+ *                                          Refine's interview, one answer a question, and queues it again
+ *   POST assignments/check-rules           { id }: check a Refine's rewrite against the ticket rules again
  *   POST assignments/cancel                { id }
  *   POST assignments/apply                 { id, proposal }: run that proposal through toil's write gate
  *   POST assignments/dismiss               { id, proposal }
@@ -32,8 +35,10 @@ export interface AssignmentControl {
   queue: AssignmentQueue;
   /** Checks and saves the limits; absent with sample data, which keeps its own. */
   saveSettings?(input: unknown): AssignSettings;
-  /** Checks and saves what Toil UI keeps for one toil project's agent work (#697); absent with sample data. */
-  saveTask?(toilProject: string, input: Record<string, unknown>): TaskSettings;
+  /** Checks and saves one toil project's agent settings (#697): the sandbox in Toil UI, the rest through toil; absent with sample data. */
+  saveTask?(toilProject: string, input: Record<string, unknown>): Promise<TaskSettings>;
+  /** Moves the settings Toil UI kept before toil did into the toil project, through toil; absent with sample data. */
+  moveTask?(toilProject: string): Promise<TaskSettings>;
   /** Has an agent draft project instructions from Toil UI's own clones; a person saves them through saveTask. */
   draftInstructions?(toilProject: string, adapter: unknown, signal: AbortSignal): Promise<{ text: string; from: string[] }>;
 }
@@ -62,7 +67,7 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
     case 'GET assignments': {
       const toilProject = url.searchParams.get('toilProject');
       if (!toilProject) throw new AssignError('Name the Toil project.', 'Ask api/assignments?toilProject=<name>.');
-      h.json(res, 200, await queue.list(toilProject, { inbox: url.searchParams.get('inbox') !== '0' }));
+      h.json(res, 200, await queue.list(toilProject));
       return true;
     }
     case 'GET assignments/one': {
@@ -105,6 +110,14 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       h.json(res, 200, queue.answer(idOf(body), body.text));
       return true;
     }
+    case 'POST assignments/interview': {
+      const body = await h.readJson(req);
+      h.json(res, 200, queue.interview(idOf(body), body.answers));
+      return true;
+    }
+    case 'POST assignments/check-rules':
+      h.json(res, 200, queue.checkRewrite(idOf(await h.readJson(req))));
+      return true;
     case 'POST assignments/keep-plan':
       h.json(res, 200, await queue.keepPlan(idOf(await h.readJson(req))));
       return true;
@@ -118,7 +131,14 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       if (!control.saveTask) throw new AssignError("The sample's agent settings can't be changed.", 'Start toil-ui without --sample to set your own.', 404);
       const body = await h.readJson(req);
       if (typeof body.toilProject !== 'string' || !body.toilProject) throw new AssignError('Name the Toil project.', 'Send { "toilProject": "<name>", "planStorage": "repo" | "item" | "private", "sandbox": true | false, "instructions": "<text>" }, with only what changes.');
-      h.json(res, 200, control.saveTask(body.toilProject, body));
+      h.json(res, 200, await control.saveTask(body.toilProject, body));
+      return true;
+    }
+    case 'POST assignments/task/move': {
+      if (!control.moveTask) throw new AssignError("The sample's agent settings can't be changed.", 'Start toil-ui without --sample to set your own.', 404);
+      const body = await h.readJson(req);
+      if (typeof body.toilProject !== 'string' || !body.toilProject) throw new AssignError('Name the Toil project.', 'Send { "toilProject": "<name>" }.');
+      h.json(res, 200, await control.moveTask(body.toilProject));
       return true;
     }
     case 'POST assignments/instructions/draft': {
@@ -157,6 +177,6 @@ export async function assignmentRoute(key: string, req: IncomingMessage, res: Se
       return true;
     }
     default:
-      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, instructions/draft and settings.', 404);
+      throw new AssignError(`There is no ${key} in the API.`, 'The assignment routes are assignments, assignments/one, assignments/events, and POST assignments/start, findings, answer, interview, check-rules, cancel, apply, dismiss, finish, renew, commit, push, keep-plan, task, task/move, instructions/draft and settings.', 404);
   }
 }

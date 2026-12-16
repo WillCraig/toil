@@ -13,14 +13,15 @@
  * page has. The guide never sees a secret and runs nothing itself: a command it
  * suggests is run by a person pressing Run this, through the same allowlist.
  * A connection made here starts with writes on (the maintainer's call, 2026-12-14,
- * #697): the wizard says so on its first page and before Save, and once the
- * link is saved it shows what it may do beside Make read only, one press
- * (`connections writes <name> off`). Progress lives in this
- * component's state only: close the tab and the choices go, the connections
+ * #697): the wizard says so before Save, and once the link is saved it shows
+ * what it may do beside Make read only, one press (`connections writes <name>
+ * off`). Its first page says the same in one line, nothing changes without your
+ * press and Make read only turns changes off (the team's copy review, 2026-12-14,
+ * cut the welcome to a few short lines). Progress lives in this component's state only: close the tab and the choices go, the connections
  * already saved stay. The paperwork for a first day, minus the first day's paperwork.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { RadioGroup, Radio } from 'react-aria-components';
 import type { AgentSettingsPanelProps } from '../agent-settings.tsx';
 import type { Agent } from '../agent.ts';
@@ -31,15 +32,16 @@ import { SAMPLE_ADAPTER_STATUS } from '../fixtures/agent-status.ts';
 import { envOnly, type AreaInfo, type ConfigApi, type ConnectionRow, type ConnectionsData } from '../config.ts';
 import type { AdapterStatus, AgentStatus } from '../server-client.ts';
 import { Card } from '../components/layout.tsx';
-import { Help } from '../components/help.tsx';
 import { Loader } from '../moments/Moments.tsx';
 import { deploymentOf, freeName, groupAreas, GUIDED_STEPS, locationKind, locationProblems, SETUP_STEPS, STEP_SHORT, STEP_TITLE, toolName, TOKEN_WORD, tokenStateOf, type SetupProgress, type SetupStep } from '../setup.ts';
 import { LoginForm, NewConnectionForm, ReadOnlySwitch } from './settings/Connections.tsx';
 import { FieldsStep } from './settings/FindFields.tsx';
 import { testSentence, type ConnectionTestData } from '../connection-test.ts';
 import { ChangeForm, ChoiceRadios, OutcomeLine, SelectField, TextField, failedOutcome, outcomeOf, type Outcome } from './settings/parts.tsx';
-import { addRepos, linkTools, withJiraKey, type RepoResult } from './project-create.ts';
-import { LookAround } from '../sample-mode.tsx';
+import { addRepos, chooseRules, linkTools, withJiraKey, type RepoResult } from './project-create.ts';
+import { RulesPick } from './rules-pick.tsx';
+import { RECOMMENDED_STANDARDS } from '../rules.ts';
+import { LookAround, OfferSampleContext } from '../sample-mode.tsx';
 import { JiraKeyField, NamedJiraLine, useNamedJira } from './jira-key.tsx';
 import './setup.css';
 import { homeShort } from '../home-path.ts';
@@ -198,7 +200,6 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
           <h1 id="setup-title" tabIndex={-1} ref={heading} className="focus-quiet">
             {title}
           </h1>
-          <Help topic="setup" />
         </div>
         {guided && !ready && (
           <p className="note setup__offer" data-setup-guide-offer="">
@@ -244,17 +245,20 @@ export function Setup({ config, agent, guide, keep, onSync }: SetupProps) {
 const NoConfig = () => <p className="failure">This app can't change settings here, so there is nothing to set up.</p>;
 
 function Welcome() {
+  const offerSample = useContext(OfferSampleContext);
   return (
     <>
-      <p>
-        <strong>toil</strong> reads the tools your team already uses, such as Jira, GitHub and Azure DevOps, and gives you one picture of the work. <strong>Toil UI</strong> is this page: it shows that picture and lets an AI agent answer questions about it.
-      </p>
-      <p>This takes a few minutes. If you like, you can start by setting up an AI agent, which then explains each step beside it. Then you will link the tools you use and group them into a Toil project.</p>
-      <p className="note" data-setup-sample="">
-        Rather see it first? <LookAround className="" />.
-      </p>
+      <p>Toil UI shows your Jira, GitHub and Azure DevOps work in one place.</p>
+      <p>Takes a few minutes: link your tools, then make a Toil project.</p>
+      {/* Only where the sample is on offer: already in it, the sentence would end on an empty link. */}
+      {offerSample && (
+        <p className="note" data-setup-sample="">
+          Rather see it first? <LookAround className="" />.
+        </p>
+      )}
+      {/* Principle 2 (#697): the first run says a link made here allows changes and names the switch; the link step shows it beside the button. */}
       <p className="note" data-setup-promise="">
-        Nothing changes in your tools without your press: a link made here allows changes, and Make read only turns them off. The optional steps have a Not now choice, and you can come back to this page from the command palette or from Settings.
+        Toil UI changes your tools only when you press a button. A link you make allows that; Make read only turns it off at any time.
       </p>
     </>
   );
@@ -434,7 +438,7 @@ function ConnectOne({ config, areas, area, rows, known, allNames, made, onMade, 
       ) : mode === 'add' ? (
         <>
           <p>
-            Fill in where {toolName(area)} lives and your login. The login is typed into a masked box and goes straight to this computer's secure store through toil; it is never kept by this page, never shown again, and never seen by the AI agent or its guide. Changes to {toolName(area)} are <strong>allowed</strong> once the link is saved; each still waits for your press, and Make read only turns them off.
+            Fill in where {toolName(area)} lives and your login, which goes straight to this computer's secure store and never to the AI agent. Changes to {toolName(area)} are <strong>allowed</strong> once the link is saved, each on your press; Make read only turns them off.
           </p>
           <h2 className="sr-only">Details for {toolName(area)}</h2>
           <NewConnectionForm areas={areas} config={config} area={area} title={`Link ${toolName(area)}`} suggest={{ name: freeName(area, allNames) }} existingNames={allNames} onAdded={async (saved) => (setMadeWrites(saved.writes), onMade(saved.name))} onDraft={onDraft} />
@@ -458,6 +462,7 @@ function NewProject({ config, link, onChosen, reload, onCreated, jiraKey }: { co
   const [rows, setRows] = useState<string[]>(['']);
   const [results, setResults] = useState<RepoResult[]>([]);
   const [saved, setSaved] = useState<string | null>(null);
+  const [rules, setRules] = useState<string[]>([...RECOMMENDED_STANDARDS]);
   const dupes = locationProblems(rows);
   const filled = rows.map((r) => r.trim()).filter((r) => r !== '');
   const retry = async () => {
@@ -481,11 +486,12 @@ function NewProject({ config, link, onChosen, reload, onCreated, jiraKey }: { co
           const r = await addRepos(config, name, filled);
           setResults(r);
           const l = await link(name);
+          const ruled = await chooseRules(config, name, rules);
           onChosen(name);
           await reload();
           if (l.ok) onCreated();
           const bad = r.filter((x) => !x.ok);
-          const prefix = `${name} was created.${bad.length ? ` ${bad.length} of ${r.length} folders or addresses were not added, listed below.` : ''}`;
+          const prefix = `${name} was created.${bad.length ? ` ${bad.length} of ${r.length} folders or addresses were not added, listed below.` : ''}${ruled.ok ? '' : ` Its ticket rules weren't chosen (${ruled.message}); choose them under Settings, Ticket rules.`}`;
           return l.ok ? { ...l, message: `${prefix} ${l.message}` } : { ...l, message: `${prefix} Linking failed: ${l.message}` };
         }}
       >
@@ -519,8 +525,9 @@ function NewProject({ config, link, onChosen, reload, onCreated, jiraKey }: { co
           </p>
         </fieldset>
         {jiraKey && <JiraKeyField value={jiraKey.value} onChange={jiraKey.onChange} attr="data-setup-jira-key" />}
+        <RulesPick value={rules} onChange={setRules} attr="data-setup-rules" />
         <p className="note" data-setup-writes="">
-          Creating it saves one small file of your own on this computer. Nothing is saved in any folder or repository you list; Toil only remembers where they are.
+          Creating it saves one small file on this computer, and nothing in the folders or repositories you list.
         </p>
       </ChangeForm>
       {saved && (
@@ -590,7 +597,7 @@ function ProjectStep({ config, projects, made, existing, picked, chosen, onChose
           <strong>Changes are turned off.</strong> {config.disabled}
         </p>
       )}
-      <p>A Toil project is one body of work, such as a product or a team's backlog: the tools it reads from and the repositories it covers.</p>
+      <p>A Toil project groups the tools and repos for one body of work.</p>
       <RadioGroup className="agent-adapters" value={mode} aria-label="Which Toil project" onChange={(v) => (setMode(v), setLinked(null), setCreated(false), onLater(v === '+later'), v === '+new' && onChosen(null))}>
         {projects.map((p) => (
           <Radio key={p.name} value={p.name} className="agent-choice">
@@ -688,16 +695,14 @@ function HelperStep({ agent, status, problem: statusProblem, onStatus, refresh, 
   const saved = !later && savedLabel ? `Saved: ${savedLabel} will answer your questions, and explain the next steps beside them.` : '';
   return (
     <>
-      <p>
-        An <strong>AI agent</strong> is a program on your computer that can read and write plain sentences, such as Claude, GitHub Copilot or Codex. You may already use one. Set one up now and it can explain each of the next steps, right beside the form, in plain words.
-      </p>
+      <p>Optional: connect Claude, GitHub Copilot or Codex to explain each step.</p>
       <ul className="plain" data-setup-helper-facts="">
-        <li>It only reads and suggests. It can't change anything: a change it suggests waits for you to press Run this.</li>
-        <li>It uses the subscription you already have and signs in the way it already does, so Toil UI stores no key.</li>
-        <li>It never sees your login. A token goes only in the masked box in the step, never to the agent.</li>
+        <li>It only reads and suggests; a change waits for you to press Run this.</li>
+        <li>It uses the subscription you already have, so Toil UI stores no key.</li>
+        <li>It never sees your login.</li>
       </ul>
       <p className="note" data-setup-optional="">
-        This is optional. Everything else works without one, and you can add it later under Settings, AI agent.
+        Everything else works without one; add it later in Settings, AI agent.
       </p>
       {problem && (
         <p role="alert" className="failure">
@@ -721,10 +726,10 @@ function HelperStep({ agent, status, problem: statusProblem, onStatus, refresh, 
                       <span className={state === 'ready' ? 'agent-pick__ready' : 'note'}> {STATE_WORD[state]}</span>
                     </span>
                   </label>
-                  {state !== 'ready' && (
-                    <p className="note" data-needs-fix={state === 'fix' ? '' : undefined}>
-                      {state === 'fix' ? `${a.cli.problem ?? 'Its command-line program was not found.'}${a.cli.fix ? ` ${a.cli.fix}` : ''} ` : ''}
-                      It has to be installed and signed in before you can choose it.
+                  {/* "Not set up yet" beside the name already says it can't be chosen; only a fix has more to say. */}
+                  {state === 'fix' && (
+                    <p className="note" data-needs-fix="">
+                      {`${a.cli.problem ?? 'Its command-line program was not found.'}${a.cli.fix ? ` ${a.cli.fix}` : ''}`}
                     </p>
                   )}
                   {needsInstall(a) && (

@@ -191,7 +191,7 @@ h1:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
 }
 .settings { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-left: auto; }
 /* In the header's row the theme controls are as wide as their values, not the
-   7rem a Choice keeps elsewhere: Plain's second one, Appearance, otherwise
+   7rem a Choice keeps elsewhere: the second one, Appearance, otherwise
    pushed its row past 1440px and folded it into the Menu (#387). */
 .settings .choice-button { min-width: 0; }
 /* Help (#346): a link to the docs, drawn like the header's buttons beside it. */
@@ -280,8 +280,6 @@ main {
 .check[data-selected] .box { background: var(--accent); border-color: var(--accent); }
 .check[data-focus-visible] .box { outline: 3px solid var(--focus); outline-offset: 2px; }
 
-.toil-projects { margin-bottom: 1.5rem; }
-.toil-project-card h2 a { display: inline-flex; align-items: center; min-height: 44px; font-family: var(--font-mono); }
 .key { display: block; font-family: var(--font-mono); font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
 .source { font-family: var(--font-body); font-weight: 600; color: var(--ink); }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.4rem 0.75rem; font-size: 0.875rem; }

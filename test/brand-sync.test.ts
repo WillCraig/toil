@@ -7,13 +7,14 @@ import { crate as crateTerminal } from '../src/welcome/themes/crate.js';
 import { palette } from '../src/welcome/themes/index.js';
 import { EMAIL_COLORS } from '../functions/feedback/src/lib/palette.js';
 // @ts-expect-error The site's scripts are plain JavaScript with no declarations.
-import { plainTokens } from '../site/scripts/plain-tokens.mjs';
+import { brandTokens } from '../site/scripts/brand-tokens.mjs';
 
 /**
- * The site, the terminal and Toil UI show one mark, the badge, and the site
- * and the feedback emails wear one palette, Toil UI Plain's (#442, #453). They
- * can't share code (the site and the UI are their own packages), so this test
- * reads their sources and fails when any of them drifts. Change one, change the
+ * The site, the terminal and Toil UI show one mark, the badge, and the site,
+ * the feedback emails and the terminal's own palette wear one palette, the
+ * brand's (site/src/data/brand-palette.json, #442, #453). They can't share
+ * code (the site and the UI are their own packages), so this test reads their
+ * sources and fails when any of them drifts. Change one, change the
  * others. The terminal's colours are each theme's own, held to ui/themes/ by
  * test/theme-sync.test.ts. Crate, the default theme in the terminal and in
  * Toil UI (#467), wears the site's blue too (#472), and is held to it below.
@@ -21,8 +22,8 @@ import { plainTokens } from '../site/scripts/plain-tokens.mjs';
 
 const root = join(import.meta.dirname, '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
-// The site's tokens: Plain's own, generated, and the roles global.css derives from them.
-const generated = read('site/src/styles/plain.generated.css');
+// The site's tokens: the brand palette's own, generated, and the roles global.css derives from them.
+const generated = read('site/src/styles/brand.generated.css');
 const css = `${generated}
 ${read('site/src/styles/global.css')}`;
 const logo = read('site/src/components/Logo.astro');
@@ -41,17 +42,28 @@ const hex = (rgb: Rgb) => `#${rgb.map((n) => n.toString(16).padStart(2, '0')).jo
 /** The page's placement, as every copy of the badge writes it. */
 const placement = `translate(${SHEET.cx} ${SHEET.cy}) scale(${SHEET.s}) translate(-31.5 -32.5)`;
 
-const plainTheme = JSON.parse(read('ui/themes/plain/theme.json')) as { schemes: Record<'light' | 'dark', Record<string, string>> };
+const BRAND_PALETTE = 'site/src/data/brand-palette.json';
+const brand = JSON.parse(read(BRAND_PALETTE)) as { schemes: Record<'light' | 'dark', Record<string, string>> };
 
-describe("the site wears Plain's dark scheme", () => {
-  it.each(['bg', 'ink', 'muted', 'accent', 'ok', 'danger'] as const)("its %s token is Plain's", (name) => {
-    expect(hex(token(name)), `the site's ${name} token vs ui/themes/plain/theme.json`).toBe(plainTheme.schemes.dark[name]!.toLowerCase());
+describe("the site wears the brand palette's dark scheme", () => {
+  it.each(['bg', 'ink', 'muted', 'accent', 'ok', 'danger'] as const)("its %s token is the palette's", (name) => {
+    expect(hex(token(name)), `the site's ${name} token vs ${BRAND_PALETTE}`).toBe(brand.schemes.dark[name]!.toLowerCase());
   });
 
-  // global.css writes these two by hand. PALETTE is Plain's dark scheme with the
-  // same roles derived (theme-sync pins it to palette(plain, 'dark')), so it holds them to Plain.
-  it.each(['highlight', 'faint'] as const)("its derived %s token is Plain's, as the terminal derives it", (name) => {
-    expect(token(name), `the site's ${name} token vs Plain's derived ${name}`).toEqual(PALETTE[name]);
+  // global.css writes these two by hand, and the terminal's PALETTE carries the same two, so each holds the other.
+  it.each(['highlight', 'faint'] as const)("its derived %s token is the terminal's", (name) => {
+    expect(token(name), `the site's ${name} token vs the terminal's ${name}`).toEqual(PALETTE[name]);
+  });
+});
+
+/**
+ * The terminal's own palette, for a frame drawn with no theme, is the brand
+ * palette's dark scheme too (#442): the roles it takes straight from the
+ * palette are the palette's, and the two it derives are the site's (above).
+ */
+describe("the terminal's own palette is the brand's dark scheme", () => {
+  it.each(['bg', 'ink', 'muted', 'accent', 'ok', 'danger'] as const)("its %s is the palette's", (name) => {
+    expect(hex(PALETTE[name]), `src/welcome/term.ts PALETTE.${name} vs ${BRAND_PALETTE}`).toBe(brand.schemes.dark[name]!.toLowerCase());
   });
 });
 
@@ -68,7 +80,7 @@ describe("the site's badge is the terminal's badge", () => {
     expect(logo).toContain(`'${placement}'`);
   });
 
-  it("colours the badge as Plain's dark badge: an accent tile, a page in the accent's ink, an ink fold and prompt, an accent cursor", () => {
+  it("colours the badge in the palette's dark scheme: an accent tile, a page in the accent's ink, an ink fold and prompt, an accent cursor", () => {
     expect(logo).toContain('<path d={tile} fill="var(--color-accent)" />');
     expect(logo).toContain('fill="var(--color-accent-ink)"');
     expect(logo).toContain('stroke="var(--color-accent)"');
@@ -78,8 +90,8 @@ describe("the site's badge is the terminal's badge", () => {
 
 /**
  * The badge's static copies: the favicon, the avatar, and the standard badge
- * Toil UI shows in Plain and as its favicon. Each draws the same tile and
- * places the page the same way, in the site's colours.
+ * Toil UI shows for a theme it doesn't know and as its first favicon. Each
+ * draws the same tile and places the page the same way, in the site's colours.
  */
 describe('every copy of the badge is the same badge', () => {
   const copies = ['site/public/favicon.svg', 'site/public/brand/toil-avatar.svg', 'site/public/brand/toil-orbit.svg', 'ui/src/mark.svg', 'ui/src/favicon.svg'];
@@ -92,13 +104,14 @@ describe('every copy of the badge is the same badge', () => {
     expect(svg).not.toContain('Gradient');
   });
 
-  // The site wears Plain's dark badge (#442), so every copy draws it line for line.
+  // Every copy draws the site's favicon, the badge in the brand's dark scheme (#442), line for line.
   const drawing = (svg: string) => svg.split(/\r?\n/).filter((l) => /^<(path|g |\/g)/.test(l)).join('\n');
-  it.each(copies)("%s draws Plain's dark badge exactly", (path) => {
-    expect(drawing(read(path))).toContain(drawing(read('ui/themes/plain/assets/mark-dark.svg')));
+  it.each(copies.filter((path) => path !== 'site/public/favicon.svg'))("%s draws the site's favicon badge exactly", (path) => {
+    expect(drawing(read('site/public/favicon.svg'))).toMatch(/^<path/);
+    expect(drawing(read(path))).toContain(drawing(read('site/public/favicon.svg')));
   });
 
-  it.each(['crate', 'starship', 'realm', 'sprawl', 'frontier', 'overworld'])("Toil UI's %s badge keeps the tile's silhouette", (theme) => {
+  it.each(['crate', 'starship', 'realm', 'sprawl'])("Toil UI's %s badge keeps the tile's silhouette", (theme) => {
     expect(read(`ui/themes/${theme}/assets/mark.svg`)).toContain(`d="${tilePath()}"`);
   });
 
@@ -145,47 +158,35 @@ describe("the orbit SVG is the terminal's orbit, still", () => {
 describe("Toil UI's badges", () => {
   it('draws the standard badge beside the name, and each theme swaps in its own', () => {
     expect(read('ui/src/app.css')).toMatch(/\.brand::before \{[^}]*url\("\.\/mark\.svg"\)/);
-    for (const theme of ['crate', 'harvest', 'starship', 'realm', 'sprawl', 'frontier', 'overworld']) {
+    for (const theme of ['crate', 'harvest', 'starship', 'realm', 'sprawl']) {
       expect(read(`ui/themes/${theme}/theme.css`), theme).toContain(`[data-theme="${theme}"] .brand::before {
   background-image: url("./assets/mark.svg");`);
       expect(read('ui/src/favicon.ts'), theme).toContain(`'../themes/${theme}/assets/mark.svg'`);
     }
   });
-
-  // Plain's badge is the same badge in Plain's own blue, one per scheme: the
-  // tile takes that scheme's accent with no gradient.
-  const plain = plainTheme;
-  it.each(['light', 'dark'] as const)("draws Plain's %s badge in that scheme's accent, on the same tile", (scheme) => {
-    const svg = read(`ui/themes/plain/assets/mark-${scheme}.svg`);
-    expect(svg).toContain(`<path d="${tilePath()}" fill="${plain.schemes[scheme].accent}"/>`);
-    expect(svg).toContain(`transform="${placement}"`);
-    expect(svg).not.toContain('Gradient');
-    expect(read('ui/themes/plain/theme.css')).toContain(`url("./assets/mark-${scheme}.svg")`);
-    expect(read('ui/src/favicon.ts')).toContain(`'../themes/plain/assets/mark-${scheme}.svg'`);
-  });
 });
 
 /**
- * The site's colours are Toil UI Plain's, dark scheme (#442).
- * site/scripts/plain-tokens.mjs writes them from Plain's theme.json, and the
+ * The site's colours are the brand palette's dark scheme (#442).
+ * site/scripts/brand-tokens.mjs writes them from brand-palette.json, and the
  * site's build runs it; this fails when the committed file has drifted from
  * what it would write.
  */
-describe("the site's tokens are Plain's", () => {
-  it('site/src/styles/plain.generated.css is what plain-tokens.mjs writes from ui/themes/plain/theme.json', () => {
-    expect(generated, 'run npm --prefix site run tokens').toBe((plainTokens as (json: string) => string)(read('ui/themes/plain/theme.json')));
+describe("the site's tokens are the brand palette's", () => {
+  it('site/src/styles/brand.generated.css is what brand-tokens.mjs writes from site/src/data/brand-palette.json', () => {
+    expect(generated, 'run npm --prefix site run tokens').toBe((brandTokens as (json: string) => string)(read(BRAND_PALETTE)));
   });
 
   it('global.css imports them first and sets none of them again', () => {
     const own = read('site/src/styles/global.css');
-    expect(own).toContain("@import './plain.generated.css';");
+    expect(own).toContain("@import './brand.generated.css';");
     for (const [, name] of generated.matchAll(/(--[a-z-]+):/g)) expect(own, name).not.toMatch(new RegExp(`${name}:`));
   });
 });
 
 /**
  * Crate, the default theme, is the site's look (#472): every colour in its
- * theme.json is one of the site's tokens, so a change to Plain's blue (and so
+ * theme.json is one of the site's tokens, so a change to the brand's blue (and so
  * the site's) fails here until Crate follows. Its second colour, `link`, is the
  * site's highlight: Crate's gradients, sticker and chart run accent to link, as
  * the site's run accent to highlight. The banner is the raised surface with the
@@ -243,7 +244,7 @@ describe("Crate wears the site's blue", () => {
     expect(Object.keys(crate.schemes.dark!).sort()).toEqual(Object.keys(SITE_TOKEN).sort());
   });
 
-  // On a dark terminal the default menu is the site's palette, the same one PALETTE (Plain's dark, the site's) is,
+  // On a dark terminal the default menu is the site's palette, the same one PALETTE (the brand's dark, the site's) is,
   // but for faint and dim, which are lifted so they read on lighter dark terminals too (#471), and danger, Crate's orange (#710).
   it("gives the welcome menu the site's palette on a dark terminal, faint, dim and danger aside", () => {
     const unlifted = (p: Record<string, Rgb>) => Object.fromEntries(Object.entries(p).filter(([role]) => role !== 'faint' && role !== 'dim' && role !== 'danger'));
@@ -279,18 +280,17 @@ describe("Crate wears the site's blue", () => {
 });
 
 /**
- * The feedback emails are Plain's too (#453). Email clients need inline hex,
- * and the function deploys on its own, so it keeps a copy of the colours in
- * functions/feedback/src/lib/palette.ts; this holds the copy to theme.json, and
- * holds the templates to the copy.
+ * The feedback emails wear the brand palette too (#453). Email clients need
+ * inline hex, and the function deploys on its own, so it keeps a copy of the
+ * colours in functions/feedback/src/lib/palette.ts; this holds the copy to
+ * brand-palette.json, and holds the templates to the copy.
  */
-describe("the feedback emails' colours are Plain's", () => {
-  const plain = JSON.parse(read('ui/themes/plain/theme.json')) as { schemes: Record<'light' | 'dark', Record<string, string>> };
+describe("the feedback emails' colours are the brand palette's", () => {
   const schemes = ['light', 'dark'] as const;
 
-  it.each(schemes)("uses Plain's %s value for every role", (scheme) => {
+  it.each(schemes)("uses the palette's %s value for every role", (scheme) => {
     for (const [role, value] of Object.entries(EMAIL_COLORS[scheme])) {
-      expect(value, `${scheme} ${role}: change palette.ts to match ui/themes/plain/theme.json`).toBe(plain.schemes[scheme][role]?.toLowerCase());
+      expect(value, `${scheme} ${role}: change palette.ts to match ${BRAND_PALETTE}`).toBe(brand.schemes[scheme][role]?.toLowerCase());
     }
   });
 

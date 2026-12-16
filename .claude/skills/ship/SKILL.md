@@ -167,7 +167,7 @@ principle), and the simplest fix.
     start at the same left edge or share a width (labels of different lengths sizing
     each row), a link that should look like a button but has no frame (it needs
     `btn`), a button or field with no gutter around it. Take the screenshots at 375
-    and 1440px in Plain, Crate and Harvest and look: tests don't catch these
+    and 1440px in Crate, Harvest and Starship and look: tests don't catch these
     (`ui/README.md`, **Forms and rows of controls**)
   - a page reachable only one way: it needs its address plus at least one of a link
     from a summary, its tab or list, the command palette, or a search or shortcut

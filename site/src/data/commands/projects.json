@@ -504,5 +504,34 @@
       "--replace",
       "--clear"
     ]
+  },
+  {
+    "name": "steps set",
+    "tool": null,
+    "description": "Set a toil project's step settings: where plans go, project instructions, how items are refined",
+    "writes": false,
+    "connection": false,
+    "flags": [
+      "<toil-project>",
+      "--instructions",
+      "--refine-guide",
+      "--input-file <path>",
+      "--text <text>",
+      "--clear",
+      "--plan-storage <where>",
+      "--refine-with-plan <true|false>",
+      "--refine-label <label>"
+    ]
+  },
+  {
+    "name": "steps plan",
+    "tool": "projects_steps_plan",
+    "description": "Where one work item's plan goes and is found, for a toil project's plan storage (local only)",
+    "writes": false,
+    "connection": false,
+    "flags": [
+      "<toil-project>",
+      "--item <key>"
+    ]
   }
 ]

@@ -93,8 +93,8 @@ describe('the palette entries', () => {
     analyses: {},
     synced: undefined,
     at: Date.parse(FIXTURE_NOW),
-    themes: [{ name: 'plain', label: 'Plain' }],
-    currentTheme: 'plain',
+    themes: [{ name: 'crate', label: 'Crate' }],
+    currentTheme: 'crate',
     setTheme: () => {},
     scheme: 'system',
     setScheme: () => {},
@@ -142,11 +142,11 @@ describe('the palette entries', () => {
     const found = paletteResults(entries, shortKey(one), null);
     expect(found[0]!.group).toBe('items');
     expect(found[0]!.entries[0]!.id).toBe(hit.id);
-    // Tabs: every toil project's three and its seven drill-ins (#657), the one on screen's alone with nothing typed. Its charts and earlier briefings are found by typing, never listed (#567).
-    expect(entries.filter((e) => e.group === 'tabs' && !e.typed)).toHaveLength(20);
+    // Tabs: every toil project's three and its nine drill-ins (#657), the Backlog's sections among them, the one on screen's alone with nothing typed. Its charts and earlier briefings are found by typing, never listed (#567).
+    expect(entries.filter((e) => e.group === 'tabs' && !e.typed)).toHaveLength(24);
     expect(entries.filter((e) => e.typed && e.id.startsWith('chart:settlement:')).map((e) => e.label)).toEqual(['Work mix', 'Releases', 'Sprints', "Where we're working", 'Flow', 'Explore']);
     expect(paletteResults(entries, 'Releases', 'settlement').flatMap((g) => g.entries).some((e) => e.id === 'chart:settlement:releases')).toBe(true);
-    expect(paletteResults(entries, '', 'settlement').find((g) => g.group === 'tabs')!.entries.map((e) => e.label)).toEqual(['Summary', 'Tickets', 'Team', 'Sprint board', 'What blocks what', 'Code reviews', 'Sort work into categories', 'People', 'Stand-up', 'What happened']);
+    expect(paletteResults(entries, '', 'settlement').find((g) => g.group === 'tabs')!.entries.map((e) => e.label)).toEqual(['Summary', 'Backlog', 'Team', 'Sprint board', 'What blocks what', 'Code reviews', 'Backlog: Sort', 'Backlog: Rules', 'Backlog: Hidden blockers', 'People', 'Stand-up', 'What happened']);
   });
 
   it('offers Ask, Analyze, Assign and the agents only on a Toil project page, and Sync only where there is a cache', async () => {
@@ -166,8 +166,10 @@ describe('the palette entries', () => {
         adapters: { chosen: 'codex', options: [{ name: 'codex', label: 'Codex', model: null, ready: true, problem: null, fix: null, action: null }, { name: 'claude', label: 'Claude', model: 'haiku', ready: false, problem: 'Not installed', fix: null, action: 'install' }] },
       }),
     ).filter((e) => e.group === 'commands');
-    expect(on.map((e) => e.label)).toEqual(['Sync now', 'Ask about card-payments', 'Get a briefing on card-payments', 'Open the AI agents panel', 'Check a code change', 'Answer the review of my code change', 'Architecture diagram of card-payments', 'Draw the architecture of card-payments', 'Sort the work in card-payments into categories', `Send ${shortKey(item)} to agent`, 'Answer with Codex', 'Choose the default AI agent', 'Set up toil, step by step', 'Create a Toil project', 'Find your Jira fields', 'Keyboard shortcuts']);
+    expect(on.map((e) => e.label)).toEqual(['Sync now', 'Ask about card-payments', 'Get a briefing on card-payments', 'Open the AI agents panel', 'Check a code change', 'Answer the review of my code change', 'Architecture diagram of card-payments', 'Draw the architecture of card-payments', 'Find items to refine', 'Sort the backlog of card-payments', `Send ${shortKey(item)} to AI agent`, 'Answer with Codex', 'Choose the default AI agent', 'Set up toil, step by step', 'Create a Toil project', 'Find your Jira fields', 'Keyboard shortcuts']);
     expect(on.find((e) => e.id === 'cmd:job:diagram')!.go).toEqual({ href: '#/project/card-payments/job/diagram' });
+    // Find items to refine (the maintainer's call, 2026-12-15) opens the Backlog's Ready check, where its press is.
+    expect(on.find((e) => e.id === 'cmd:find-refine')!.go).toEqual({ href: '#/project/card-payments/command-center' });
     // The saved picture (#582) is its own entry, at its own address, beside the job that draws it.
     expect(on.find((e) => e.id === 'cmd:diagram')!.go).toEqual({ href: '#/project/card-payments/summary/diagram' });
     expect(on.find((e) => e.id === 'cmd:agent:codex')!.go).toEqual({ command: { kind: 'agent', name: 'codex', label: 'Codex' } });
@@ -244,7 +246,7 @@ describe('the palette in the App', () => {
     });
     const sheet = await screen.findByRole('dialog', { name: 'Keyboard shortcuts' });
     for (const s of Object.values(SHORTCUTS)) expect(within(sheet).getAllByText(s.what).length).toBeGreaterThan(0);
-    expect(within(sheet).getByText("Open the card's menu: open it, move it or send it to an agent")).toBeTruthy();
+    expect(within(sheet).getByText("Open the card's menu: open it, move it or send it to an AI agent")).toBeTruthy();
     const result = await axe.run(sheet, { rules: { 'color-contrast': { enabled: false } }, resultTypes: ['violations'] });
     expect(result.violations.map((v) => v.id)).toEqual([]);
   });

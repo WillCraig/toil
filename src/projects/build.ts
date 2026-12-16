@@ -578,11 +578,16 @@ export function toilProjectBuildCommands(areas: readonly AnyArea[]): AnyCommand[
         return { from: f.file, toilProject, target: catalog.userFile(toilProject.name) };
       });
       // Everything is checked before anything is written, so a refusal leaves your folder as it was.
-      const mine = new Map(catalog.scan().files.filter((f) => f.source === 'user' && f.toilProject).map((f) => [f.toilProject!.name, f.file]));
+      const own = catalog.scan().files.filter((f) => f.source === 'user' && f.toilProject);
+      const mine = new Map(own.map((f) => [f.toilProject!.name, f.file]));
+      const mineSteps = new Set(own.filter((f) => f.toilProject!.steps !== undefined).map((f) => f.toilProject!.name));
       for (const p of plan) {
         if (mine.has(p.toilProject.name) && !input.replace) {
           throw new ToilError('INVALID_INPUT', `You already have a toil project named "${p.toilProject.name}" (${forwardSlashes(mine.get(p.toilProject.name)!)}). Nothing was imported.`, { fix: 'Pass --replace to replace yours, or --name to import it under another name.' });
         }
+        // Step settings reach agents as their instructions, and only a person saves them (CLAUDE.md, principle 2):
+        // an import with no person answering may neither bring them into your folder nor replace the ones you saved.
+        if (!person && (p.toilProject.steps !== undefined || mineSteps.has(p.toilProject.name))) refuseStepsImport(p.toilProject.name);
       }
       const imported = plan.map((p) => ({ name: p.toilProject.name, from: forwardSlashes(p.from), file: catalog.save(mine.get(p.toilProject.name) ?? p.target, p.toilProject, mine.has(p.toilProject.name) ? 'replace' : 'create') }));
       const toSetUp = plan.flatMap((p) => unresolved(catalog, config, p.toilProject));
@@ -1064,6 +1069,12 @@ export function refuseWritesBindings(catalog: ToilProjectCatalog, config: Resolv
       });
     }
   }
+}
+
+function refuseStepsImport(name: string): never {
+  throw new ToilError('WRITE_DISABLED', `Over MCP, or over the API with no person answering, toil won't import toil project ${name}: it would save step settings (project instructions, how items are refined, where plans go) in your own folder, and agents follow those as instructions. Only a person saves them. Nothing was imported.`, {
+    fix: `Ask the user to run toil projects import on the command line, or to save the settings with toil projects steps set ${name}.`,
+  });
 }
 
 /** A host that selects none or several of your connections is worth saying when it's set, not only when a call trips on it. */

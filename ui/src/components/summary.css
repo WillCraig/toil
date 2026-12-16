@@ -23,6 +23,8 @@
 .sum-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr; gap: 0.75rem; align-items: stretch; }
 @media (min-width: 62rem) {
   .sum-cards { grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  /* With an item's panel open beside the page, four cards in a row would each be a few words wide: two to a row instead. */
+  .toil-project-shell[data-wide-sidebar] .toil-project-body:has(> .item-drawer) .sum-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 .sum-card { display: flex; flex-direction: column; min-width: 0; background: var(--raised); border: 1px solid var(--line); border-radius: var(--radius); }
 /* The whole card is the button: its face is the hit area, and the frame darkens on hover like any button's. */
@@ -33,8 +35,8 @@
 .sum-card__hit:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 .sum-card__chevron { position: absolute; top: 1rem; right: 0.9rem; color: var(--muted); }
 .sum-card__action { margin-top: auto; padding: 0 1.1rem 1rem; }
-.sum-badge-row { margin: 0; }
-.sum-badge { display: inline-flex; align-items: center; padding: 0.05rem 0.55rem; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--muted); font-size: 0.75rem; font-weight: 600; }
+/* Who worked the headline out: muted words after the line on why, never a chip (a chip is for status). */
+.sum-by { color: var(--muted); font-size: 0.875rem; white-space: nowrap; }
 .sum-kicker { display: flex; align-items: center; gap: 0.5rem; margin: 0; color: var(--muted); font-size: 0.875rem; font-weight: 600; }
 /* The Summary's section headings, Needs attention and Where the work goes: sentence case, a heading rather than a kicker (#657). */
 .sum-section-head { margin: 0 0 0.25rem; font-size: 1.15rem; font-family: var(--font-display); font-weight: 600; color: var(--ink); }
@@ -42,7 +44,10 @@
 .sum-card[data-tone='danger'] .sum-shape { color: var(--danger); }
 .sum-card[data-tone='warn'] .sum-shape { color: var(--warn); }
 .sum-card[data-tone='ok'] .sum-shape { color: var(--ok); }
-.sum-card__title { display: block; margin: 0; font-family: var(--font-display); font-weight: 600; font-size: 1.15rem; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
+/* A card's title is an item's name, read like the board card's, so it is the body face in every theme (DESIGN.md, Type:
+   the display face is for page titles). `[data-theme]` holds it over a theme's own type, and themes.test.ts refuses a
+   theme rule that would set it again. */
+[data-theme] .sum-card__title, .sum-card__title { display: block; margin: 0; font-family: var(--font-body); font-weight: 500; font-size: 1.15rem; line-height: 1.3; text-wrap: balance; overflow-wrap: anywhere; }
 .sum-card__why { margin: 0; line-height: 1.45; text-wrap: pretty; }
 .sum-card__more { margin: 0; color: var(--muted); font-size: 0.875rem; }
 .sum-key { font-family: var(--font-mono); font-size: 0.75rem; font-weight: 400; color: var(--muted); overflow-wrap: anywhere; }
@@ -52,6 +57,18 @@
 .sum-named__sub { color: var(--muted); font-size: 0.875rem; overflow-wrap: anywhere; }
 
 
+
+/* "Stand-up and charts" (UI-9, UI-10): the stand-up and the charts a step in, opened from one row with the full briefing. */
+/* Each fold a disclosure row: the chevron and its words on the page's left edge, no frame, a hover surface like every
+   disclosure's, so it never reads as one more step to another page. */
+.summary-folds { display: grid; justify-items: start; gap: 0; margin-block: 1rem 0.5rem; }
+.summary-folds > .briefing__toggle { justify-content: flex-start; min-height: 44px; margin-inline-start: -0.6rem; }
+.summary-folds > .briefing__toggle svg { color: var(--muted); flex: none; }
+.briefing__more-body { display: grid; gap: 1.25rem; margin-top: 0.75rem; }
+.briefing__more-body[hidden] { display: none; }
+/* A fold whose body is closed takes no room: left in the page's grid, the empty wrapper still claimed a gap of its own. */
+.briefing__more:has(> .briefing__more-body[hidden]),
+.briefing__full:has(> .briefing__full-body[hidden]) { display: none; }
 
 .briefing__full[open] > summary { margin-bottom: 0.5rem; }
 .briefing__full > .briefing__meta { margin-bottom: 0.9rem; }

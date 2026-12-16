@@ -1231,7 +1231,7 @@ describe('the readiness tools (#307)', () => {
     expect(r.rule).toContain('with no model call');
     expect(r.openByVerdict).toEqual({ ready: 0, thin: 3, blocked: 2, unread: 1 });
     // card-payments names ticket rules (#657); with no check to read, they are said to be unread, never passed.
-    expect(r.settings).toEqual({ sources: ['jira', 'bitbucket', 'jenkins'], repositories: ['payments-core'], areas: expect.objectContaining({ jira: expect.objectContaining({ acceptanceCriteriaField: 'customfield_10500', minWords: 20 }) }), ticketRules: ['gherkin', 'bug-repro'], ticketRulesRead: 'unread' });
+    expect(r.settings).toEqual({ sources: ['jira', 'bitbucket', 'jenkins'], repositories: ['payments-core'], areas: expect.objectContaining({ jira: expect.objectContaining({ acceptanceCriteriaField: 'customfield_10500', minWords: 20 }) }), ticketRules: ['user-story', 'acceptance-checklist', 'bug-repro'], ticketRulesRead: 'unread' });
     expect(r.items.map((i) => [i.id, i.verdict])).toEqual([
       ['corp-jira:PAY-100', 'thin'],
       // Every other check passes, but its ticket rules weren't read, so it isn't known to be ready (principle 12).
@@ -1267,13 +1267,14 @@ describe('the readiness tools (#307)', () => {
     const rules = fixtureStandards(fixture.execute);
     const data = { ...of('card-payments'), rules: async () => readingOf(await rules.read('card-payments')) };
     const r = (await tool(readinessTools('card-payments', data, new Ledger(), toilProjectReader(fixture.execute, 'card-payments')), 'readiness_get').run({ id: 'corp-jira:PAY-103' })) as VerdictBrief & { rows: Array<{ check: string; state: string; reason: string; judgedBy?: string }> };
-    expect(r.rows.map((x) => [x.check, x.state])).toContainEqual(['Acceptance criteria as Given/When/Then', 'thin']);
-    expect(r.rows.find((x) => x.check === 'Acceptance criteria as Given/When/Then')!.judgedBy).toBe("The sample's scripted agent");
+    expect(r.rows.map((x) => [x.check, x.state])).toContainEqual(['Acceptance criteria as a checklist', 'thin']);
+    expect(r.rows.map((x) => [x.check, x.state])).toContainEqual(['Written as a user story', 'thin']);
+    expect(r.rows.find((x) => x.check === 'Acceptance criteria as a checklist')!.judgedBy).toBe("The sample's scripted agent");
     const unjudged = (await tool(readinessTools('card-payments', data, new Ledger(), toilProjectReader(fixture.execute, 'card-payments')), 'readiness_get').run({ id: 'corp-jira:PAY-107' })) as VerdictBrief & { rows: Array<{ check: string; state: string; reason: string }> };
-    expect(unjudged.rows).toContainEqual(expect.objectContaining({ check: 'Acceptance criteria as Given/When/Then', state: 'skipped', reason: 'Not judged yet.' }));
-    expect(r.notReadyBecause.map((w) => w.check)).toContain('Acceptance criteria as Given/When/Then');
+    expect(unjudged.rows).toContainEqual(expect.objectContaining({ check: 'Acceptance criteria as a checklist', state: 'skipped', reason: 'Not judged yet.' }));
+    expect(r.notReadyBecause.map((w) => w.check)).toContain('Acceptance criteria as a checklist');
     const ok = (await tool(readinessTools('card-payments', data, new Ledger(), toilProjectReader(fixture.execute, 'card-payments')), 'readiness_get').run({ id: 'corp-jira:PAY-101' })) as VerdictBrief & { rows: Array<{ check: string; state: string }> };
-    expect(ok.rows.map((x) => [x.check, x.state])).toContainEqual(['Acceptance criteria as Given/When/Then', 'pass']);
+    expect(ok.rows.map((x) => [x.check, x.state])).toContainEqual(['Acceptance criteria as a checklist', 'pass']);
     expect(ok.verdict).toBe('ready');
   });
 
@@ -1375,12 +1376,12 @@ describe('assignments on the agent host (#293)', () => {
     const { host, rec, dataDir } = hostFor('codex', stub.module, { serveTools: (tools) => holder.serve(tools) });
     const runner = hostRunner({ host, dataDir, registry: registry.commands, execute: rec.execute, mapIds: () => [], data: () => data, version: 't', toilVersion: '0.0.0-test', now: () => FIXTURE_NOW });
     const lines: string[] = [];
-    const assignment = { id: 'abc12345-0000-0000-0000-000000000000', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: over.mode ?? 'plan', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
+    const assignment = { id: 'abc12345-0000-0000-0000-000000000000', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: over.mode ?? 'plan', adapter: 'codex', state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
     const result = await runner.run({ assignment: { ...assignment, proposals: [], questions: [] }, item: item(), signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`) });
     return { result, stub, rec, lines, holder, dataDir };
   };
 
-  it('runs refine on the adapter the assignment names, read-only, with the read tools and the server checks', async () => {
+  it('runs a plan on the adapter the assignment names, read-only, with the read tools and the server checks', async () => {
     const { result, stub, rec, lines, holder } = await run();
     expect(stub.seen.thread).toMatchObject({ sandboxMode: 'read-only', approvalPolicy: 'never', networkAccessEnabled: false });
     expect(stub.seen.listed).toEqual(expect.arrayContaining(['owi_get', 'owi_similar', 'pr_query', 'proposal_fields']));
@@ -1491,7 +1492,7 @@ describe('assignments on the agent host (#293)', () => {
     };
     const { host, rec, dataDir } = hostFor('claude', failing);
     const runner = hostRunner({ host, dataDir, registry: registry.commands, execute: rec.execute, mapIds: () => [], data: () => data, version: 't', toilVersion: '0.0.0-test', now: () => FIXTURE_NOW });
-    const assignment = { id: 'abc12345-0000-0000-0000-000000000009', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: 'plan', adapter: 'claude', origin: 'person', trigger: null, state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
+    const assignment = { id: 'abc12345-0000-0000-0000-000000000009', toilProject: 'card-payments', item: 'corp-jira:PAY-107', itemTitle: 'x', mode: 'plan', adapter: 'claude', state: 'working', waiting: null, repo: null, createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, questions: [], proposals: [], usage: null, startedOn: null, branch: null } as const;
     const started: Array<{ adapter: string; model: string | null }> = [];
     await expect(
       runner.run({ assignment: { ...assignment, proposals: [], questions: [] }, item: data.items().find((i) => i.id === 'corp-jira:PAY-107')!, signal: new AbortController().signal, record: () => undefined, started: (s) => void started.push(s) }),
@@ -1563,7 +1564,7 @@ describe('implement and verify, in the task\'s own worktree (#697)', () => {
     const runner = hostRunner({ host, dataDir, registry: registry.commands, execute, mapIds: () => [], data: () => data, version: 't', toilVersion: 't', code, git: serverGitHere, task, ownPlan: () => null, now: () => FIXTURE_NOW });
     const actions = taskActions({ dataDir, execute, code, git: serverGitHere, items: () => data.items(), task, ownPlan: () => null, now: () => FIXTURE_NOW });
     const item = data.items().find((i) => i.id === 'corp-jira:PAY-107')!;
-    const a = { id: 'abc12345-0000-0000-0000-000000000002', toilProject: 'card-payments', item: item.id, itemTitle: 'x', mode: over.mode ?? 'implement', adapter: 'codex', origin: 'person', trigger: null, state: 'working', waiting: null, repo: 'payments-core', createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, usage: null, startedOn: null, branch: null, questions: [], proposals: [], consent: over.consent === false ? null : { at: FIXTURE_NOW } } as unknown as Assignment;
+    const a = { id: 'abc12345-0000-0000-0000-000000000002', toilProject: 'card-payments', item: item.id, itemTitle: 'x', mode: over.mode ?? 'implement', adapter: 'codex', state: 'working', waiting: null, repo: 'payments-core', createdAt: FIXTURE_NOW, startedAt: FIXTURE_NOW, endedAt: null, stop: null, report: null, usage: null, startedOn: null, branch: null, questions: [], proposals: [], consent: over.consent === false ? null : { at: FIXTURE_NOW } } as unknown as Assignment;
     const lines: string[] = [];
     let worktree: TaskWorktree | null = null;
     const result = await runner.run({ assignment: a, item, signal: new AbortController().signal, record: (e) => lines.push(`${e.kind}: ${e.title}`), worktree: (w) => void (worktree = w) });

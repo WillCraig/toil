@@ -4,7 +4,7 @@
  * the work items that moved, the pull requests opened, reviewed, merged or
  * declined, the builds and deployments that failed or recovered, the agent's
  * runs and the notes a person added, each line linked to its source. What the
- * cache can't vouch for is said at the top. Rebuild folds the day again and
+ * cache can't vouch for is folded below the day's lines. Rebuild folds the day again and
  * says whether it came out the same; Export writes the Markdown through toil;
  * publishing it is a proposal for a person to run. The minutes, with the
  * attendance sheet stapled to the front.
@@ -92,10 +92,10 @@ export function Worklog({ api, day }: { api: WorklogApi | null; day: string | nu
     <>
       {head}
       <div className="worklog">
-        <Panel id="worklog-calendar" title={calendar?.ok ? monthName(calendar.value.month) : 'Calendar'} calls={[]} info={calendar?.ok ? <Help topic="worklog-calendar" note={`The cache keeps ${plural(calendar.value.retentionDays, 'day')} after each sync, and so do the pages.`} /> : undefined}>
+        <Panel id="worklog-calendar" title={calendar?.ok ? monthName(calendar.value.month) : 'Calendar'} calls={[]} info={calendar?.ok ? <Help topic="worklog-calendar" note={`Pages last ${plural(calendar.value.retentionDays, 'day')}.`} /> : undefined}>
           {!calendar ? <Loader size="panel" message="Reading the calendar" /> : calendar.ok ? <Calendar data={calendar.value} selected={selected} onMonth={setMonth} /> : <p role="alert" className="failure">{calendar.message}</p>}
         </Panel>
-        <Panel id="worklog-day" title={selected ? longDay(selected) : 'The day'} calls={[]} info={<Help topic="worklog" note="Built by Toil UI from its cache, facts only." />}>
+        <Panel id="worklog-day" title={selected ? longDay(selected) : 'The day'} calls={[]} info={<Help topic="worklog" />}>
           {!page ? (
             <Loader size="panel" message="Folding the page" />
           ) : page.ok ? (
@@ -321,7 +321,7 @@ function DayPage({ api, data, today, onChange }: { api: WorklogApi; data: Worklo
   // Today's empty section is a real zero only after a sync has read today. An earlier day is folded from the sources' own history, and its Coverage note says what it can't vouch for.
   const read = page.day !== today || page.sources.some((s) => s.syncs > 0);
   // The day's sections in page order, with the ones a sync decides (their sources) apart from the agent runs and notes, which are Toil UI's own records and always read.
-  const sections: Array<[string, WorklogEvent[]]> = [['Work items', page.work], ['Pull requests', page.prs], ['Builds and deployments', page.delivery]];
+  const sections: Array<[string, WorklogEvent[]]> = [['Work items', page.work], ['Code reviews', page.prs], ['Builds and deployments', page.delivery]];
   const noteForm = page.day === today && !api.disabled;
   const none = [...sections.filter(([, e]) => e.length === 0 && read).map(([t]) => t), ...(page.agents.length === 0 ? ['Agent runs'] : []), ...(page.notes.length === 0 && !noteForm ? ['Notes'] : [])];
   const unread = read ? [] : sections.filter(([, e]) => e.length === 0).map(([t]) => t);
@@ -340,16 +340,6 @@ function DayPage({ api, data, today, onChange }: { api: WorklogApi; data: Worklo
   return (
     <div className="worklog-page">
       {api.disabled && <p className="note" data-worklog-disabled="">{api.disabled}</p>}
-      {page.gaps.length > 0 && (
-        <section className="worklog-gaps" aria-labelledby={`gaps-${page.day}`}>
-          <h3 id={`gaps-${page.day}`}>Coverage</h3>
-          <ul>
-            {page.gaps.map((g, i) => (
-              <li key={i}>{g}</li>
-            ))}
-          </ul>
-        </section>
-      )}
       {sections.map(([title, events]) => events.length > 0 && <Section key={title} title={title} events={events} />)}
       {page.agents.length > 0 && (
         <section className="worklog-section">
@@ -363,6 +353,20 @@ function DayPage({ api, data, today, onChange }: { api: WorklogApi; data: Worklo
       )}
       <Notes api={api} data={data} onChange={onChange} wanted={noteForm} />
       <Empties none={none} unread={unread} />
+      {/* Coverage is not the first thing on the page (#709): the day's lines lead, and what the cache cannot vouch for sits below them, folded. */}
+      {page.gaps.length > 0 && (
+        <details className="worklog-gaps">
+          <summary>
+            <SummaryChevron />
+            Coverage: {plural(page.gaps.length, 'gap')}
+          </summary>
+          <ul>
+            {page.gaps.map((g, i) => (
+              <li key={i}>{g}</li>
+            ))}
+          </ul>
+        </details>
+      )}
       <section className="worklog-section">
         <h3>Sources</h3>
         {page.sources.length ? (
@@ -477,7 +481,6 @@ function Export({ api, toilProject, day }: { api: WorklogApi; toilProject: strin
     <section className="worklog-section" aria-labelledby="worklog-export">
       <div className="edit-head">
         <h3 id="worklog-export">Export and publish</h3>
-        <Help topic="worklog-export" />
       </div>
       <Form className="worklog-export" onSubmit={(e) => void submit(e)}>
         <RadioGroup className="shells" orientation="horizontal" value={span} onChange={(v) => setSpan(v as 'day' | 'month')}>

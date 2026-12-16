@@ -55,10 +55,10 @@ export interface Face {
 }
 
 export const FACE: Record<JobId, Face> = {
-  review: { label: 'Review', plain: 'Check this code change', on: 'pull request', segment: 'review', short: 'Drafts comments on a pull request.', gist: "Reads the pull request and its checks, then drafts findings as comments you can post." },
-  ship: { label: 'Ship', plain: 'Answer the review', on: 'pull request', segment: 'ship', short: 'Drafts replies to the review of your pull request.', gist: "Reads the review and the build on your own pull request, then drafts the replies. Editing and pushing stay in your terminal." },
+  review: { label: 'Review', plain: 'Check this code change', on: 'pull request', segment: 'review', short: 'Drafts comments on a code review.', gist: "Reads the code review and its checks, then drafts findings as comments you can post." },
+  ship: { label: 'Ship', plain: 'Answer the review', on: 'pull request', segment: 'ship', short: 'Drafts replies to the review of your code change.', gist: "Reads the review and the build on your own code review, then drafts the replies. Editing and pushing stay in your terminal." },
   'map-codebase': { label: 'Diagram', plain: 'Draw the architecture', on: 'repository', segment: 'diagram', short: 'Draws the repository as a system diagram.', gist: "Models the repository's containers and draws them as a system diagram, saying how each part is known." },
-  classify: { label: 'Sort work into categories', plain: 'Sort work into categories', on: 'toil project', segment: 'classify', short: 'Sorts the work into categories.', gist: "Settles each item's category with the rules, asks the AI agent only about the rest, and drafts the labels as changes you can approve." },
+  classify: { label: 'Sort', plain: 'Sort', on: 'toil project', segment: 'classify', short: 'Sorts the work into categories.', gist: "Settles each item's category with the rules, asks the AI agent only about the rest, and drafts the labels as changes you can approve." },
 };
 
 export const isJobId = (id: string): id is JobId => id in FACE;

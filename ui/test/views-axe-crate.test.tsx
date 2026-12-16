@@ -5,7 +5,7 @@ import { AXE_TIMEOUT, ROUTES, expectNoViolations, resetBrowserState } from './vi
 
 beforeEach(resetBrowserState);
 
-// One file per strict theme, so the two sets of 24 axe runs go to two workers.
+// The strict theme's axe runs get a file of their own, so they take a worker of their own.
 describe('every view, in Crate', () => {
   it.each(ROUTES)('%s in crate has no axe violations', (hash) => expectNoViolations(hash, 'crate'), AXE_TIMEOUT);
 });

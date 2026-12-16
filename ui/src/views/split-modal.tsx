@@ -16,7 +16,6 @@ import { ChartFrame, MarkRect, StackedColumns, type ChartView } from '../compone
 import { axisName, num } from '../components/chartkit/describe.ts';
 import { niceTicks } from '../components/chartkit/forms.tsx';
 import { DimensionPicker } from '../components/dimension-picker.tsx';
-import { Help } from '../components/help.tsx';
 import { useMediaQuery } from '../components/layout.tsx';
 import { useData } from '../data.ts';
 import { useWorkInsights } from '../insights-data.ts';
@@ -142,7 +141,6 @@ export function Splittable({ measure, children, onNavigate }: { measure: SplitMe
         <a className="btn btn--small" href={exploreHref(toilProject.name, spec)} data-open-in-charts="">
           Open the full chart
         </a>
-        <Help topic="split-numbers" />
       </div>
       {result && split ? (
         <ChartFrame

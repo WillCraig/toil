@@ -35,9 +35,9 @@ describe('the agent mark in every theme', () => {
     expect(new Set(drawings).size).toBe(THEMES.length);
   });
 
-  it("falls back to Plain's mark for a theme that lists none", () => {
-    const plain = THEMES.find((t) => t.name === 'plain')!;
-    expect(agentMarkUrl({ name: 'nameless', assets: {} })).toBe(agentMarkUrl(plain));
+  it("falls back to the default theme's mark, Crate's, for a theme that lists none", () => {
+    const crate = THEMES.find((t) => t.name === 'crate')!;
+    expect(agentMarkUrl({ name: 'nameless', assets: {} })).toBe(agentMarkUrl(crate));
   });
 
   it("draws the theme's own mark, hidden from a screen reader", () => {

@@ -1,5 +1,5 @@
 ---
-description: Ticket rules, called standards, for how a team writes work items, such as acceptance criteria as Given/When/Then, the user-story form, and a bug's steps to reproduce. What a standard is, where standards live, the three built-in starters, saving and removing your own, and naming the ones a toil project uses
+description: Ticket rules, called standards, for how a team writes work items, such as acceptance criteria as Given/When/Then, the user-story form, a bug's steps to reproduce, and acceptance criteria as a checklist. What a standard is, where standards live, the four built-in starters, saving and removing your own, and naming the ones a toil project uses
 ---
 
 # Ticket rules (standards)
@@ -11,7 +11,8 @@ criteria are Given/When/Then scenarios", "a bug says how to reproduce it". Toil 
 
 toil keeps and lists the rules; it never judges one. Whether an item meets a rule, and whether
 a rule applies to it at all, is an AI agent's reading: Toil UI hands the rules and the item's
-text to your own agent when you press **Check with AI agent**. To judge rules yourself from a
+text to your own agent when you press **Refine with AI agent** on an item, or **Find items to
+refine** on the Backlog for every open item at once. To judge rules yourself from a
 terminal or an agent, read them with `toil standards list` and the items with the tracker's
 own commands.
 
@@ -57,6 +58,7 @@ is the team's call.
 | `gherkin` | `scenarios`: a story's acceptance criteria are Given/When/Then scenarios |
 | `user-story` | `story-form`: a story's description opens "As a …, I want …, so that …" |
 | `bug-repro` | `steps`, `expected`, `actual`: a bug says how to reproduce it, what should happen, and what happens instead |
+| `acceptance-checklist` | `checklist`: a story's acceptance criteria are a short list of statements a person can test |
 
 They are starting points: `toil standards list` prints their text, and saving an edited copy
 under the same name makes it yours (`toil standards save gherkin --input-file …`).

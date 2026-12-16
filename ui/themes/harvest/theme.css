@@ -1,7 +1,7 @@
 /* Harvest (#208): a 16-bit farm. Tokens come from theme.json; this file adds
    a pixel face for headings only (the body is IBM Plex Sans, to read), wooden nine-slice panels, a sky that follows the sprint from
    dawn on day one to dusk on the last, the board as a farm plot, the
-   dialogue box, a barn beside the name and the farm along the foot of the page. The same layout and click targets as Plain: only the look
+   dialogue box, a barn beside the name and the farm along the foot of the page. The same layout and click targets as every theme: only the look
    changes. Every sprite is drawn on a pixel grid and kept crisp with
    `image-rendering: pixelated`. Art is original and hidden from screen
    readers; the words beside it say what it shows. */
@@ -111,6 +111,15 @@
   letter-spacing: 0.02em;
 }
 
+/* The Summary's headline is a sentence of two lines, not a label: it reads in the body face, which the pixel face at
+   that size is not. */
+[data-theme="harvest"] h2.sum-answer {
+  font-family: var(--font-body);
+  letter-spacing: normal;
+  font-size: clamp(1.625rem, 1.15rem + 1.5vw, 2.125rem);
+  line-height: 1.18;
+}
+
 /* The sky: a strip across the top of every view. The sun rises on the
    sprint's first day and sets on its last (`--sprint-progress`, 0 to 1, from
    the dashboard); away from a sprint it stands at midday. Decoration only:
@@ -135,10 +144,10 @@
   box-shadow: inset 0 -2px 0 var(--harvest-plank-hi);
 }
 
-/* Wooden nine-slice panels: plank borders with nails, from wood-panel.svg. */
+/* Wooden nine-slice panels: plank borders with nails, from wood-panel.svg. The Ask bar is a field and a button, drawn
+   as every theme draws them, never planks around a box. */
 [data-theme="harvest"] .l-card,
 [data-theme="harvest"] .ask,
-[data-theme="harvest"] .ask-bar,
 [data-theme="harvest"] .stat {
   border: 8px solid var(--harvest-plank);
   border-image: url("./assets/wood-panel.svg") 8 / 8px round;
@@ -183,17 +192,19 @@
   background-image: repeating-linear-gradient(90deg, var(--harvest-furrow) 0 6px, transparent 6px 12px);
 }
 
-/* A crop in each card's corner, kept clear of the estimate beside it. */
+/* A crop in each card's corner, kept clear of the estimate beside it. Decoration only: the column's header already
+   names the state, so the crop is small and faded, never read as a status of its own. */
 [data-theme="harvest"] .card .card-foot {
-  padding-right: 36px;
+  padding-right: 24px;
 }
 
 [data-theme="harvest"] .harvest-crop {
   position: absolute;
-  right: 4px;
-  bottom: 4px;
-  width: 32px;
-  height: 32px;
+  right: 6px;
+  bottom: 8px;
+  width: 16px;
+  height: 16px;
+  opacity: 0.45;
   pointer-events: none;
 }
 
@@ -371,7 +382,7 @@
   fill: var(--chart-fill);
 }
 
-/* The week still running stays muted, as in Plain, so a partial count never reads as a finished one. */
+/* The week still running stays muted, as in the base styles, so a partial count never reads as a finished one. */
 [data-theme="harvest"] .chart .bar--partial {
   fill: var(--muted);
 }

@@ -16,11 +16,13 @@ import { THEMES } from '../src/themes.ts';
  */
 
 const appendix = readFileSync(join(import.meta.dirname, '..', '..', 'docs', 'work-insights-proposal.md'), 'utf8');
+// The appendix also keeps the rows of themes since retired (2026-12-15); only the shipped themes' rows are read.
+const shipped = new Set(THEMES.map((t) => t.name));
 const accepted = appendix
   .slice(appendix.indexOf('## Appendix: the accepted marks'))
   .split('\n')
-  .filter((l) => /^\| (Plain|Crate|Frontier|Harvest|Overworld|Realm|Sprawl|Starship) \|/.test(l))
-  .map((l) => l.split('|').slice(1, -1).map((c) => c.trim().replace(/`/g, '')));
+  .map((l) => l.match(/^\| ([A-Z][a-z]+) \|/) && l.split('|').slice(1, -1).map((c) => c.trim().replace(/`/g, '')))
+  .filter((row): row is string[] => !!row && shipped.has(row[0]!.toLowerCase()));
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)) as [number, number, number];
@@ -32,8 +34,8 @@ const contrast = (a: string, b: string) => {
 };
 
 describe('the series marks', () => {
-  it('reads the appendix: eight themes of four marks', () => {
-    expect(accepted).toHaveLength(32);
+  it('reads the appendix: four marks for every theme', () => {
+    expect(accepted).toHaveLength(THEMES.length * 4);
   });
 
   describe.each(THEMES.map((t) => [t.name, t] as const))('%s', (_, theme) => {
@@ -46,7 +48,7 @@ describe('the series marks', () => {
       if (frames.some((f) => f !== undefined)) {
         expect(frames.every((f) => typeof f === 'string')).toBe(true);
         expect(new Set(frames).size).toBe(4);
-      } else expect(['plain', 'crate']).toContain(theme.name);
+      } else expect(theme.name).toBe('crate');
     });
 
     it('keeps the same frames and styles in both schemes', () => {
@@ -79,8 +81,8 @@ describe('the frame sprites', () => {
   const themesDir = join(import.meta.dirname, '..', 'themes');
   const framed = THEMES.filter((t) => t.series.light.some((m) => m.frame));
 
-  it('are shipped by exactly the six decorative themes, listed in their assets', () => {
-    expect(framed.map((t) => t.name).sort()).toEqual(['frontier', 'harvest', 'overworld', 'realm', 'sprawl', 'starship']);
+  it('are shipped by exactly the four decorative themes, listed in their assets', () => {
+    expect(framed.map((t) => t.name).sort()).toEqual(['harvest', 'realm', 'sprawl', 'starship']);
     for (const t of framed) expect(t.assets.series, t.name).toBe('assets/series.svg');
     for (const t of THEMES.filter((x) => !framed.includes(x))) expect(t.assets.series, t.name).toBeUndefined();
   });
@@ -121,15 +123,15 @@ describe('the frame sprites', () => {
   });
 
   it("puts the current theme's sprite on the page, once, and swaps it with the theme", () => {
-    expect(ensureFrameSprite('frontier')).toBe(true);
-    expect(frameAvailable('ironplate')).toBe(true);
-    expect(frameAvailable('pipe')).toBe(true);
-    expect(ensureFrameSprite('frontier')).toBe(true);
+    expect(ensureFrameSprite('starship')).toBe(true);
+    expect(frameAvailable('hud')).toBe(true);
+    expect(frameAvailable('plating')).toBe(true);
+    expect(ensureFrameSprite('starship')).toBe(true);
     expect(document.querySelectorAll('#ck-frame-sprite')).toHaveLength(1);
     expect(ensureFrameSprite('harvest')).toBe(true);
-    expect(frameAvailable('ironplate')).toBe(false);
+    expect(frameAvailable('hud')).toBe(false);
     expect(frameAvailable('picket')).toBe(true);
-    expect(ensureFrameSprite('plain')).toBe(false);
+    expect(ensureFrameSprite('crate')).toBe(false);
     expect(document.getElementById('ck-frame-sprite')).toBeNull();
   });
 });

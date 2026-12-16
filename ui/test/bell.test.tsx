@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { useRef, useState } from 'react';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -93,10 +94,24 @@ describe('the bell', () => {
     expect(JSON.parse(localStorage.getItem(HISTORY_KEY)!).entries).toHaveLength(2);
   });
 
-  it('offers what fills it when it is empty', async () => {
-    render(<Bell />);
-    await userEvent.click(screen.getByRole('button', { name: 'Notifications' }));
+  it('shows no bell with nothing unread, and its list still opens, from where the header anchors it', async () => {
+    const Anchored = () => {
+      const anchor = useRef<HTMLDivElement>(null);
+      const [open, setOpen] = useState(false);
+      return (
+        <div ref={anchor}>
+          <button type="button" onClick={() => setOpen(true)}>
+            Open the list
+          </button>
+          <Bell open={open} onOpenChange={setOpen} anchor={anchor} />
+        </div>
+      );
+    };
+    render(<Anchored />);
+    expect(document.querySelector('[data-bell]')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Open the list' }));
     const list = await screen.findByRole('dialog', { name: /^Notifications/ });
+    // Empty, it offers what fills it.
     expect(within(list).getByRole('link', { name: 'Choose what notifies' }).getAttribute('href')).toBe('#/settings/general');
   });
 
@@ -122,11 +137,23 @@ describe('the bell', () => {
     expect(notify!.notices).toEqual([]);
   }, 10_000);
 
-  it('sits in the header', async () => {
+  it('sits in the header only while something is unread, and Help, Notifications opens the list either way', async () => {
     window.location.hash = '#/';
     render(<App execute={fixtureExecute().execute} agent={scriptedAgent()} now={FIXTURE_NOW} preview />);
     await screen.findByRole('heading', { level: 1 }, { timeout: 3000 });
-    const bell = screen.getByRole('button', { name: 'Notifications' });
+    // Nothing unread: a quiet header, and the history one press into Help.
+    expect(document.querySelector('[data-bell]')).toBeNull();
+    const help = screen.getByRole('button', { name: /^Help/ });
+    await userEvent.click(help);
+    await userEvent.click(within(await screen.findByRole('menu', { name: 'Help' })).getByRole('menuitem', { name: 'Notifications' }));
+    const list = await screen.findByRole('dialog', { name: /^Notifications/ });
+    expect(within(list).getByText(/Nothing yet\./)).toBeTruthy();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Notifications/ })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(help));
+    // Something unread: the bell, with its count, in the header.
+    act(() => history.add([entry(1)]));
+    const bell = await screen.findByRole('button', { name: 'Notifications, 1 unread' });
     expect(bell.closest('header')).toBeTruthy();
   });
 });

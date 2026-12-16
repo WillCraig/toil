@@ -12,11 +12,11 @@ and patch release on its own schedule, and neither the template nor `az function
 config show` names it. Its build and tests run on the patched 24.22.1
 (`feedback-deploy.yml`, CVE-2026-111497, #479).
 
-The two emails (`src/lib/templates.ts`) are in Toil UI Plain's colours: its light
+The two emails (`src/lib/templates.ts`) are in toil's brand colours: the light
 scheme inline, and its dark scheme for clients that honour `prefers-color-scheme`.
 The colours are a copy in `src/lib/palette.ts`, because clients need inline hex;
 `test/brand-sync.test.ts` at the repository root fails when the copy differs from
-`ui/themes/plain/theme.json`, or when a text colour falls under 4.5:1.
+`site/src/data/brand-palette.json`, or when a text colour falls under 4.5:1.
 
 | Function | Trigger | What it does |
 |---|---|---|

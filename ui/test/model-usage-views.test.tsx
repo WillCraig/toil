@@ -15,7 +15,7 @@ import { addUp, compact, type ChatTurn, type ModelUsageApi, type UsageSettings, 
 /**
  * The agent's model usage on screen (#295): the footer under each answer and
  * the chat's running total, against a stubbed Agent whose answers carry
- * usage as each adapter would report it, and Settings, Usage on the
+ * usage as each adapter would report it, and Usage (Settings, General, Advanced) on the
  * preview's sample month. The figures shown are recomputed here from the
  * same records, so the page can't show a total the meter wouldn't.
  */
@@ -50,7 +50,7 @@ function reportingAgent(asked: ChatTurn[]): Agent {
       }
       return {
         ...answer,
-        usage: { adapter: 'copilot', records: [{ id: `copilot:e${turn}`, chatId: chat!.id, turn, toilProject, adapter: 'copilot', model: 'gpt-5-mini', inputTokens: 3000, cachedInputTokens: 1000, outputTokens: 200, premiumRequests: 1, costSource: 'none', at }], context: { used: 7400, window: 128000 }, notices: ["Toil UI's saved Codex rates can't be read: the file isn't JSON. Save the rates again under Settings, Usage, which rewrites them."] },
+        usage: { adapter: 'copilot', records: [{ id: `copilot:e${turn}`, chatId: chat!.id, turn, toilProject, adapter: 'copilot', model: 'gpt-5-mini', inputTokens: 3000, cachedInputTokens: 1000, outputTokens: 200, premiumRequests: 1, costSource: 'none', at }], context: { used: 7400, window: 128000 }, notices: ["Toil UI's saved Codex rates can't be read: the file isn't JSON. Save the rates again under Settings, General, Advanced, Usage, which rewrites them."] },
       };
     },
   };
@@ -67,7 +67,7 @@ describe('the chat', () => {
     // With no dollar figure the answer's line leaves the cost out rather than say it is missing; the tokens are in the fold.
     expect(first.closest('details')!.querySelector('summary')!.textContent).toMatch(/^What it looked at · \d+ s$/);
     expect(first.closest('details')!.open).toBe(false);
-    expect(first.textContent).toContain("Codex, the CLI's default model (not named by the SDK): 21k in · 380 out · 14k cached · cache write not reported · no dollar figure (add your rates under Settings, Usage)");
+    expect(first.textContent).toContain("Codex, model not named: 21k in · 380 out · 14k cached · cache write not reported · no dollar figure (add your rates under Settings, General, Advanced, Usage)");
     // After the first question the starters are a Suggestions menu (#343).
     await userEvent.click(screen.getByRole('button', { name: 'Suggestions' }));
     await userEvent.click((await screen.findAllByRole('menuitem'))[1]!);
@@ -77,7 +77,7 @@ describe('the chat', () => {
     expect(second.textContent).not.toContain('$');
     // The rates notice is out in the open, beside the answer's fold rather than inside it, and its link goes to the rates.
     expect(screen.getAllByRole('status').some((n) => n.textContent!.includes("saved Codex rates can't be read"))).toBe(true);
-    expect(screen.getByRole('link', { name: 'Edit the Codex rates' }).getAttribute('href')).toBe('#/settings/usage/rates');
+    expect(screen.getByRole('link', { name: 'Edit the Codex rates' }).getAttribute('href')).toBe('#/settings/general/usage/rates');
 
     // One chat id for the pane, the turns numbered in order.
     expect(asked.map((c) => c.turn)).toEqual([1, 2]);
@@ -115,11 +115,15 @@ describe('the chat', () => {
   });
 });
 
-describe('Settings, Usage, the AI agent half', () => {
-  it('sits on the Usage page, under the audit summary, and totals the sample month by day, AI agent, model and Toil project with the meter\'s figures', async () => {
-    const { container } = await open('#/settings/usage');
+describe('Usage, under Settings, General, Advanced: the AI agent half', () => {
+  it('sits in Usage under General, Advanced, below the audit summary, and totals the sample month by day, AI agent, model and Toil project with the meter\'s figures', async () => {
+    const { container } = await open('#/settings/general/usage');
+    // Usage is no tab of its own: General is the page, with Advanced and its Usage open.
     const nav = screen.getByRole('navigation', { name: 'Settings pages' });
-    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['General', 'Connections', 'Toil projects', 'Ticket rules', 'Appearance', 'Usage', 'AI agent']);
+    expect(within(nav).getAllByRole('link').map((a) => a.textContent)).toEqual(['General', 'Connections', 'Toil projects', 'Ticket rules', 'Appearance', 'AI agent']);
+    expect(within(nav).getByRole('link', { name: 'General' }).getAttribute('aria-current')).toBe('page');
+    expect((container.querySelector('[data-advanced]') as HTMLDetailsElement).open).toBe(true);
+    expect((container.querySelector('[data-advanced-usage]') as HTMLDetailsElement).open).toBe(true);
     await screen.findByRole('heading', { name: 'What your AI agent used' });
     // The AI agent's tables and the Codex rates are behind the page's one More detail.
     expect(container.querySelector('[data-usage-more]')!.querySelectorAll('summary')[0]!.textContent).toBe('More detail');
@@ -144,7 +148,7 @@ describe('Settings, Usage, the AI agent half', () => {
   }, AXE);
 
   it('shows the Codex rates with saving off in the preview', async () => {
-    await open('#/settings/usage');
+    await open('#/settings/general/usage');
     await screen.findByRole('heading', { name: /^Codex rates/ });
     expect(screen.getByText("This preview can't save rates.")).toBeTruthy();
     expect(screen.getByText('Codex reports tokens, not dollars. Enter your rates to see a cost.')).toBeTruthy();
@@ -164,7 +168,7 @@ describe('Settings, Usage, the AI agent half', () => {
         throw new Error("codexRates.inputPerMillion must be a number of dollars per million tokens, 0 or more, not \"cheap\". Enter the rate from your OpenAI price list, or clear all three rates.");
       },
     };
-    await open('#/settings/usage', { modelUsage: api });
+    await open('#/settings/general/usage', { modelUsage: api });
     await screen.findByRole('heading', { name: /^Codex rates/ });
     const empty = screen.getByText('No chat has used an AI agent in this window yet.');
     expect(empty.closest('[data-empty-action]') ?? empty.parentElement!.querySelector('[data-empty-action]')).not.toBeNull();
@@ -189,14 +193,14 @@ describe('the Codex rates, inside More detail', () => {
 
   it('shows a problem reading the saved rates without opening More detail', async () => {
     const broken: UsageView = { ...view(null), problem: "Toil UI's saved Codex rates can't be read: the file is damaged." };
-    await open('#/settings/usage', { modelUsage: { view: async () => broken, save: async () => broken } });
+    await open('#/settings/general/usage', { modelUsage: { view: async () => broken, save: async () => broken } });
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('the file is damaged');
-    expect(alert.closest('details')).toBeNull();
+    expect(alert.closest('details[data-usage-more]')).toBeNull();
     expect((document.querySelector('[data-usage-more]') as HTMLDetailsElement).open).toBe(false);
   });
 
-  it.each(['#/settings/usage/rates', '#/settings/usage/caps'])('%s opens More detail and puts focus on the rates heading', async (hash) => {
+  it.each(['#/settings/general/usage/rates', '#/settings/usage/rates', '#/settings/agent-usage/rates', '#/settings/usage/caps', '#/settings/agent/caps'])('%s opens Usage under General, Advanced, then More detail, and puts focus on the rates heading', async (hash) => {
     const api: ModelUsageApi = { view: async () => view(null), save: async () => view(null) };
     await open(hash, { modelUsage: api });
     const heading = await screen.findByRole('heading', { name: /^Codex rates/ });
@@ -206,7 +210,7 @@ describe('the Codex rates, inside More detail', () => {
 
   it('stays closed on the plain Usage page', async () => {
     const api: ModelUsageApi = { view: async () => view(null), save: async () => view(null) };
-    const { container } = await open('#/settings/usage', { modelUsage: api });
+    const { container } = await open('#/settings/general/usage', { modelUsage: api });
     await screen.findByRole('heading', { name: /^Codex rates/ });
     expect((container.querySelector('details[data-usage-more]') as HTMLDetailsElement).open).toBe(false);
   });
@@ -214,7 +218,7 @@ describe('the Codex rates, inside More detail', () => {
   it('says what saving does: a dollar figure with rates, none without', async () => {
     const saved: UsageView[] = [view({ inputPerMillion: 1, cachedInputPerMillion: 0.1, outputPerMillion: 5 }), view(null)];
     const api: ModelUsageApi = { view: async () => view(null), save: async () => saved.shift()! };
-    await open('#/settings/usage/rates', { modelUsage: api });
+    await open('#/settings/general/usage/rates', { modelUsage: api });
     await screen.findByRole('heading', { name: /^Codex rates/ });
     await userEvent.type(screen.getByLabelText('Input'), '1');
     await userEvent.type(screen.getByLabelText('Cached input'), '0.1');

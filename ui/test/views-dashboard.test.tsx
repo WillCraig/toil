@@ -43,8 +43,8 @@ describe('a dashboard', () => {
     const envs = within(deployments).getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     expect(envs).toEqual(['staging', 'prod']);
     expect(deployments.textContent).toContain('2026.10.12, commit 5a7e3f1');
-    expect(deployments.textContent).toContain('Includes 3 merged pull requests, for GitHub payments-web#44');
-    expect(deployments.textContent).toContain('Includes 1 merged pull request, none for this sprint');
+    expect(deployments.textContent).toContain('Includes 3 merged code reviews, for GitHub payments-web#44');
+    expect(deployments.textContent).toContain('Includes 1 merged code review, none for this sprint');
   });
 
   it("shows the sprint's figures and each risk's reasons", async () => {

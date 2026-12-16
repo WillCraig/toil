@@ -89,7 +89,7 @@ describe('the guided start', () => {
     const { agent, asked } = recording(() => answer('Analyze'));
     const chat = await openChat(agent);
     await userEvent.click(within(chat).getByRole('button', { name: /^Give me the full briefing/ }));
-    await within(chat).findByRole('heading', { level: 3, name: 'Analyze' });
+    await within(chat).findByRole('heading', { level: 3, name: 'Get a briefing' });
     expect(asked).toEqual(['analyze']);
   });
 

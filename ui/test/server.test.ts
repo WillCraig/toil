@@ -651,7 +651,7 @@ describe('the API', () => {
     // The full prompt (#283): read-only, in a built-in theme only.
     const prompt = (query: string) => send(origin, `/api/agent/prompt?${query}`);
     expect(JSON.parse((await prompt('toilProject=card-payments&theme=crate&voice=on')).body)).toEqual({ toilProject: 'card-payments', prompt: 'prompt for card-payments in crate with the voice on' });
-    expect(JSON.parse((await prompt('theme=plain&voice=off')).body).toilProject).toBe('<Toil project>');
+    expect(JSON.parse((await prompt('theme=harvest&voice=off')).body).toilProject).toBe('<Toil project>');
     expect((await prompt('theme=my-theme&voice=on')).status).toBe(400);
     expect((await prompt('theme=crate')).status).toBe(400);
     expect((await send(sample.origin, '/api/agent/prompt?theme=crate&voice=on')).status).toBe(404);

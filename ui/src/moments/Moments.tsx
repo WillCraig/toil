@@ -6,7 +6,7 @@
  *   has lasted 300 ms. The theme's art and progress motif, the real progress
  *   text in a `role="status"` message, a rotating flavour line from the
  *   theme, and a toil tip. A theme with no loader block keeps its Loading
- *   skin, and Plain its text alone, with the tip under either.
+ *   skin, or the default's text alone, with the tip under either.
  * - **Splash**: the launch intro, once per launch, only while the first read
  *   runs. It never adds a wait: it ends when the data is ready or on any key
  *   or click.

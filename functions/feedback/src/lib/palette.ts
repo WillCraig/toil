@@ -1,21 +1,21 @@
-// The emails' colours: Toil UI Plain's, the site's palette since #442, copied
-// from ui/themes/plain/theme.json. Email clients drop variables and most
+// The emails' colours: toil's brand palette, the site's since #442, copied
+// from site/src/data/brand-palette.json. Email clients drop variables and most
 // stylesheets, so the templates write these as inline hex, and this package
-// can't read the theme at run time (it deploys on its own). The root suite's
-// test/brand-sync.test.ts fails when any value here differs from the theme,
+// can't read the palette at run time (it deploys on its own). The root suite's
+// test/brand-sync.test.ts fails when any value here differs from the palette,
 // so a recolour there is a one-line change here, caught before it ships.
 //
 // No imports, on purpose: the root suite loads this file without installing
 // this package's dependencies. A palette that needs a cloud SDK to be looked
 // at would be a procurement request.
 
-/** The Plain roles the emails use, named as theme.json names them. */
+/** The palette's roles the emails use, named as brand-palette.json names them. */
 export type EmailRole = 'bg' | 'surface' | 'ink' | 'muted' | 'line' | 'accent' | 'link' | 'ok';
 
 /**
  * Light is what every client shows first; dark is applied by clients that
- * honour `prefers-color-scheme` (templates.ts). Each value is Plain's own for
- * that scheme.
+ * honour `prefers-color-scheme` (templates.ts). Each value is the brand
+ * palette's own for that scheme.
  */
 export const EMAIL_COLORS: Record<'light' | 'dark', Record<EmailRole, string>> = {
   light: {

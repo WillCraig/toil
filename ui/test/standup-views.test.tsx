@@ -49,7 +49,7 @@ describe('the page', () => {
     expect(page.textContent).not.toMatch(/Built by Toil UI from the worklog/);
     expect(page.textContent).not.toMatch(/grouped by person into done/);
     const source = page.querySelector('[data-standup-source]')!;
-    expect(source.textContent).toMatch(/^From the worklog, as of the sync at \d+ \w+ \d\d:\d\d UTC · Comments read for Jira, not for pull requests/);
+    expect(source.textContent).toMatch(/^From the worklog, as of the sync at \d+ \w+ \d\d:\d\d UTC · Comments read for Jira, not for code reviews/);
     expect(within(source as HTMLElement).getByRole('button', { name: 'About the stand-up' })).toBeTruthy();
     expect(page.querySelector('[data-standup-team]')!.textContent).toMatch(/^Sprint 26: day \d+ of \d+, \d+ of \d+ items done/);
   });
@@ -142,7 +142,7 @@ describe('the page', () => {
 
   it('says comments were not read where a sample project came with none, and never shows that as none', async () => {
     const page = await open('card-payments');
-    expect(page.querySelector('[data-standup-source]')!.textContent).toContain('Comments not read for Jira and pull requests');
+    expect(page.querySelector('[data-standup-source]')!.textContent).toContain('Comments not read for Jira and code reviews');
     const rows = [...page.querySelectorAll<HTMLElement>('.standup-row[data-bucket="comments"]')];
     expect(rows.length).toBeGreaterThan(0);
     for (const r of rows) {
@@ -205,12 +205,15 @@ describe('write it up and export, one row of buttons below (#657)', () => {
     expect(row.contains(button)).toBe(true);
     expect(button.querySelector('.agent-mark[aria-hidden="true"]')).toBeTruthy();
     expect(row.querySelector('[data-help="standup-writeup"]')).toBeTruthy();
-    expect(row.querySelector('[data-help="standup-export"]')).toBeTruthy();
+    // Export as a Markdown file says what it does, so it carries no (i) (#709).
+    expect(row.querySelector('[data-help="standup-export"]')).toBeNull();
     expect(document.body.textContent).not.toContain('Optional. The agent turns the facts above');
     await userEvent.click(button);
     expect(await screen.findByRole('heading', { name: 'Written by the agent (a scripted preview, not a model), not by Toil UI' })).toBeTruthy();
     expect(asked).toEqual(['Write up the stand-up for 2026-10-12 to 2026-10-13']);
-    expect(screen.getByText(/^Rests on 2 fact lines of the report/)).toBeTruthy();
+    // The fact numbers sit behind one "facts checked" control (#709), not as chips in the prose.
+    expect(screen.getByText(/2 facts checked/)).toBeTruthy();
+    expect(document.querySelector('.standup-writeup')!.textContent).not.toMatch(/\(F\d+/);
     expect(document.querySelectorAll('[data-cited]').length).toBeGreaterThan(0);
   });
 
@@ -226,7 +229,7 @@ describe('write it up and export, one row of buttons below (#657)', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Write it up' }));
     await screen.findByRole('heading', { name: /^Written by the agent/ });
     const items = [...document.querySelectorAll('.standup-writeup ul li')].map((li) => li.textContent);
-    expect(items).toEqual(['A. Chen reviews the vault change (F2)', 'J. Smith fixes the build']);
+    expect(items).toEqual(['A. Chen reviews the vault change', 'J. Smith fixes the build']);
   });
 
   it('lays the people out in no more columns than there are people, so a small team fills the width', async () => {

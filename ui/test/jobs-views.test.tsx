@@ -110,7 +110,7 @@ describe('a job page', () => {
 
   it('asks which pull request when Review is opened without one, and shows Ship’s round limit', async () => {
     await open('#/project/card-payments/job/ship');
-    expect(screen.getByText('Choose the pull request.')).toBeTruthy();
+    expect(screen.getByText('Choose the code review.')).toBeTruthy();
     expect(document.querySelector('[data-job-loop]')!.textContent).toContain('at most 3');
     expect(document.querySelector('[data-job-loop]')!.textContent).toContain('needs-human');
   });

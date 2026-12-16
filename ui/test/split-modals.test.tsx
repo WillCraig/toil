@@ -14,7 +14,7 @@ import { HELP, helpHref } from '../src/help.ts';
 import type { ToilProjectData } from '../src/load.ts';
 import { SPLIT_DIMENSIONS, splitSpec, type SplitMeasure } from '../src/model/lanes.ts';
 import { buildInsights } from '../src/model/work-insights.ts';
-import { SkinProvider, skinsFor } from '../src/skins.tsx';
+import { DEFAULT_SKINS, SkinProvider } from '../src/skins.tsx';
 import { loaded } from './harness.ts';
 
 /** The Summary's numbers, split, and the category chip's tooltip (#567), on the sample team. */
@@ -41,7 +41,7 @@ const specOf = (href: string) => specFromQuery(Object.fromEntries(new URLSearchP
 function shell(toilProject: ToilProjectData, children: React.ReactNode) {
   const data: Data = { toilProject, byId: new Map(toilProject.items.map((i) => [i.id, i])), prById: new Map(), agent: scriptedAgent(), now: FIXTURE_NOW, analyses: memoryAnalyses() };
   return render(
-    <SkinProvider value={skinsFor('plain')}>
+    <SkinProvider value={DEFAULT_SKINS}>
       <DataContext value={data}>
         <ChatScope>{children}</ChatScope>
       </DataContext>

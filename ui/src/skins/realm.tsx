@@ -1,7 +1,7 @@
 /**
  * Realm's skins (#210, #349, #415): a house ledger kept by candlelight, played
- * as a tabletop campaign. A board card names the campaign it serves (its
- * epic, with the source's own word beside the theme's); the sprint's meter
+ * as a tabletop campaign. A board card is the same card in every theme: a
+ * theme changes the flavour, never the data on it. The sprint's meter
  * becomes its hit points (points left); a worklog day with nothing on its
  * page is a rest; the header closes on an embossed, riveted rule; an empty list is a
  * ledger lying open on blank pages; the agent answers as the dungeon master
@@ -12,28 +12,13 @@
  */
 
 import { useContext, type ReactNode } from 'react';
-import { Help } from '../components/help.tsx';
 import { Unread } from '../components/unread.tsx';
 import { DataContext, useDerived } from '../data.ts';
 import type { Skins } from '../skins.tsx';
 import { useTerm, useThemeChoiceContext } from '../theme-context.ts';
-import type { WorkItem } from '../toil.ts';
 import { sprintPoints } from '../model/sprint.ts';
 
 const art = (file: string) => new URL(`../../themes/realm/assets/${file}`, import.meta.url).href;
-
-/** The epic a card's item belongs to, as its campaign: "Campaign (Epic): Card tokenisation". */
-function Campaign({ item }: { item: WorkItem }) {
-  const data = useContext(DataContext);
-  const term = useTerm();
-  const parent = item.parent ? data?.byId.get(item.parent) : undefined;
-  if (!parent || parent.type !== 'EPIC') return null;
-  return (
-    <p className="realm-campaign">
-      {term('epic', parent.typeName ?? 'Epic')}: {parent.title}
-    </p>
-  );
-}
 
 /**
  * The sprint's hit points: its points left, drawn as a bar that takes the
@@ -71,7 +56,7 @@ function Rests() {
   if (!wording) return null;
   return (
     <p className="note realm-rests">
-      Camp fires mark rest days. <Help topic="rest-days" />
+      Camp fires mark rest days.
     </p>
   );
 }
@@ -114,12 +99,6 @@ function DungeonMaster({ children }: { children: ReactNode }) {
 }
 
 export const realmSkins: Partial<Skins> = {
-  Card: ({ item, children }) => (
-    <>
-      {children}
-      <Campaign item={item} />
-    </>
-  ),
   Panel,
   Header: ({ children }) => (
     <>

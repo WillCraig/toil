@@ -39,7 +39,7 @@ const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? o
 /** What the AI is given, counted from the Toil project on screen: the saved copy's items, code reviews, builds and deployments. */
 export function seenCounts(d: { items: unknown[]; pullRequests?: unknown[]; changes: Array<{ kind: string }>; deployments: unknown[] }): string[] {
   const builds = d.changes.filter((c) => c.kind === 'build').length;
-  return [plural(d.items.length, 'item'), plural((d.pullRequests ?? []).length, 'pull request'), plural(builds, 'build'), plural(d.deployments.length, 'deployment')];
+  return [plural(d.items.length, 'item'), plural((d.pullRequests ?? []).length, 'code review'), plural(builds, 'build'), plural(d.deployments.length, 'deployment')];
 }
 
 /** What the AI can see and what it can't do: the part of "Before you ask" one press further in. Who answers is the header's to say, and what it costs is the usage line's. */
@@ -200,6 +200,7 @@ export function AnswerChecks({ answer, prompt, analyze, ms, safe }: { answer: An
           <strong>{sure.word}</strong>
         </span>{' '}
         {sure.because}
+        {sure.raise && <span data-sure-raise=""> To raise this: {sure.raise}.</span>}
       </p>
       <details className="ask-sure__more" data-answer-more="">
         <summary>{line}</summary>

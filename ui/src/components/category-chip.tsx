@@ -10,6 +10,13 @@
  * "Unsure", which read as the app doubting itself (#657). The label shows what the
  * tracker holds as it holds it; this shows what toil made of it.
  *
+ * An AI agent's answer that no person has confirmed reads as a suggestion, never as
+ * a fact (#709): "Suggested" before the category, in grey, with the agent's reason
+ * in the tooltip. That is a verdict the engine took from the agent, or, on a board
+ * card, an answer of the agent's still waiting in Backlog, Sort (`suggestion`) for an
+ * item nothing else has decided. Once a person accepts it, it is their word and
+ * reads like any other category.
+ *
  * The chip is display-only for now: it is a plain element with a tooltip, not a
  * button. `onPress` is the one seam a later change (reclassify) fills in; with
  * it the chip becomes a real button with the same look and tooltip, and nothing
@@ -19,7 +26,7 @@
 
 import { Button, Focusable, Tooltip, TooltipTrigger } from 'react-aria-components';
 import type { ReactNode } from 'react';
-import type { Verdict } from '../../../src/core/classify/types.ts';
+import type { AgentVerdict, Verdict } from '../../../src/core/classify/types.ts';
 import { fromCode } from '../../../src/core/classify/code.ts';
 import { HELP, helpHref } from '../help.ts';
 import { NOT_SORTED, type WorkInsights } from '../model/work-insights.ts';
@@ -49,7 +56,7 @@ export function categoryTip(ins: WorkInsights, id: string | null, verdict?: Pick
   const c = id === null ? null : ins.definitions[id];
   const title = id === null ? NOT_SORTED : c ? `${c.short} (${c.name})` : id;
   const definition = id === null ? 'No rule, label or person has decided this one yet.' : (c?.definition ?? '');
-  const decided = verdict && id !== null ? `Decided by ${decidedBy(verdict.source)}: ${verdict.reason}` : null;
+  const decided = verdict && id !== null ? (verdict.source === 'agent' ? `Suggested by your AI agent, not confirmed yet: ${verdict.reason} A person confirms it in Backlog, under Sort.` : `Decided by ${decidedBy(verdict.source)}: ${verdict.reason}`) : null;
   return { title, definition, decided };
 }
 
@@ -87,25 +94,40 @@ export function CategoryName({ ins, id }: { ins: WorkInsights; id: string | null
 export interface CategoryChipProps {
   ins: WorkInsights;
   itemId: string;
-  /** A smaller chip with no "decided by" badge, for a board card. */
+  /** Plain words with no "decided by" and no chip of its own, for a board card's foot, where it is an attribute (lanes.css). */
   compact?: boolean;
   /** Left out of the tab order, for a chip inside a card that is itself the one thing to focus. */
   skipTab?: boolean;
   /** Reclassify: makes the chip a button. Absent, it is display-only. */
   onPress?: () => void;
+  /** An AI agent's answer not yet accepted (Backlog, Sort), shown as a suggestion where nothing has decided the item. */
+  suggestion?: Pick<AgentVerdict, 'category' | 'reason'> | undefined;
+}
+
+/** An answer of the agent's that no person has confirmed: a verdict the engine took from the agent, else a waiting suggestion for an item nothing decided. */
+export function suggestionFor(ins: WorkInsights, itemId: string, suggestion?: Pick<AgentVerdict, 'category' | 'reason'>): Pick<AgentVerdict, 'category' | 'reason'> | null {
+  const v = ins.verdicts.get(itemId);
+  if (v?.category != null) return v.source === 'agent' ? { category: v.category, reason: v.reason } : null;
+  return suggestion ?? null;
 }
 
 /** The chip's face and tooltip. An item with no verdict reads as Not sorted yet; on a board card, where that is left out to keep cards quiet, use `hasCategory` first. */
-export function CategoryChip({ ins, itemId, compact = false, skipTab = false, onPress }: CategoryChipProps) {
-  const v = ins.verdicts.get(itemId);
-  const id = v?.category ?? null;
+export function CategoryChip({ ins, itemId, compact = false, skipTab = false, onPress, suggestion }: CategoryChipProps) {
+  const suggested = suggestionFor(ins, itemId, suggestion);
+  const verdict = ins.verdicts.get(itemId);
+  const v = suggested ? { source: 'agent' as const, reason: suggested.reason } : verdict;
+  const id = suggested ? suggested.category : (verdict?.category ?? null);
   const name = id === null ? NOT_SORTED : (ins.definitions[id]?.name ?? id);
-  const how = v ? decidedBy(v.source) : 'not decided';
-  const className = `cat-chip${id === null ? ' cat-chip--unsure' : ''}${compact ? ' cat-chip--compact' : ''}`;
-  const face: ReactNode = (
+  const how = suggested ? 'suggested by your AI agent, not confirmed yet' : v ? `decided by ${decidedBy(v.source)}` : 'not decided';
+  const className = `cat-chip${id === null ? ' cat-chip--unsure' : ''}${suggested ? ' cat-chip--suggested' : ''}${compact ? ' cat-chip--compact' : ''}`;
+  const face: ReactNode = suggested ? (
+    <>
+      <span className="cat-chip__suggested">Suggested:</span> {name}
+    </>
+  ) : (
     <>
       {name}
-      {id !== null && !compact && <span className="cat-chip__how"> · {how}</span>}
+      {id !== null && !compact && <span className="cat-chip__how"> · {decidedBy(v!.source)}</span>}
     </>
   );
   return (
@@ -116,7 +138,7 @@ export function CategoryChip({ ins, itemId, compact = false, skipTab = false, on
         </Button>
       ) : (
         <Focusable excludeFromTabOrder={skipTab}>
-          <span className={className} role="img" aria-label={id === null ? `Category: ${NOT_SORTED.toLowerCase()}` : `${name}, decided by ${how}`} data-category={id ?? 'none'}>
+          <span className={className} role="img" aria-label={id === null ? `Category: ${NOT_SORTED.toLowerCase()}` : `${name}, ${how}`} data-category={id ?? 'none'}>
             {face}
           </span>
         </Focusable>
@@ -126,5 +148,5 @@ export function CategoryChip({ ins, itemId, compact = false, skipTab = false, on
   );
 }
 
-/** Whether an item has a category to show: a board card shows a chip only for one that does. */
-export const hasCategory = (ins: WorkInsights, itemId: string): boolean => (ins.verdicts.get(itemId)?.category ?? null) !== null;
+/** Whether an item has a category to show: a board card shows its category only for one that does, or one the agent suggested. */
+export const hasCategory = (ins: WorkInsights, itemId: string, suggestion?: Pick<AgentVerdict, 'category'>): boolean => (ins.verdicts.get(itemId)?.category ?? null) !== null || suggestion !== undefined;

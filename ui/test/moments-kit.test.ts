@@ -18,7 +18,7 @@ describe('momentThemes', () => {
   it('keeps only the themes with moments, in #451 order, with the events each declares', () => {
     const themes = momentThemes([
       { name: 'realm', moments: { splash: {}, events: { 'sprint-ended': {}, 'item-done': {} } } },
-      { name: 'plain' },
+      { name: 'bare' },
       { name: 'zeta', moments: { events: {} } },
       { name: 'crate', moments: { splash: {}, events: { 'build-failed': {} } } },
     ]);
@@ -29,10 +29,10 @@ describe('momentThemes', () => {
     ]);
   });
 
-  it('reads every shipped theme but Plain, and refuses a name with no moments, listing the ones there are', () => {
-    expect(themesOnDisk().map((t) => t.name)).toEqual(['crate', 'harvest', 'starship', 'sprawl', 'frontier', 'overworld', 'realm']);
+  it('reads every shipped theme, and refuses a name with no moments, listing the ones there are', () => {
+    expect(themesOnDisk().map((t) => t.name)).toEqual(['crate', 'harvest', 'starship', 'sprawl', 'realm']);
     expect(themesOnDisk(['realm']).map((t) => t.name)).toEqual(['realm']);
-    expect(() => themesOnDisk(['plain'])).toThrow(/No theme with moments is named plain\. Themes with moments: crate, harvest/);
+    expect(() => themesOnDisk(['bare'])).toThrow(/No theme with moments is named bare\. Themes with moments: crate, harvest/);
   });
 });
 

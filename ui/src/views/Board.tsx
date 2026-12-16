@@ -62,7 +62,7 @@ import {
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type KeyboardEvent, type MouseEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Button, Header, Menu, MenuItem, MenuSection, Popover } from 'react-aria-components';
-import { Avatar, InsightChips, StatusChip } from '../components/bits.tsx';
+import { Avatar, InsightChips, StatusChip, mixedTrackers } from '../components/bits.tsx';
 import { CategoryChip, hasCategory } from '../components/category-chip.tsx';
 import { MixBar } from '../components/chartkit/index.ts';
 import { BlockedMove } from '../components/blocked-move.tsx';
@@ -70,6 +70,7 @@ import { ProposalCard } from '../components/proposal.tsx';
 import { ReclassifyDialog } from '../components/reclassify.tsx';
 import { useClassify } from '../classify-state.tsx';
 import { AssignModal } from '../assign/views.tsx';
+import type { AssignMode } from '../assign/model.ts';
 import { CardAgentRow } from '../assign/card-row.tsx';
 import { useData, useDerived } from '../data.ts';
 import { STATUS_CATEGORY_LABEL, estimateText, itemHref, peekHref, personText, shortKey, sourceLabel } from '../format.ts';
@@ -82,7 +83,7 @@ import { boardLanes, mixOfItems, type Lane } from '../model/lanes.ts';
 import { useWorkInsights } from '../insights-data.ts';
 import { labelOfDimension } from '../model/work-insights.ts';
 import './lanes.css';
-import { flagsAttention, insights, type Prepared } from '../model/insights.ts';
+import { flagsActionNow, insights, type Prepared } from '../model/insights.ts';
 import type { Proposal } from '../proposal.ts';
 import { ariaKeys, matches } from '../shortcuts.ts';
 import { useSkins, useWords } from '../skins.tsx';
@@ -132,10 +133,11 @@ const PRESS_SLOP = 10;
  * it, or nothing, and why. The same rule as proposeMove: its own column, or
  * Unknown, which no tracker has a status for, moves and proposes nothing.
  */
-export function dropVerdict(item: WorkItem, to: StatusCategory | null, sameLane = true, applies = false, refusal: string | null = null): { ok: boolean; text: string } {
+export function dropVerdict(item: WorkItem, to: StatusCategory | null, sameLane = true, applies = false, refusal: string | null = null): { ok: boolean; text: string; here?: boolean } {
   if (!to) return { ok: false, text: 'Not over a column' };
   if (!sameLane) return { ok: false, text: 'Another lane: a lane is a grouping, nothing to change' };
-  if (to === item.statusCategory) return { ok: false, text: `Already in ${label(to)}: nothing to propose` };
+  // Its own column is no refusal (#709): dropping there changes nothing, and is said plainly, in no error's colours.
+  if (to === item.statusCategory) return { ok: false, here: true, text: `Already in ${label(to)}` };
   if (to === 'UNKNOWN') return { ok: false, text: 'Unknown is no status to move to' };
   // A column the loaded data already says can't take this card: said before the drop, not only after it.
   if (refusal) return { ok: false, text: refusal };
@@ -220,8 +222,12 @@ type Notice =
  * copy under the pointer (`ids` unset) is decoration for the eye only: its key
  * is no link and it names nothing, since the announcements speak for it.
  */
-/** ` card--attention` on a card that needs attention (#394), for its edge. */
-const attentionClass = (item: WorkItem, p: Prepared) => (flagsAttention(insights(item, p)) ? ' card--attention' : '');
+/**
+ * ` card--attention` on a card that needs action now (#394, narrowed #709), for its edge: the tint only where
+ * something must happen (blocked, failing, aging), so it still means something on a busy board. Cards that
+ * only need a look keep their chips, untinted.
+ */
+const attentionClass = (item: WorkItem, p: Prepared) => (flagsActionNow(insights(item, p)) ? ' card--attention' : '');
 
 function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
   const { insights: prepared } = useDerived();
@@ -232,6 +238,10 @@ function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
   const key = shortKey(item);
   const found = insights(item, prepared);
   const ins = useWorkInsights();
+  // An AI agent's answer from Backlog, Sort that no person has accepted yet: the card shows it as a suggestion, never as decided.
+  const suggestion = useClassify().proposals.get(item.id);
+  // The foot already says "No estimate", so the card's chips don't say it twice.
+  const flags = found.filter((i) => i.code !== 'unestimated');
   return (
     <Skin item={item}>
       <div className="card-top">
@@ -244,30 +254,35 @@ function CardFace({ item, ids }: { item: WorkItem; ids?: string }) {
             <span className="key">{key}</span>
           </span>
         )}
-        {/* Needs attention (#394): the flag the board's filter keys on, a shape as well as a colour. */}
-        {flagsAttention(found) && (
-          <span className="card-flag" title="Needs attention">
-            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" focusable="false">
-              <path d="M4 14V2.5M4 3h7.5l-1.8 2.8L11.5 8.5H4" />
-            </svg>
-            <span className="sr-only">Needs attention</span>
-          </span>
-        )}
         <StatusChip category={item.statusCategory} status={item.status} inColumn />
-        {/* The category, display-only and small; an Unsure item shows none, to keep cards quiet. */}
-        {hasCategory(ins, item.id) && <CategoryChip ins={ins} itemId={item.id} compact skipTab />}
       </div>
       <p id={ids && `${ids}-title`} className="card-title">
         {item.title}
       </p>
+      {/* The flags, each its icon and its word (#709), on a row of their own: two at most, the rest one hover into "+N more".
+          They are what says a card needs attention: a separate flag icon beside them said it again with no word. */}
+      <InsightChips insights={flags} max={2} compact titles={prepared.byId} />
       <div className="card-foot">
         <span className="who">
           <Avatar person={who} /> {personText(who)}
         </span>
         <span className="card-meta">
-          <InsightChips insights={found} compact titles={prepared.byId} />
+          {/* The attributes as one line of plain grey words: a chip on a card is for its status and its flags (ui/DESIGN.md).
+              The category is display-only; an item nobody sorted shows none, to keep cards quiet, unless the AI agent
+              suggested one, which reads "Suggested:" until a person accepts it in Backlog, Sort. */}
           <span className="field">
-            <span className="source">{sourceLabel(item.source.area)}</span> · {estimateText(item)}
+            {hasCategory(ins, item.id, suggestion) && (
+              <>
+                <CategoryChip ins={ins} itemId={item.id} compact skipTab suggestion={suggestion} /> ·{' '}
+              </>
+            )}
+            {/* The tracker only where the board mixes them: one tracker is named once, in the board's "From" line. */}
+            {mixedTrackers(toilProject.items) && (
+              <>
+                <span className="source">{sourceLabel(item.source.area)}</span> ·{' '}
+              </>
+            )}
+            {estimateText(item)}
           </span>
         </span>
       </div>
@@ -290,7 +305,7 @@ function DragCard({ item, applies }: { item: WorkItem; applies: boolean }) {
       <div className="card-grip">
         <CardFace item={item} />
       </div>
-      <p className={`drop-verdict${verdict.ok ? '' : ' drop-verdict--no'}`} data-drop-verdict>
+      <p className={`drop-verdict${verdict.ok || verdict.here ? '' : ' drop-verdict--no'}`} data-drop-verdict>
         {verdict.text}
       </p>
     </div>
@@ -361,6 +376,8 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
   const can = canMove(item);
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useDraggable({ id: dragId(lane, item.id), disabled: !can.ok || moving, attributes: { role: 'group', ...(can.ok ? { roleDescription: 'draggable card' } : {}) } });
   const [assigning, setAssigning] = useState(false);
+  // The step the start screen opens on: Refine from the card's first step, else the form's own default.
+  const [assignMode, setAssignMode] = useState<AssignMode | undefined>(undefined);
   const [reclassifying, setReclassifying] = useState(false);
   const { api: classifyApi } = useClassify();
   const grip = useRef<HTMLDivElement | null>(null);
@@ -401,7 +418,10 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
   const onAction = (k: UniqueIdentifier) => {
     closeMenu(false);
     if (k === 'open') window.location.hash = href;
-    else if (k === 'assign') setAssigning(true);
+    else if (k === 'assign' || k === 'refine') {
+      setAssignMode(k === 'refine' ? 'refine' : undefined);
+      setAssigning(true);
+    }
     else if (k === 'category') setReclassifying(true);
     else onMove(k as StatusCategory);
   };
@@ -455,14 +475,20 @@ function Card({ item, lane, others, onMove, menuOpen, setMenuOpen: setMenu, movi
               Change its category…
             </MenuItem>
           ) : null}
+          {/* The first step a card can take: Refine, before anyone plans an item that isn't started. */}
+          {assignments && item.statusCategory === 'TODO' ? (
+            <MenuItem id="refine" className="menu-item">
+              Refine with AI agent…
+            </MenuItem>
+          ) : null}
           {assignments ? (
             <MenuItem id="assign" className="menu-item">
-              Send to agent…
+              Send to AI agent…
             </MenuItem>
           ) : null}
         </Menu>
       </Popover>
-      {assignments && <AssignModal item={item} isOpen={assigning} onOpenChange={setAssigning} />}
+      {assignments && <AssignModal item={item} mode={assignMode} isOpen={assigning} onOpenChange={setAssigning} />}
       {classifyApi && <ReclassifyDialog item={item} isOpen={reclassifying} onOpenChange={setReclassifying} />}
     </li>
   );
@@ -478,15 +504,16 @@ function Column({ category, lane, items, all, onMove, menuFor, setMenuFor, ghost
   const dragged = draggedItem && effective(draggedItem);
   // A column the loaded data says can't take the card in hand (In progress, for a GitHub issue with no project board): said on the column while it is dragged.
   const refusal = dragged && (!active || parseId(active.id).lane === lane) ? dropRefusal(dragged, category, toilProject.githubBoards) : null;
-  // Under the pointer: a target, or refused (its own column, or another lane), whose reason the copy under the pointer gives.
-  const drop = isOver && dragged ? (dropVerdict(dragged, category, !active || parseId(active.id).lane === lane, false, refusal).ok ? ' column--over' : ' column--refused') : '';
+  // Under the pointer: a target, its own column (calm, #709), or refused, whose reason the copy under the pointer gives.
+  const drop = isOver && dragged ? dropVerdict(dragged, category, !active || parseId(active.id).lane === lane, false, refusal) : null;
+  const dropClass = drop ? (drop.ok ? ' column--over' : drop.here ? ' column--here' : ' column--refused') : '';
   // A long column is a wall: the first cards show, the rest are one press away, and the count in the heading stays the whole.
   const [more, setMore] = useState(false);
   const limit = COLUMN_LIMIT[category] ?? 25;
   const hiding = !more && items.length > limit ? items.length - limit : 0;
   const visible = hiding ? items.slice(0, limit) : items;
   return (
-    <section ref={setNodeRef} className={`column column--${category.toLowerCase()}${drop}`} aria-labelledby={id}>
+    <section ref={setNodeRef} className={`column column--${category.toLowerCase()}${dropClass}`} aria-labelledby={id}>
       <h3 id={id}>
         {label(category)} <span className="count">{items.length}</span>
       </h3>

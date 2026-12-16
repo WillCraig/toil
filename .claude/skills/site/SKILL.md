@@ -21,23 +21,23 @@ from `main`).
   for the side gutter (16px on a phone, up to 48px), `--section-space` and
   `--section-space-tight` for a section's padding, all scaling with the viewport,
   never a fixed desktop size on a phone.
-- **Dark only, in Plain's blue** (#442). It uses the Imagile design system's bones
-  (type, grid, spacing, drafting-style iconography) in Toil UI Plain's dark
-  scheme: one hue, the blue accent (`#8cc4ff`), with a lighter tint of it
+- **Dark only, in the brand's blue** (#442). It uses the Imagile design system's bones
+  (type, grid, spacing, drafting-style iconography) in the brand palette's dark
+  scheme (`site/src/data/brand-palette.json`): one hue, the blue accent (`#8cc4ff`), with a lighter tint of it
   (`--color-highlight`) for values, "live" states and small highlights, and the two
-  as the accent gradient. Plain's own colours (bg, surfaces, ink, muted, line,
+  as the accent gradient. The palette's own colours (bg, surfaces, ink, muted, line,
   accent and its ink, focus, ok, warn, danger) aren't written by hand:
-  `site/scripts/plain-tokens.mjs` writes them from `ui/themes/plain/theme.json`
-  into `site/src/styles/plain.generated.css` before every `dev` and `build`, and
+  `site/scripts/brand-tokens.mjs` writes them from `site/src/data/brand-palette.json`
+  into `site/src/styles/brand.generated.css` before every `dev` and `build`, and
   `site/src/styles/global.css` imports that and derives the other roles from it.
-  Change the theme, never the generated file; `test/brand-sync.test.ts` fails when
+  Change the palette, never the generated file; `test/brand-sync.test.ts` fails when
   it has drifted. ok, warn and danger are for status only (a stable level, a sent
   form), never decoration; no other hue appears, in the site or in generated art.
   No light palette, no theme toggle. Toil UI's showcase (`/ui/`) keeps each theme's
-  own colours inside its frame. The feedback emails wear Plain too (#453): light
-  inline, Plain's dark scheme for clients that ask, from a hand copy in
+  own colours inside its frame. The feedback emails wear the palette too (#453): its light
+  scheme inline, its dark scheme for clients that ask, from a hand copy in
   `functions/feedback/src/lib/palette.ts` that `test/brand-sync.test.ts` holds to
-  the theme. A change to Plain's colours changes that copy in the same PR.
+  the palette. A change to the palette changes that copy in the same PR.
 - **Imagile is credited prominently**: a byline in the header, a linked "By Imagile"
   in the hero eyebrow, and a feature panel in the footer, all pointing to
   https://www.imagile.dev. Imagile's mark appears only in the footer panel, drawn
@@ -79,7 +79,7 @@ from `main`).
   A reveal never clips the observed element itself (a fully clipped element never
   intersects, and a lazy image inside it never loads); clip its children.
 - **House style has three registers; pick by job, never mix them in one image.**
-  - *The mark* is toil's logo: the badge, Toil UI Plain's dark badge (#442). A
+  - *The mark* is toil's logo: the badge, in the brand palette's dark scheme (#442). A
     flat tile in the accent blue whose top-right corner is cut on the diagonal,
     parallel to the fold of the page it holds, and on that page, in the accent's
     dark ink (10.2:1 on the tile), a light fold and `>` in ink (15.5:1) and the
@@ -111,39 +111,35 @@ from `main`).
     held there by `test/theme-sync.test.ts`. Crate is the default in the terminal
     and in Toil UI alike (#467, one constant in `src/theme/default.ts`), and
     `toil theme set` picks another. Crate wears the site's blue (#472), so on a
-    dark terminal the default menu is the site's palette, as Plain's is, but for
-    `faint`, which is lifted so it reads on lighter dark terminals too (#471). On a
-    light terminal the page is white, which is Plain's light badge. Every theme's
+    dark terminal the default menu is the site's palette, as toil's own `PALETTE`
+    (`src/welcome/term.ts`) is, but for `faint`, which is lifted so it reads on
+    lighter dark terminals too (#471). On a light terminal the page is white. Every theme's
     colours meet 4.5:1 on light grounds down to `LIGHT_GROUND` and dark ones up to
     `DARK_GROUND` (`src/welcome/themes/index.ts`). Every theme authors a light and
     a dark scheme in its `theme.json` (#507), and the terminal copies both, so
     nothing is derived; 256-colour output rounds away from the background
     (`to256` in `src/welcome/term.ts`). The hidden game draws in the
     same palette, so it follows the theme too. Each theme keeps the badge and changes
-    only what surrounds it (the orbit for Plain and Crate, crops, warp, embers,
-    rain, steam or fairies), never the mark itself. **The site, the terminal and
+    only what surrounds it (the orbit for Crate, crops, warp, embers
+    or rain), never the mark itself. **The site, the terminal and
     Toil UI are one brand in the mark and the wordmark: a change to the badge's
     geometry changes all three in the same PR.** The palette is shared
-    between the site, the feedback emails, Toil UI Plain and Crate: a change to
-    Plain's colours changes the site's tokens, the emails' copy and Crate's
-    `theme.json` (and its terminal version) in the same PR.
-    `test/brand-sync.test.ts` fails when the site's tokens or the emails' colours
-    differ from Plain's `theme.json`, when a colour in Crate's `theme.json` isn't
+    between the site, the feedback emails, the terminal's own palette and Crate: a
+    change to `brand-palette.json` changes the site's tokens, the emails' copy, the
+    terminal's `PALETTE` and Crate's `theme.json` (and its terminal version) in the
+    same PR. `test/brand-sync.test.ts` fails when the site's tokens, the emails'
+    colours or the terminal's palette differ from `brand-palette.json`, when a colour in Crate's `theme.json` isn't
     the site's token for its role (`line` and `danger` are Crate's own: a quieter
     hairline, and orange for a failure, #710), when Crate's art strays from the blue palette, or when the terminal's tile, page placement or
     orbit, or any static copy of the badge, differs from the site's. It can't see
     the motion, so a change to it is mirrored by hand.
   - *Toil UI wears the badge in every theme.* A theme that brings none (one from
-    the user's folder) shows the standard badge (`ui/src/mark.svg`). Plain's is the
-    same badge in Plain's own blue, one per scheme (the tile takes that scheme's
-    `accent`, with a white or dark page; `assets/mark-light.svg` and
-    `mark-dark.svg`); the dark one is the site's badge and the standard one, line
-    for line. Each built-in game theme
+    the user's folder) shows the standard badge (`ui/src/mark.svg`), the site's
+    favicon line for line. Each built-in theme
     has its own skin of the same silhouette in `ui/themes/<theme>/assets/mark.svg`: Crate
     blue-grey cardboard with a hazard-striped tape in the highlight and a stencilled prompt, Harvest a
     16-pixel wooden sign, Starship a riveted hull plate with a glowing console, Realm
-    an illuminated tile with a gilt edge, Frontier a riveted brass boiler plate
-    with a copper rule, Overworld a mossy dungeon block with a torch-gold rim. It sits beside the name at 32px (twice
+    an illuminated tile with a gilt edge, Sprawl a dark tile edged in magenta neon with scanlines across it. It sits beside the name at 32px (twice
     Harvest's grid), and it is the tab's icon too (`ui/src/favicon.ts` swaps it with
     the theme). A new theme's mark keeps the tile's silhouette and a prompt at 4.5:1
     on what it sits on; the test holds the tile's path in every skin.

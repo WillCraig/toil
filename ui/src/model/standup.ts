@@ -579,6 +579,17 @@ export function standupText(r: StandupReport): string {
 /** The question the Stand-up's "Write it up" sends (server/agents/prompts.ts turns it into the instructions). */
 export const standupWriteUp = (from: string, to: string) => `Write up the stand-up for ${from}${to === from ? '' : ` to ${to}`}`;
 
+/**
+ * A write-up with its fact numbers taken out (#709): the agent ends each sentence
+ * with the facts it rests on, in parentheses, as it was asked to. On screen the
+ * parentheses are clutter ("(F2, F3, … F15)" after every sentence), so they come
+ * out and the numbers sit behind the one "N facts checked" control instead. A
+ * parenthetical that says anything else stays.
+ */
+export function withoutFactRefs(text: string): string {
+  return text.replace(/\s*\((?:F\d+\s*(?:,\s*|…\s*|\.\.\.\s*)*)+\)/g, '');
+}
+
 /** The fact numbers a write-up names, `(F3)` or `F3, F7`, in order of first mention, among those the report has. */
 export function factsCited(text: string, report: StandupReport): string[] {
   const known = new Set(allLines(report).map((l) => l.fact));
